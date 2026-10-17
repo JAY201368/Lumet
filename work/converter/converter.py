@@ -1,4 +1,4 @@
-"""Offline Nikon Zf -> S5M2-compatible RW2 conversion, v1.0."""
+"""Offline Nikon Zf -> S5M2-compatible RW2 conversion."""
 from pathlib import Path
 import argparse, hashlib, json, math, os, shutil, subprocess, sys, tempfile, time, zlib
 import cv2, numpy as np, rawpy
@@ -6,7 +6,7 @@ from PIL import Image
 from rw2 import codec_parameters, prepare_metadata, assemble
 from platform_support import run_tool, exiftool_command, encoder_path
 
-VERSION='1.0.0'
+VERSION='1.0.1'
 HOME=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
 PROFILES=json.loads((HOME/'assets/profiles.json').read_text(encoding='utf-8'))
 
@@ -67,6 +67,38 @@ def choose_profile(iso,wb,mode='auto'):
  if np.any(levels<1) or np.any(levels>65535):raise ValueError('目标白平衡系数超出 RW2 范围')
  return matrix,levels,day['template'] if t<.5 else warm['template'],t,projection
 
+def crop_geometry(size,shape):
+ # LibRaw's inset crop uses absolute RAW coordinates; the array is visible-only.
+ height,width=shape
+ x=size.crop_left_margin-size.left_margin;y=size.crop_top_margin-size.top_margin
+ w,h=size.crop_width,size.crop_height
+ if (height,width)!=(size.height,size.width) or not 4<=width<=6064 or not 4<=height<=4040 or width%2 or height%2 or size.pixel_aspect!=1:
+  raise ValueError('NEF 的 RAW 尺寸或像素比例不受支持。')
+ if x<0 or y<0 or w<4 or h<4 or w>6048 or h>4032 or x+w>width or y+h>height:
+  raise ValueError('NEF 的有效裁切区域缺失或超出 RAW 边界，无法安全转换。')
+ # Keep the established 6048x4032 -> 6000x4000 scale for every camera crop.
+ # Even dimensions/origins keep the target RGGB phase intact (rounding <= 1 px).
+ outw=max(4,2*round(w*6000/6048/2));outh=max(4,2*round(h*4000/4032/2))
+ left=4+2*((6000-outw)//4);top=4+2*((4000-outh)//4)
+ return {'source_visible_shape':[height,width],
+  'source_crop':{'left':size.crop_left_margin,'top':size.crop_top_margin,'width':w,'height':h},
+  'source_visible_crop':{'left':x,'top':y,'width':w,'height':h},
+  'output_crop':{'left':left,'top':top,'width':outw,'height':outh}}
+
+def cropped_preview(preview,size,crop):
+ # LibRaw normally returns the whole sensor, without applying RW2 inset crops.
+ if preview.shape[:2]==(size.height,size.width):
+  x=crop['left']-size.left_margin;y=crop['top']-size.top_margin
+  result=preview[y:y+crop['height'],x:x+crop['width']]
+ elif preview.shape[:2]==(crop['height'],crop['width']):result=preview
+ else:raise RuntimeError('RAW 预览尺寸不符，未保存输出')
+ if result.shape[:2]!=(crop['height'],crop['width']):raise RuntimeError('RAW 预览裁切越界，未保存输出')
+ return result
+
+def verify_crop(size,crop):
+ if (size.crop_left_margin,size.crop_top_margin,size.crop_width,size.crop_height)!=(crop['left'],crop['top'],crop['width'],crop['height']):
+  raise RuntimeError('RAW 裁切信息回读校验失败，未保存输出')
+
 def publish(tmp,output_dir,stem,report):
  # Hard-link publication is atomic and cannot replace an existing output.
  for i in range(1,100000):
@@ -98,21 +130,23 @@ def convert(source,output_dir,mode='auto',lens_policy='neutral',status=lambda s:
   td=Path(td)
   with rawpy.imread(str(source)) as raw:
    size=raw.sizes;arr=raw.raw_image_visible.copy();black=raw.black_level_per_channel
-   if arr.shape!=(4040,6064) or not np.array_equal(raw.raw_pattern,[[0,1],[3,2]]) or raw.white_level!=16383 or len(set(black))!=1:
-    raise ValueError('目前支持 Zf 全尺寸 14 位 RGGB NEF；此文件的尺寸、位深或排列不同。')
-   if (size.crop_width,size.crop_height)!=(6048,4032):raise ValueError('目前不支持裁切尺寸的 NEF，请使用全尺寸照片。')
+   if not np.array_equal(raw.raw_pattern,[[0,1],[3,2]]) or raw.white_level!=16383 or len(set(black))!=1 or size.left_margin%2 or size.top_margin%2:
+    raise ValueError('目前支持 Zf 14 位 RGGB NEF；此文件的位深、排列或黑电平不同。')
+   geometry=crop_geometry(size,arr.shape);crop=geometry['output_crop'];w,h=crop['width'],crop['height']
    source_wb=list(raw.camera_whitebalance)
    matrix,wb,template,t,projection=choose_profile(m['ISO'],source_wb,mode)
    # Bootstrap previews are replaced after reading back the converted RAW.
    boot=raw.postprocess(use_camera_wb=True,no_auto_bright=True,half_size=True,user_flip=0,output_bps=8)
   status('映射颜色与生成目标 RAW')
   rgb=cv2.cvtColor(arr,cv2.COLOR_BayerRGGB2RGB).astype(np.float32)-black[0];del arr
-  y,x=size.crop_top_margin,size.crop_left_margin;rgb=rgb[y:y+size.crop_height,x:x+size.crop_width]
-  rgb=cv2.resize(rgb,(6000,4000),interpolation=cv2.INTER_AREA)
+  src=geometry['source_visible_crop'];y,x=src['top'],src['left'];rgb=rgb[y:y+src['height'],x:x+src['width']]
+  rgb=cv2.resize(rgb,(w,h),interpolation=cv2.INTER_AREA)
   mapped=rgb@matrix;del rgb
   low=float(np.mean(mapped<0));high=float(np.mean(mapped>15871))
   pixels=np.clip(np.rint(mapped+512),0,16383).astype(np.uint16);del mapped
-  pixels=np.pad(pixels,((4,4),(4,4),(0,0)),mode='edge')
+  # Keep the audited S5M2 sensor/codec geometry. Only the marked inset is image
+  # content; edge extension outside it is excluded from all delivered previews.
+  pixels=np.pad(pixels,((crop['top'],4008-crop['top']-h),(crop['left'],6008-crop['left']-w),(0,0)),mode='edge')
   mosaic=np.empty((4008,6008),np.uint16)
   for yy,xx,c in [(0,0,0),(0,1,1),(1,0,1),(1,1,2)]:mosaic[yy::2,xx::2]=pixels[yy::2,xx::2,c]
   del pixels
@@ -120,7 +154,7 @@ def convert(source,output_dir,mode='auto',lens_policy='neutral',status=lambda s:
   prefix=bytearray(zlib.decompress((HOME/'assets/templates'/f'{template}.prefix.z').read_bytes()))
   app=bytearray(zlib.decompress((HOME/'assets/templates'/f'{template}.exif.z').read_bytes()))
   widths,lefts,huff=codec_parameters(prefix)
-  prepare_metadata(prefix,app,m,wb,lens_policy)
+  prepare_metadata(prefix,app,m,wb,lens_policy,crop)
   (td/'huff.txt').write_text(''.join(f'{v&65535} {v>>16}\n' for v in huff))
   status('编码 RW2');stripes=[]
   for i,(left,width) in enumerate(zip(lefts,widths)):
@@ -128,23 +162,25 @@ def convert(source,output_dir,mode='auto',lens_policy='neutral',status=lambda s:
    result=run_tool(cmd,capture_output=True,timeout=180)
    if result.returncode:raise RuntimeError('RAW 编码失败：'+result.stderr.strip())
    stripes.append((td/f'{i}.bin').read_bytes())
-  tmp=td/'converted.RW2';tmp.write_bytes(assemble(prefix,app,Image.fromarray(boot).resize((6000,4000)),stripes));del boot
+  tmp=td/'converted.RW2';tmp.write_bytes(assemble(prefix,app,Image.fromarray(boot).resize((w,h)),stripes));del boot
   status('验证 RAW 并更新照片预览')
   with rawpy.imread(str(tmp)) as raw:
    if not np.array_equal(raw.raw_image,mosaic):raise RuntimeError('RAW 回读校验失败，未保存输出')
    if not np.allclose(raw.camera_whitebalance[:3],wb,atol=.01):raise RuntimeError('白平衡回读校验失败')
+   verify_crop(raw.sizes,crop)
    preview=raw.postprocess(use_camera_wb=True,no_auto_bright=True,user_flip=0,output_bps=8)
-   if preview.shape[:2]!=(4000,6000):
-    preview=preview[4:4004,4:6004] if preview.shape[:2]==(4008,6008) else cv2.resize(preview,(6000,4000))
+   preview=cropped_preview(preview,raw.sizes,crop)
   tmp.write_bytes(assemble(prefix,app,Image.fromarray(preview),stripes));del preview,stripes
   with rawpy.imread(str(tmp)) as raw:
    if not np.array_equal(raw.raw_image,mosaic):raise RuntimeError('最终文件回读校验失败，未保存输出')
+   verify_crop(raw.sizes,crop)
   if sha(source)!=source_hash:raise RuntimeError('转换过程中源文件发生变化，已停止保存')
   report={'converter':'Zf2Lumix','version':VERSION,'source':str(source),'source_sha256':source_hash,
    'source_metadata':m,'profile_mode':mode,'warm_light_weight':t,'unclamped_wb_projection':projection,
    'profile_version':PROFILES['version'],'template_id':template,'lens_policy':lens_policy,
    'matrix_row_rgb':matrix.tolist(),'source_wb':source_wb,'target_wb_levels':wb.tolist(),
-   'raw_shape':[4008,6008],'decoded_samples':int(mosaic.size),'raw_roundtrip_mismatch_count':0,
+   **geometry,'output_image_size':[w,h],
+   'raw_shape':[4008,6008],'decoded_samples':int(mosaic.size),'raw_roundtrip_mismatch_count':0,'crop_roundtrip_verified':True,
    'negative_signal_fraction':low,'over_range_signal_fraction':high,'warnings':warnings,
    'preview':'Generated from converted RAW with LibRaw; approximate browsing preview, not LUMIX Lab STD rendering.',
    'rendering_metadata':'Built-in S5M2 compatibility shell; source exposure/date/orientation and inferred WB. Panasonic model identity required for decoder compatibility.',

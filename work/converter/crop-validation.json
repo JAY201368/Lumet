@@ -1,0 +1,293 @@
+{
+  "version": "1.0.1",
+  "date": "2026-10-17",
+  "baseline_commit": "84106bb",
+  "unit_tests_passed": 12,
+  "full_frame_cases": [
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso100.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso100_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso100.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso100_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso12800.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso12800_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso12800.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso12800_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso1600.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso1600_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso1600.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso1600_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso200.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso200_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso200.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso200_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso3200.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso3200_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso3200.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso3200_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso400.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso400_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso400.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso400_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso6400.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso6400_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso6400.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso6400_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/daylight/iso800.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso800_S5M2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    },
+    {
+      "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso800.nef",
+      "output": "/Users/jay/Desktop/SE/课题/zf2lumix/outputs/crop-fix-validation/full-frame/iso800_S5M2_2.RW2",
+      "raw_equal_to_baseline": true,
+      "wb_equal_to_baseline": true,
+      "source_sha256_unchanged": true,
+      "crop": {
+        "left": 4,
+        "top": 4,
+        "width": 6000,
+        "height": 4000
+      }
+    }
+  ],
+  "lumix_lab": {
+    "verified": false,
+    "reason": "Application launch failed: Authentication error (NSPOSIXErrorDomain 80)."
+  },
+  "square_sample": {
+    "source": "JAY_3989.NEF",
+    "source_sha256_unchanged": true,
+    "output": "outputs/crop-fix-validation/final/JAY_3989_S5M2.RW2",
+    "output_sha256": "7cac51d71edd7f60464e0d6015d79790eb36716438d582007bdcbd1d841076db",
+    "source_crop": {
+      "left": 8,
+      "top": 4,
+      "width": 4032,
+      "height": 4032
+    },
+    "output_crop": {
+      "left": 1004,
+      "top": 4,
+      "width": 4000,
+      "height": 4000
+    },
+    "independent_expected_raw_mismatch_count": 0,
+    "internal_readbacks": 2,
+    "internal_raw_mismatch_count": 0,
+    "crop_roundtrip_verified": true,
+    "preview_dimensions": {
+      "small": [
+        1280,
+        1280
+      ],
+      "full": [
+        4000,
+        4000
+      ]
+    },
+    "sensor_borders_top_left_bottom_right": [
+      4,
+      1004,
+      4004,
+      5004
+    ],
+    "adobe": {
+      "raw_mismatch_count": 0,
+      "crop_left_top_width_height": [
+        1004,
+        4,
+        4000,
+        4000
+      ],
+      "default_crop_size": [
+        4000,
+        4000
+      ]
+    }
+  },
+  "exiftool_validate": {
+    "new_warnings": 0,
+    "inherited_minor_warnings": [
+      "Non-standard EXIF at TIFF-IFD0-JPEG-APP1-IFD0",
+      "Undefined value for MakerNotes:ClearRetouchValue"
+    ]
+  },
+  "packaged_macos": {
+    "smoke": {
+      "version": "1.0.1",
+      "checks": {
+        "gui": true,
+        "assets": true,
+        "exiftool_version": "13.00",
+        "unicode_encoder": true
+      },
+      "ok": true
+    },
+    "real_square_conversion_passed": true,
+    "raw_equal_to_source_build": true,
+    "output": "outputs/crop-fix-validation/packaged/JAY_3989_S5M2.RW2"
+  }
+}

@@ -65,9 +65,16 @@ def thumbnail(app,image):
  buf=io.BytesIO();thumb.save(buf,format='JPEG',quality=65);data=buf.getvalue()
  if len(data)>limit:raise ValueError('缩略图超过模板预留空间')
  app[p:p+limit]=data+b'\0'*(limit-len(data));t.set(0x202,len(data));t.set(0x112,d.get(0x112))
+ t.set(0x100,thumb.width);t.set(0x101,thumb.height)
 
-def prepare_metadata(prefix,app,m,wb,lens_policy):
+def prepare_metadata(prefix,app,m,wb,lens_policy,crop=None):
  d=root(prefix);update_standard(d,m);d.set(0x37,m['ISO'])
+ if crop is not None:
+  x,y,w,h=[crop[k] for k in ['left','top','width','height']]
+  if min(x,y)<4 or min(w,h)<4 or x+w>6004 or y+h>4004 or any(v%2 for v in [x,y,w,h]):raise ValueError('无效的目标裁切区域')
+  # Adobe uses Sensor*Border for its default crop; LibRaw uses Crop*. Keep both
+  # descriptions identical while SensorWidth/Height and codec stripes stay fixed.
+  for t,v in [(0x4,y),(0x5,x),(0x6,y+h),(0x7,x+w),(0x2f,y),(0x30,x),(0x31,y+h),(0x32,x+w)]:d.set(t,v)
  old_wb=[d.get(t) for t in [0x24,0x25,0x26]]
  for t,v in zip([0x24,0x25,0x26],wb):d.set(t,int(v))
  update_standard(IFD(prefix,d.get(0x8769)),m)
@@ -87,6 +94,7 @@ def prepare_metadata(prefix,app,m,wb,lens_policy):
   _,_,_,p,_=ex.tags[0x927c]
   if app[p:p+12]!=b'Panasonic\0\0\0':raise ValueError('不支持的模板 MakerNote')
   maker=IFD(app,p+12,6)
+  if crop is not None:maker.set(0x4b,w);maker.set(0x4c,h)
   maker.set(0x89,1) # Standard / STD
   maker.set(0xd1,m['ISO'])
   orientation=m.get('Orientation',1)
@@ -119,6 +127,8 @@ def assemble(prefix,app,image,stripes):
  b=bytearray(prefix);d=root(b)
  # Match original small/full preview roles; all pixels come from this NEF.
  small=image.copy();small.thumbnail((1920,1280))
+ app=bytearray(app);a=root(app,6);ex=IFD(app,6+a.get(0x8769),6)
+ ex.set(0xa002,small.width);ex.set(0xa003,small.height)
  for tag,data in [(0x2e,jpeg(small,app)),(0x127,jpeg(image))]:
   while len(b)%16:b.append(0)
   d.blob_pointer(tag,len(b),len(data));b.extend(data)

@@ -3,3 +3,13 @@ User requested a complete converter under the explicit working assumption that e
 
 ## Windows port — 2026-10-17
 Windows x64 source port added: platform helpers, UTF-8 metadata, Unicode-safe native encoder paths, Ctrl shortcuts, ICO, Windows PyInstaller spec, build/relocation verification scripts and manual CI workflow. Eight unit tests pass on macOS; rebuilt portable C++ encoder converts real orientation-6 ISO640 NEF with all 24,080,064 samples matching on both readbacks. Hidden Tk/helper smoke test passes on macOS. Windows dependency wheels exist. No Windows VM installed; Windows executable has NOT been built or tested. Deliverable outputs/Zf2Lumix-Windows is a source/build kit, not an EXE release. Existing macOS app left unchanged.
+
+## In-camera NEF crops — 2026-10-17 / v1.0.1
+
+Before changes, initialized Git at the project root and committed baseline `84106bb`, tagged `baseline-before-cropped-nef`. RAW samples, generated delivery bundles and caches remain on disk outside Git.
+
+Replaced the hard-coded full-frame input geometry check with bounds-checked LibRaw crop coordinates. Keep the original 125/126 scale and even RGGB alignment; encode a centered inset in the unchanged 6008×4008 S5M2 codec shell. Synchronize Sensor*Border, Crop*, MakerNote image dimensions and all JPEG preview dimensions. Both RAW readbacks now verify crop coordinates as well as all samples. Audit JSON records source/output geometry.
+
+Real sample JAY_3989.NEF: source inset 4032×4032, output 4000×4000. An independent expected-array calculation matches every encoded sample. Adobe DNG Converter preserves every RAW sample and reports a 4000×4000 default crop. All 16 original full-frame calibration samples produce RAW arrays and WB identical to the baseline. Twelve unit tests pass, including crop geometry, bounds, phase, metadata and previews. The rebuilt standalone macOS app passes GUI/helper smoke tests, real square conversion and signature verification. Detailed results: `crop-validation.json`.
+
+LUMIX Lab could not launch on this Mac (authentication error / NSPOSIXErrorDomain 80); the new crop path has not been rendered by Lab. Windows shares the fixed engine but a Windows binary remains unbuilt and untested. New delivery: `outputs/Zf2Lumix-1.0.1`; earlier deliveries remain available.

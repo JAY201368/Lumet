@@ -9,6 +9,6 @@ pyz=PYZ(a.pure)
 exe=EXE(pyz,a.scripts,[],exclude_binaries=True,name='Zf2Lumix',debug=False,bootloader_ignore_signals=False,strip=False,upx=False,console=False,target_arch='arm64',codesign_identity=None,entitlements_file=None)
 coll=COLLECT(exe,a.binaries,a.datas,strip=False,upx=False,name='Zf2Lumix')
 app=BUNDLE(coll,name='Zf2Lumix.app',icon=str(p/'assets/icon.icns'),bundle_identifier='local.jay.zf2lumix',
- info_plist={'CFBundleShortVersionString':'1.0.0','CFBundleVersion':'1','NSHighResolutionCapable':True,'LSMinimumSystemVersion':'13.0',
+ info_plist={'CFBundleShortVersionString':'1.0.1','CFBundleVersion':'2','NSHighResolutionCapable':True,'LSMinimumSystemVersion':'13.0',
  'CFBundleDocumentTypes':[{'CFBundleTypeName':'Nikon NEF','CFBundleTypeRole':'Viewer','LSHandlerRank':'Alternate','CFBundleTypeExtensions':['nef','NEF']}],
  'NSHumanReadableCopyright':'Zf2Lumix — local conversion utility'})
