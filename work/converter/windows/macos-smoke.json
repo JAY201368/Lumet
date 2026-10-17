@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "checks": {
+    "gui": true,
+    "assets": true,
+    "exiftool_version": "13.00",
+    "unicode_encoder": true
+  },
+  "ok": true
+}

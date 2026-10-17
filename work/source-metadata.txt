@@ -1,0 +1,305 @@
+[ExifTool]      ExifToolVersion                 : 13.00
+[System]        FileName                        : panasonic_lumix_s5ii_04.rw2
+[System]        Directory                       : /Users/jay/Downloads
+[System]        FileSize                        : 30 MB
+[System]        FileModifyDate                  : 2026:10:16 01:34:05+08:00
+[System]        FileAccessDate                  : 2026:10:16 01:34:22+08:00
+[System]        FileInodeChangeDate             : 2026:10:16 01:34:06+08:00
+[System]        FilePermissions                 : -rw-r--r--
+[File]          FileType                        : RW2
+[File]          FileTypeExtension               : rw2
+[File]          MIMEType                        : image/x-panasonic-rw2
+[File]          ExifByteOrder                   : Little-endian (Intel, II)
+[File]          ExifByteOrder                   : Little-endian (Intel, II)
+[File]          ImageWidth                      : 1920
+[File]          ImageHeight                     : 1280
+[File]          EncodingProcess                 : Baseline DCT, Huffman coding
+[File]          BitsPerSample                   : 8
+[File]          ColorComponents                 : 3
+[File]          YCbCrSubSampling                : YCbCr4:2:2 (2 1)
+[IFD0]          PanasonicRawVersion             : 0500
+[IFD0]          SensorWidth                     : 6008
+[IFD0]          SensorHeight                    : 4008
+[IFD0]          SensorTopBorder                 : 4
+[IFD0]          SensorLeftBorder                : 4
+[IFD0]          SensorBottomBorder              : 4004
+[IFD0]          SensorRightBorder               : 6004
+[IFD0]          CFAPattern                      : [Red,Green][Green,Blue]
+[IFD0]          BitsPerSample                   : 14
+[IFD0]          LinearityLimitRed               : 16383
+[IFD0]          LinearityLimitGreen             : 16383
+[IFD0]          LinearityLimitBlue              : 16383
+[IFD0]          HighISOMultiplierRed            : 1
+[IFD0]          HighISOMultiplierGreen          : 1
+[IFD0]          HighISOMultiplierBlue           : 1
+[IFD0]          BlackLevelRed                   : 512
+[IFD0]          BlackLevelGreen                 : 512
+[IFD0]          BlackLevelBlue                  : 512
+[IFD0]          WBRedLevel                      : 449
+[IFD0]          WBGreenLevel                    : 256
+[IFD0]          WBBlueLevel                     : 484
+[IFD0]          RawFormat                       : 8
+[IFD0]          Make                            : Panasonic
+[IFD0]          Model                           : DC-S5M2
+[IFD0]          Orientation                     : Horizontal (normal)
+[IFD0]          XResolution                     : 180
+[IFD0]          YResolution                     : 180
+[IFD0]          ResolutionUnit                  : inches
+[IFD0]          Software                        : Ver.1.0
+[IFD0]          ModifyDate                      : 2022:12:14 15:18:10
+[IFD0]          Artist                          : 
+[IFD0]          YCbCrPositioning                : Co-sited
+[IFD0]          Copyright                       : 
+[IFD0]          JpgFromRaw                      : (Binary data 555575 bytes, use -b option to extract)
+[IFD0]          CropTop                         : 4
+[IFD0]          CropLeft                        : 4
+[IFD0]          CropBottom                      : 4004
+[IFD0]          CropRight                       : 6004
+[IFD0]          ISO                             : 400
+[IFD0]          Make                            : Panasonic
+[IFD0]          Model                           : DC-S5M2
+[IFD0]          Orientation                     : Horizontal (normal)
+[IFD0]          RawDataOffset                   : 4409856
+[IFD0]          Gamma                           : 1.6953125
+[IFD0]          JpgFromRaw2                     : (Binary data 3847680 bytes, use -b option to extract)
+[IFD0]          Artist                          : 
+[IFD0]          Copyright                       : 
+[PanasonicRaw]  NumWBEntries                    : 7
+[PanasonicRaw]  WBType1                         : Fine Weather
+[PanasonicRaw]  WB_RGBLevels1                   : 522 256 412
+[PanasonicRaw]  WBType2                         : Cloudy
+[PanasonicRaw]  WB_RGBLevels2                   : 553 256 388
+[PanasonicRaw]  WBType3                         : Shade
+[PanasonicRaw]  WB_RGBLevels3                   : 582 256 371
+[PanasonicRaw]  WBType4                         : Tungsten (Incandescent)
+[PanasonicRaw]  WB_RGBLevels4                   : 364 256 627
+[PanasonicRaw]  WBType5                         : Flash
+[PanasonicRaw]  WB_RGBLevels5                   : 573 256 356
+[PanasonicRaw]  WBType6                         : D55
+[PanasonicRaw]  WB_RGBLevels6                   : 514 256 404
+[PanasonicRaw]  WBType7                         : ISO Studio Tungsten
+[PanasonicRaw]  WB_RGBLevels7                   : 378 256 609
+[PanasonicRaw]  DistortionParam02               : 0.01190185546875
+[PanasonicRaw]  DistortionParam04               : -0.013153076171875
+[PanasonicRaw]  DistortionScale                 : 1.01969814843628
+[PanasonicRaw]  DistortionCorrection            : On
+[PanasonicRaw]  DistortionParam08               : -0.006622314453125
+[PanasonicRaw]  DistortionParam09               : 0.0025634765625
+[PanasonicRaw]  DistortionParam11               : 0.001800537109375
+[ExifIFD]       ExposureTime                    : 1/60
+[ExifIFD]       FNumber                         : 5.6
+[ExifIFD]       ExposureProgram                 : Aperture-priority AE
+[ExifIFD]       ISO                             : 400
+[ExifIFD]       SensitivityType                 : Standard Output Sensitivity
+[ExifIFD]       StandardOutputSensitivity       : 400
+[ExifIFD]       ExifVersion                     : 0231
+[ExifIFD]       DateTimeOriginal                : 2022:12:14 15:18:10
+[ExifIFD]       CreateDate                      : 2022:12:14 15:18:10
+[ExifIFD]       OffsetTime                      : +01:00
+[ExifIFD]       OffsetTimeOriginal              : +01:00
+[ExifIFD]       OffsetTimeDigitized             : +01:00
+[ExifIFD]       ComponentsConfiguration         : Y, Cb, Cr, -
+[ExifIFD]       CompressedBitsPerPixel          : 2
+[ExifIFD]       ExposureCompensation            : 0
+[ExifIFD]       MaxApertureValue                : 5.6
+[ExifIFD]       MeteringMode                    : Multi-segment
+[ExifIFD]       LightSource                     : Unknown
+[ExifIFD]       Flash                           : Off, Did not fire
+[ExifIFD]       FocalLength                     : 60.0 mm
+[ExifIFD]       SubSecTime                      : 477
+[ExifIFD]       SubSecTimeOriginal              : 477
+[ExifIFD]       SubSecTimeDigitized             : 477
+[ExifIFD]       FlashpixVersion                 : 0100
+[ExifIFD]       ColorSpace                      : sRGB
+[ExifIFD]       ExifImageWidth                  : 1920
+[ExifIFD]       ExifImageHeight                 : 1280
+[ExifIFD]       SensingMethod                   : One-chip color area
+[ExifIFD]       FileSource                      : Digital Camera
+[ExifIFD]       SceneType                       : Directly photographed
+[ExifIFD]       CustomRendered                  : Normal
+[ExifIFD]       ExposureMode                    : Auto
+[ExifIFD]       WhiteBalance                    : Auto
+[ExifIFD]       DigitalZoomRatio                : 0
+[ExifIFD]       FocalLengthIn35mmFormat         : 60 mm
+[ExifIFD]       SceneCaptureType                : Standard
+[ExifIFD]       GainControl                     : High gain up
+[ExifIFD]       Contrast                        : Normal
+[ExifIFD]       Saturation                      : Normal
+[ExifIFD]       Sharpness                       : Normal
+[ExifIFD]       SerialNumber                    : WJ-PP001173
+[ExifIFD]       ExposureTime                    : 1/60
+[ExifIFD]       FNumber                         : 5.6
+[ExifIFD]       ExposureProgram                 : Aperture-priority AE
+[ExifIFD]       ISO                             : 400
+[ExifIFD]       SensitivityType                 : Standard Output Sensitivity
+[ExifIFD]       StandardOutputSensitivity       : 400
+[ExifIFD]       ExifVersion                     : 0231
+[ExifIFD]       DateTimeOriginal                : 2022:12:14 15:18:10
+[ExifIFD]       CreateDate                      : 2022:12:14 15:18:10
+[ExifIFD]       OffsetTime                      : +01:00
+[ExifIFD]       OffsetTimeOriginal              : +01:00
+[ExifIFD]       OffsetTimeDigitized             : +01:00
+[ExifIFD]       ExposureCompensation            : 0
+[ExifIFD]       MaxApertureValue                : 5.6
+[ExifIFD]       MeteringMode                    : Multi-segment
+[ExifIFD]       LightSource                     : Unknown
+[ExifIFD]       Flash                           : Off, Did not fire
+[ExifIFD]       FocalLength                     : 60.0 mm
+[ExifIFD]       SubSecTime                      : 477
+[ExifIFD]       SubSecTimeOriginal              : 477
+[ExifIFD]       SubSecTimeDigitized             : 477
+[ExifIFD]       SensingMethod                   : One-chip color area
+[ExifIFD]       FileSource                      : Digital Camera
+[ExifIFD]       SceneType                       : Directly photographed
+[ExifIFD]       CustomRendered                  : Normal
+[ExifIFD]       ExposureMode                    : Auto
+[ExifIFD]       FocalLengthIn35mmFormat         : 60 mm
+[ExifIFD]       SceneCaptureType                : Standard
+[ExifIFD]       SerialNumber                    : WJ-PP001173
+[Panasonic]     ImageQuality                    : RAW
+[Panasonic]     FirmwareVersion                 : 0.1.0.0
+[Panasonic]     WhiteBalance                    : Auto
+[Panasonic]     FocusMode                       : Auto
+[Panasonic]     AFAreaMode                      : 1-area
+[Panasonic]     ImageStabilization              : On, Body-only
+[Panasonic]     MacroMode                       : Off
+[Panasonic]     ShootingMode                    : Aperture Priority
+[Panasonic]     Audio                           : No
+[Panasonic]     DataDump                        : (Binary data 24584 bytes, use -b option to extract)
+[Panasonic]     FlashBias                       : 0
+[Panasonic]     InternalSerialNumber            : (XJL) 2022:10:18 no. 0133
+[Panasonic]     PanasonicExifVersion            : 0420
+[Panasonic]     ColorEffect                     : Off
+[Panasonic]     TimeSincePowerOn                : 00:00:57.67
+[Panasonic]     BurstMode                       : Off
+[Panasonic]     SequenceNumber                  : 0
+[Panasonic]     ContrastMode                    : 1
+[Panasonic]     NoiseReduction                  : Standard
+[Panasonic]     SelfTimer                       : Off (0)
+[Panasonic]     Rotation                        : Horizontal (normal)
+[Panasonic]     AFAssistLamp                    : Enabled but Not Used
+[Panasonic]     BabyAge                         : (not set)
+[Panasonic]     OpticalZoomMode                 : Standard
+[Panasonic]     ConversionLens                  : Off
+[Panasonic]     TravelDay                       : n/a
+[Panasonic]     BatteryLevel                    : Full
+[Panasonic]     Contrast                        : Normal
+[Panasonic]     WorldTimeLocation               : Home
+[Panasonic]     TextStamp                       : Off
+[Panasonic]     AdvancedSceneType               : 1
+[Panasonic]     TextStamp                       : Off
+[Panasonic]     FacesDetected                   : 0
+[Panasonic]     Saturation                      : Normal
+[Panasonic]     Sharpness                       : Normal
+[Panasonic]     JPEGQuality                     : Standard
+[Panasonic]     ColorTempKelvin                 : 4200
+[Panasonic]     BracketSettings                 : No Bracket
+[Panasonic]     WBShiftAB                       : 0
+[Panasonic]     WBShiftGM                       : 0
+[Panasonic]     FlashCurtain                    : n/a
+[Panasonic]     LongExposureNoiseReduction      : On
+[Panasonic]     PanasonicImageWidth             : 6000
+[Panasonic]     PanasonicImageHeight            : 4000
+[Panasonic]     AFPointPosition                 : 0.7 0.43
+[Panasonic]     NumFacePositions                : 0
+[Panasonic]     LensType                        : LUMIX S 20-60/F3.5-5.6
+[Panasonic]     LensSerialNumber                : 4055
+[Panasonic]     AccessoryType                   : NO-ACCESSORY
+[Panasonic]     AccessorySerialNumber           : 0000000
+[Panasonic]     LensFirmwareVersion             : 0.1.1.0
+[Panasonic]     FacesRecognized                 : 0
+[Panasonic]     Title                           : 
+[Panasonic]     BabyName                        : 
+[Panasonic]     Location                        : 
+[Panasonic]     Country                         : 
+[Panasonic]     State                           : 
+[Panasonic]     City                            : 
+[Panasonic]     Landmark                        : 
+[Panasonic]     IntelligentResolution           : Off
+[Panasonic]     MergedImages                    : 0
+[Panasonic]     BurstSpeed                      : 0
+[Panasonic]     IntelligentD-Range              : Off
+[Panasonic]     ClearRetouch                    : Off
+[Panasonic]     City2                           : 
+[Panasonic]     PhotoStyle                      : Standard or Custom
+[Panasonic]     ShadingCompensation             : On
+[Panasonic]     WBShiftIntelligentAuto          : 0
+[Panasonic]     AccelerometerZ                  : 270
+[Panasonic]     AccelerometerX                  : 23
+[Panasonic]     AccelerometerY                  : 82
+[Panasonic]     CameraOrientation               : Normal
+[Panasonic]     RollAngle                       : 3.3
+[Panasonic]     PitchAngle                      : -11.7
+[Panasonic]     WBShiftCreativeControl          : 0
+[Panasonic]     SweepPanoramaDirection          : Off
+[Panasonic]     SweepPanoramaFieldOfView        : 0
+[Panasonic]     TimerRecording                  : Off
+[Panasonic]     InternalNDFilter                : 0
+[Panasonic]     HDR                             : Off
+[Panasonic]     ShutterType                     : Hybrid
+[Panasonic]     FilterEffect                    : Off
+[Panasonic]     ClearRetouchValue               : undef
+[Panasonic]     TouchAE                         : Off
+[Panasonic]     MonochromeFilterEffect          : Off
+[Panasonic]     HighlightShadow                 : 0 0
+[Panasonic]     TimeStamp                       : 2022:12:14 14:18:10
+[Panasonic]     VideoBurstResolution            : Off or 4K
+[Panasonic]     MultiExposure                   : n/a
+[Panasonic]     RedEyeRemoval                   : Off
+[Panasonic]     VideoBurstMode                  : Off
+[Panasonic]     DiffractionCorrection           : Off
+[Panasonic]     FocusBracket                    : 0
+[Panasonic]     LongExposureNRUsed              : Yes
+[Panasonic]     PostFocusMerging                : Post Focus Auto Merging or None
+[Panasonic]     VideoPreburst                   : No
+[Panasonic]     LensTypeModel                   : 0b 40
+[Panasonic]     SensorType                      : Standard
+[Panasonic]     MonochromeGrainEffect           : Off
+[Panasonic]     NoiseReductionStrength          : 0
+[Panasonic]     LensTypeModel                   : 0b 40
+[Panasonic]     MinimumISO                      : 100
+[Panasonic]     DynamicRangeBoost               : Off
+[Panasonic]     TimeLapseShotNumber             : 0
+[Panasonic]     MakerNoteVersion                : 0160
+[Panasonic]     SceneMode                       : Off
+[Panasonic]     HighlightWarning                : Yes
+[Panasonic]     DarkFocusEnvironment            : No
+[Panasonic]     WBRedLevel                      : 1796
+[Panasonic]     WBGreenLevel                    : 1024
+[Panasonic]     WBBlueLevel                     : 1938
+[Panasonic]     TextStamp                       : Off
+[Panasonic]     TextStamp                       : Off
+[Panasonic]     BabyAge                         : (not set)
+[InteropIFD]    InteropIndex                    : R98 - DCF basic file (sRGB)
+[InteropIFD]    InteropVersion                  : 0100
+[PrintIM]       PrintIMVersion                  : 0250
+[IFD1]          Compression                     : JPEG (old-style)
+[IFD1]          Orientation                     : Horizontal (normal)
+[IFD1]          XResolution                     : 180
+[IFD1]          YResolution                     : 180
+[IFD1]          ResolutionUnit                  : inches
+[IFD1]          ThumbnailOffset                 : 37376
+[IFD1]          ThumbnailLength                 : 7872
+[IFD1]          YCbCrPositioning                : Co-sited
+[IFD1]          ThumbnailImage                  : (Binary data 7872 bytes, use -b option to extract)
+[XMP-rdf]       About                           : uuid:d874e788-25f8-4d1d-947a-6e77822b5d6a
+[XMP-xmp]       Rating                          : 0
+[Composite]     Aperture                        : 5.6
+[Composite]     BlueBalance                     : 1.890625
+[Composite]     RedBalance                      : 1.753906
+[Composite]     ShutterSpeed                    : 1/60
+[Composite]     SubSecCreateDate                : 2022:12:14 15:18:10.477+01:00
+[Composite]     SubSecDateTimeOriginal          : 2022:12:14 15:18:10.477+01:00
+[Composite]     SubSecModifyDate                : 2022:12:14 15:18:10.477+01:00
+[Composite]     AdvancedSceneMode               : Off
+[Composite]     ImageHeight                     : 4000
+[Composite]     ImageWidth                      : 6000
+[Composite]     ImageSize                       : 6000x4000
+[Composite]     LensID                          : LUMIX S 20-60mm F3.5-5.6
+[Composite]     LightValue                      : 8.9
+[Composite]     Megapixels                      : 24.0
+[Composite]     ScaleFactor35efl                : 1.0
+[Composite]     CircleOfConfusion               : 0.030 mm
+[Composite]     FOV                             : 33.4 deg
+[Composite]     FocalLength35efl                : 60.0 mm (35 mm equivalent: 60.0 mm)
+[Composite]     HyperfocalDistance              : 21.40 m

@@ -1,0 +1,86 @@
+{
+  "daylight": {
+    "sha256": "e50195ae2b92f8480bb61fb5fe6e589f476f535222c93b7f12b82e7b180bc242",
+    "decoded_mismatch_count": 0,
+    "samples": 24080064,
+    "template": "/Users/jay/Downloads/Samples/rw2/daylight/iso800.rw2",
+    "template_sha256": "f70000961947073e90332b6c04c5f2af5ee0615b23aaea36471cc9dbd07f2c1c",
+    "previews_preserved_from_panasonic_template": true,
+    "metadata_policy": "Panasonic ISO800 evaluation template retained, including WB, lens, style and exposure metadata; not inferred from the NEF.",
+    "source": "/Users/jay/Downloads/Samples/nef/daylight/iso800.nef",
+    "source_sha256": "2d5c9df6d1f8efd44173f85770fabf7adc9d71944d0a8953523e7a230202de25",
+    "model_training_isos": [
+      400,
+      1600
+    ],
+    "test_iso": 800,
+    "test_raw_colors_used_for_fit": false,
+    "source_geometry_preserved": "Nikon active 6048x4032 resized to 6000x4000; not warped to target photograph",
+    "resampling": "bilinear demosaic, area resize, remosaic; detail/noise transfer is not calibrated",
+    "matrix_row_rgb": [
+      [
+        0.8571771383285522,
+        -0.005716634448617697,
+        -0.006046096794307232
+      ],
+      [
+        -0.00988710206001997,
+        0.9733372926712036,
+        0.01986355148255825
+      ],
+      [
+        0.0058250417932868,
+        -0.00480222562327981,
+        0.7536243796348572
+      ]
+    ],
+    "negative_signal_channel_fraction": 7.222222222222222e-06,
+    "over_target_range_channel_fraction": 0.0,
+    "adobe_dng_converter_version": "17.0 (2043)",
+    "adobe_decoded_mismatch_count": 0,
+    "candidate_chart_vs_real_target_median_relative_rgb_error_percent": 0.775408289500903,
+    "candidate_chart_vs_real_target_p95_relative_rgb_error_percent": 1.4459187222579257
+  },
+  "lowlight": {
+    "sha256": "3c7094184d07ab3d89e69abdcbb684cb05d002fa3142a76707e238bdbd797d7a",
+    "decoded_mismatch_count": 0,
+    "samples": 24080064,
+    "template": "/Users/jay/Downloads/Samples/rw2/lowlight/iso800.rw2",
+    "template_sha256": "e6254801242107f2c57fd83b57699301d29064d10c2706d2a1ecb4c6986fb26e",
+    "previews_preserved_from_panasonic_template": true,
+    "metadata_policy": "Panasonic ISO800 evaluation template retained, including WB, lens, style and exposure metadata; not inferred from the NEF.",
+    "source": "/Users/jay/Downloads/Samples/nef/lowlight/iso800.nef",
+    "source_sha256": "6ec9e5c84778346711f079e4d01a0f73944a82b738ef672c6b66dc9c840c2729",
+    "model_training_isos": [
+      400,
+      1600
+    ],
+    "test_iso": 800,
+    "test_raw_colors_used_for_fit": false,
+    "source_geometry_preserved": "Nikon active 6048x4032 resized to 6000x4000; not warped to target photograph",
+    "resampling": "bilinear demosaic, area resize, remosaic; detail/noise transfer is not calibrated",
+    "matrix_row_rgb": [
+      [
+        0.8030891418457031,
+        -0.006835720967501402,
+        -0.0016596440691500902
+      ],
+      [
+        -0.022879689931869507,
+        0.9118485450744629,
+        0.008143436163663864
+      ],
+      [
+        0.013432387262582779,
+        -0.00644789868965745,
+        0.731321394443512
+      ]
+    ],
+    "negative_signal_channel_fraction": 1.175e-05,
+    "over_target_range_channel_fraction": 0.0,
+    "adobe_dng_converter_version": "17.0 (2043)",
+    "adobe_decoded_mismatch_count": 0,
+    "candidate_chart_vs_real_target_median_relative_rgb_error_percent": 0.9469455837222165,
+    "candidate_chart_vs_real_target_p95_relative_rgb_error_percent": 1.9315058542784276
+  }
+}
