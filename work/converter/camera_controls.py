@@ -8,18 +8,21 @@ from retro_ui import PAPER, CARD, INK, MUTED, LINE, ACCENT, PRINT, lcd, panel_te
 class DialSelector(tk.Canvas):
     def __init__(self, master, fonts, title, values, marks):
         super().__init__(master, width=410, height=112, bg=CARD, bd=0,
-                         highlightthickness=0, takefocus=True, cursor='hand2')
+                         highlightthickness=0, takefocus=True, cursor='')
         self.fonts, self.title, self.values, self.marks = fonts, title, values, marks
         self.index = 0
         self.control_state = 'readonly'
         self.focused = False
         self.dragged = False
+        self.armed = False
         self.start_y = 0
         self.bind('<Configure>', self._draw)
         self.bind('<ButtonPress-1>', self._press)
         self.bind('<B1-Motion>', self._drag)
         self.bind('<ButtonRelease-1>', self._release)
         self.bind('<MouseWheel>', self._wheel)
+        self.bind('<Motion>',self._pointer)
+        self.bind('<Leave>',lambda event:super(DialSelector,self).configure(cursor=''))
         for key, step in [('Left', -1), ('Down', -1), ('Right', 1), ('Up', 1), ('space', 1)]:
             self.bind('<'+key+'>', lambda e, d=step: self.step(d))
         self.bind('<Home>', lambda e: self.choose(0))
@@ -40,7 +43,8 @@ class DialSelector(tk.Canvas):
         options = dict(cnf or {}, **kwargs)
         if 'state' in options:
             self.control_state = options.pop('state')
-            super().configure(cursor='' if self.control_state=='disabled' else 'hand2',
+            self.armed = False
+            super().configure(cursor='',
                               takefocus=self.control_state!='disabled')
             self._draw()
         if options:
@@ -59,15 +63,23 @@ class DialSelector(tk.Canvas):
         self.focused = on
         self._draw()
 
+    @staticmethod
+    def _on_knob(event):
+        return (event.x-58)**2+(event.y-67)**2 <= 34**2
+
+    def _pointer(self,event):
+        super().configure(cursor='hand2' if self.control_state!='disabled' and self._on_knob(event) else '')
+
     def _press(self, event):
-        if self.control_state == 'disabled':
+        self.armed = self.control_state!='disabled' and self._on_knob(event)
+        if not self.armed:
             return
         self.focus_set()
         self.start_y, self.start_x, self.start_index = event.y, event.x, self.index
         self.dragged = False
 
     def _drag(self, event):
-        if self.control_state == 'disabled':
+        if self.control_state == 'disabled' or not self.armed:
             return
         offset = event.x-self.start_x + self.start_y-event.y
         if abs(offset)>8:
@@ -75,29 +87,27 @@ class DialSelector(tk.Canvas):
             self.choose((self.start_index+round(offset/22)) % len(self.values))
 
     def _release(self, event):
-        if self.control_state == 'disabled' or self.dragged:
+        armed,self.armed = self.armed,False
+        if self.control_state == 'disabled' or not armed or self.dragged:
             return
-        # The engraved stops can be selected directly; the knob cycles values.
-        for i in range(len(self.values)):
-            angle = math.radians(-150 + i*120/max(1,len(self.values)-1))
-            x, y = 58+48*math.cos(angle), 69+48*math.sin(angle)
-            if (event.x-x)**2+(event.y-y)**2 < 19**2:
-                self.choose(i)
-                return
-        self.step(1)
+        if self._on_knob(event):
+            self.step(1)
 
     def _wheel(self, event):
-        if event.delta:
+        if self._on_knob(event) and event.delta:
             self.step(1 if event.delta>0 else -1)
-        return 'break'
+            return 'break'
+
+    def display_bounds(self):
+        width = max(300, self.winfo_width()) if self.winfo_width()>1 else 410
+        return (132,36,132+min(440,max(280,(width-152)*.82)),91)
 
     def _draw(self, event=None):
         self.delete('all')
         disabled = self.control_state=='disabled'
         color = '#738574' if disabled else PRINT
-        panel_text(self,124,16,self.title,self.fonts,fill='#bfc2ab')
-        width = max(300, self.winfo_width()) if self.winfo_width()>1 else 410
-        lcd(self,(116,36,width-4,91),self.values[self.index],self.fonts,11,disabled=disabled)
+        panel_text(self,140,16,self.title,self.fonts,fill='#bfc2ab')
+        lcd(self,self.display_bounds(),self.values[self.index],self.fonts,11,disabled=disabled)
         self.create_oval(21, 32, 97, 108, fill='#161e18', outline='#151c17')
         self.create_oval(25, 34, 91, 100, fill='#b7b8a6', outline='#e3e0cd', width=2)
         for a in range(0, 360, 15):
@@ -113,7 +123,7 @@ class DialSelector(tk.Canvas):
             panel_text(self,58+48*math.cos(r),69+48*math.sin(r),mark,self.fonts,10,anchor='center',
                        fill='#cfb77d' if i==self.index and not disabled else '#a6ac97')
         if self.focused and not disabled:
-            self.create_rectangle(2,2,self.winfo_width()-3,110,outline=ACCENT,dash=(2,3))
+            self.create_oval(22,31,94,103,outline='#b8ab7b',width=1,tags='knob-focus')
 
 
 class TimerButton(tk.Canvas):
@@ -211,29 +221,54 @@ class TimerButton(tk.Canvas):
 
     def _draw(self):
         self.delete('all')
-        self.create_rectangle(1,2,245,86,fill='#252c25' if self.pressed else '#424b40',
-                              outline='#c8b580' if self.focused else '#1b231c')
+        depth = 3 if self.pressed else 0
+        # Recessed mounting socket, thick casting and a raised, beveled key face.
+        self.create_rectangle(0,3,246,88,fill='#1b241d',outline='#101912')
+        self.create_rectangle(3,6,244,85,fill='#292f25',outline='#111a13')
+        self.create_rectangle(4,4+depth,242,80+depth,fill='#8e9380',outline='#c5c6ae')
+        self.create_line(5,80+depth,242,80+depth,242,5+depth,fill='#3c4638',width=3)
+        self.create_rectangle(8,8+depth,238,75+depth,fill='#596352',outline='#434e40')
+        for y in range(10,75):
+            shade=round((y-10)*.36)+(6 if self.pressed else 0)
+            color='#%02x%02x%02x' % (109-shade,118-shade,99-shade)
+            self.create_line(10,y+depth,236,y+depth,fill=color)
+        self.create_line(9,74+depth,9,9+depth,237,9+depth,fill='#89927b')
+        self.create_line(10,75+depth,238,75+depth,238,10+depth,fill='#303c30')
+        if self.focused:
+            self.create_rectangle(2,2,244,86,outline='#c8b580')
+        shell_items=set(self.find_all())
         # Brushed metal hub, engraved travel marks, and a red-tipped FM2-style lever.
         cx,cy=48,44
         for a in range(110,291,15):
             r=math.radians(a)
             self.create_line(cx+29*math.cos(r),cy+29*math.sin(r),
                              cx+33*math.cos(r),cy+33*math.sin(r),fill='#998d76')
-        self.create_oval(cx-21,cy-21,cx+21,cy+21,fill='#b5ac99',outline='#8f846f')
-        self.create_oval(cx-18,cy-18,cx+18,cy+18,fill='#e2ded0',outline='#fff9eb',width=2)
+        self.create_oval(cx-23,cy-20,cx+24,cy+26,fill='#303b2e',outline='')
+        self.create_oval(cx-23,cy-23,cx+23,cy+23,fill='#959b88',outline='#c5cab8')
+        self.create_arc(cx-23,cy-23,cx+23,cy+23,start=35,extent=155,style='arc',outline='#ecebd8',width=2)
+        self.create_arc(cx-23,cy-23,cx+23,cy+23,start=215,extent=145,style='arc',outline='#555f4f',width=2)
+        self.create_oval(cx-20,cy-20,cx+20,cy+20,fill='#d4d2bd',outline='#686f5e')
+        self.create_oval(cx-17,cy-17,cx+17,cy+17,fill='#e1dfcd',outline='#f8f3dc')
         angle=math.radians(110+180*self.progress if self.active or self.result else 290)
         ux,uy=math.cos(angle),math.sin(angle)
         vx,vy=-uy,ux
         points=[cx-5*vx,cy-5*vy,cx+25*ux-6*vx,cy+25*uy-6*vy,
                 cx+32*ux-3*vx,cy+32*uy-3*vy,cx+32*ux+3*vx,cy+32*uy+3*vy,
                 cx+25*ux+6*vx,cy+25*uy+6*vy,cx+5*vx,cy+5*vy]
-        self.create_polygon(points,fill='#b9b2a2',outline='#786e5e',width=1.5)
+        self.create_polygon([v+1.5 for v in points],fill='#4a5345',outline='')
+        self.create_polygon(points,fill='#c7c7b4',outline='#7b8270',width=1.5)
+        self.create_line(cx-3*vx,cy-3*vy,cx+25*ux-3*vx,cy+25*uy-3*vy,fill='#efebd7')
         self.create_line(cx+20*ux,cy+20*uy,cx+29*ux,cy+29*uy,fill=ACCENT,width=6,capstyle='round')
         self.create_oval(cx-8,cy-8,cx+8,cy+8,fill='#d6d0c0',outline='#8f846f')
         self.create_line(cx-3,cy+3,cx+3,cy-3,fill='#6f675a',width=1.5)
         label=f'{int(self.progress*100):02d}%' if self.active else '开始转换'
-        panel_text(self,100,32,label,self.fonts,21 if self.active else 16)
-        sub=f'{self.completed} / {self.total}' if self.active or self.result else 'NEF → RW2'
+        panel_text(self,100,32 if self.active or self.result else 43,label,self.fonts,21 if self.active else 16)
+        sub=f'{self.completed} / {self.total}' if self.active or self.result else ''
         if self.result:
             sub=f'{self.result}  {self.completed}/{self.total}'
-        panel_text(self,101,62,sub,self.fonts,10,fill='#aab49d')
+        if sub:
+            panel_text(self,101,62,sub,self.fonts,10,fill='#bcc6a9')
+        if depth:
+            for item in self.find_all():
+                if item not in shell_items:
+                    self.move(item,0,depth)

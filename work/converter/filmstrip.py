@@ -219,8 +219,6 @@ class FilmStrip(tk.Canvas):
         self.focus_set()
         key = self._key_at(event)
         if key is None:
-            if not self.locked:
-                self.add(None)
             return
         index = self.order.index(key)
         if event.state & 0x1 and self.anchor in self.order:
@@ -293,7 +291,7 @@ class FilmStrip(tk.Canvas):
             self._hole(15+i*34, edge_y+12)
         if not self.order:
             self.create_text(width/2, image_y+gate_height/2,
-                text='点击导入照片或文件夹，或拖入 NEF', font=(self.fonts['body'], 14),
+                text='拖入 NEF，或使用边框上的导入按键', font=(self.fonts['body'], 14),
                 fill=self.EDGE, tags='empty')
         first = max(0, int(left//self.SLOT)-1)
         last = min(len(self.order), int(right//self.SLOT)+2)

@@ -46,25 +46,31 @@ class Application:
         self.count = tk.StringVar(value='00 张照片')
         self.count_display = LCD(paper, self.count, self.fonts, width=160, height=44, bg=WOOD, size=14)
         self.count_display.place(relx=1, x=-36, y=28, anchor='ne')
-        rail = ConsolePlate(paper, color='#242b27', inset=16, height=300)
+        rail = ConsolePlate(paper, color='#242b27', inset=16, top_inset=44, height=264)
         rail.pack(fill='both', expand=True, padx=34, pady=(98,0))
+        self.clear_button = PhysicalKey(rail, '清空', self.clear, self.fonts, width=64, height=28, bg='#242b27')
+        self.clear_button.place(relx=1, x=-28, y=8, anchor='ne')
+        self.import_button = PhysicalKey(rail, '导入', self.import_photos, self.fonts, width=64, height=28, bg='#242b27')
+        self.import_button.place(relx=1, x=-100, y=8, anchor='ne')
         album = rail.body
         self.film = FilmStrip(album, self.fonts, self.add, self.show_detail, remove=self.remove)
         self.film.configure(bg='#242b27')
-        self.film.pack(fill='both', expand=True)
-        scroll = FilmScroll(album, self.film)
+        scroll = self.film_scroll = FilmScroll(album, self.film)
         scroll.configure(bg='#242b27')
-        scroll.pack(fill='x', pady=(8, 0))
+        scroll.pack(side='bottom', fill='x', pady=(8, 0))
+        self.film.pack(fill='both', expand=True)
         self.film.configure(xscrollcommand=scroll.set)
         self.film.bind('<BackSpace>', lambda e: self.remove())
         self.film.bind('<Delete>', lambda e: self.remove())
-        panel = ConsolePlate(paper, height=340)
+        panel = ConsolePlate(paper, height=258)
         panel.pack(fill='x', padx=34, pady=(22,28))
         opts = panel.body
         output_row = tk.Frame(opts, bg=CARD)
         output_row.pack(fill='x', pady=(0,8))
-        PanelLabel(output_row, '输出位置', self.fonts).pack(side='left', padx=(0,16))
+        PanelLabel(output_row, '输出目录', self.fonts).pack(side='left', padx=(0,16))
         self.output = tk.StringVar(value=str(Path.home()/'Pictures/Zf2Lumix'))
+        self.reveal_button = PhysicalKey(output_row, '打开', self.reveal_output, self.fonts, width=100)
+        self.reveal_button.pack(side='right', padx=(8,0))
         self.output_button = PhysicalKey(output_row, '选择', self.choose_output, self.fonts, width=100)
         self.output_button.pack(side='right', padx=(16,0))
         self.output_display = LCD(output_row, self.output, self.fonts)
@@ -72,27 +78,22 @@ class Application:
         tk.Frame(opts, bg='#545e53', height=1).pack(fill='x', pady=(2,8))
         controls = tk.Frame(opts, bg=CARD)
         controls.pack(fill='x')
-        controls.columnconfigure(0, weight=1, uniform='dial')
-        controls.columnconfigure(2, weight=1, uniform='dial')
+        controls.columnconfigure(0, weight=1)
         self.profile = DialSelector(controls, self.fonts, '颜色校准',
             ['自动（按拍摄白平衡）', '日光校准', '暖光校准'], ['自动', '日光', '暖光'])
-        self.profile.grid(row=0, column=0, sticky='ew', padx=(0, 10))
-        tk.Frame(controls, bg='#545e53', width=1).grid(row=0, column=1, sticky='ns', pady=12)
-        self.lens = DialSelector(controls, self.fonts, '镜头处理',
-            ['不套用模板畸变与暗角校正', '复现上一轮模板处理'], ['中性', '模板'])
-        self.lens.grid(row=0, column=2, sticky='ew', padx=(10, 0))
-        tk.Frame(opts, bg='#545e53', height=1).pack(fill='x', pady=(8,8))
-        bottom = tk.Frame(opts, bg=CARD)
-        bottom.pack(fill='x')
-        self.start_button = TimerButton(bottom, self.start, self.fonts)
-        self.start_button.pack(side='right')
-        footer = tk.Frame(bottom, bg=CARD)
-        footer.pack(side='left', fill='both', expand=True)
-        self.reveal_button = PhysicalKey(footer, '打开输出文件夹', self.reveal_output, self.fonts, width=180)
-        self.reveal_button.pack(anchor='w', pady=(2,0))
+        self.profile.grid(row=0, column=0, sticky='ew', padx=(0, 20))
+        tk.Frame(controls, bg=CARD, width=1).grid(row=0, column=1, sticky='ns')
+        self.start_button = TimerButton(controls, self.start, self.fonts)
+        self.start_button.grid(row=0, column=2, padx=(24,0))
+        divider = tk.Frame(controls, bg='#545e53', width=1)
+        def position_divider():
+            display_edge = self.profile.winfo_x()+self.profile.display_bounds()[2]
+            x = round((display_edge+self.start_button.winfo_x())/2)
+            divider.place(x=x,y=12,width=1,height=max(1,controls.winfo_height()-24))
+        controls.bind('<Configure>',lambda event: controls.after_idle(position_divider))
         self.status = tk.StringVar(value='')
-        tk.Label(footer, textvariable=self.status, bg=CARD, fg=PRINT, wraplength=470,
-                  font=(self.fonts['body'], 10)).pack(anchor='w', pady=(3,0))
+        tk.Label(opts, textvariable=self.status, bg=CARD, fg=PRINT, anchor='w',
+                  font=(self.fonts['body'], 10)).pack(fill='x', pady=(2,0))
         self._menu()
         threading.Thread(target=self.thumbnail_worker, daemon=True).start()
         root.after(60, self.poll)
@@ -102,7 +103,7 @@ class Application:
         menu = tk.Menu(root)
         files_menu = tk.Menu(menu, tearoff=False)
         files_menu.add_command(label='导入照片或文件夹…', command=self.import_photos, accelerator='⌘O' if sys.platform=='darwin' else 'Ctrl+O')
-        files_menu.add_command(label='选择输出位置…', command=self.choose_output)
+        files_menu.add_command(label='选择输出目录…', command=self.choose_output)
         files_menu.add_separator()
         files_menu.add_command(label='开始转换', command=self.start, accelerator='⌘Return' if sys.platform=='darwin' else 'Ctrl+Enter')
         menu.add_cascade(label='文件', menu=files_menu)
@@ -125,17 +126,79 @@ class Application:
     def import_photos(self):
         if self.running:
             return 0
-        # Both native system pickers are reached from the film itself.
         if self.import_menu is None:
-            self.import_menu = tk.Menu(self.film, tearoff=False)
-            self.import_menu.add_command(label='导入照片…', command=self.add_files)
-            self.import_menu.add_command(label='导入文件夹…', command=self.add_folder)
-        menu = self.import_menu
-        try:
-            menu.tk_popup(self.film.winfo_pointerx(), self.film.winfo_pointery())
-        finally:
-            menu.grab_release()
+            self.import_menu = tk.Frame(self.root, bg=CARD, bd=2, relief='raised',
+                                        highlightthickness=1, highlightbackground='#939980')
+            self.import_options = []
+            for text,command in [('导入文件',self.add_files),('导入文件夹',self.add_folder)]:
+                def activate(action=command):
+                    self.hide_import_menu()
+                    action()
+                key = PhysicalKey(self.import_menu,text,activate,self.fonts,width=176,height=40)
+                key.pack(padx=7,pady=4)
+                self.import_options.append(key)
+            for index,key in enumerate(self.import_options):
+                for direction in ('Up','Down'):
+                    key.bind('<'+direction+'>',lambda event,i=index: self.import_options[1-i].focus_set())
+            # Run before each widget handler, including handlers returning 'break'.
+            dismiss_tag = 'ImportDismiss'+str(id(self))
+            self.root.bind_class(dismiss_tag,'<ButtonPress>',self._dismiss_import_menu)
+            def watch(widget):
+                widget.bindtags((dismiss_tag,)+widget.bindtags())
+                for child in widget.winfo_children():
+                    watch(child)
+            watch(self.root)
+            self.root.bind('<Escape>',lambda event:self.hide_import_menu(),add='+')
+            self.root.bind('<FocusOut>',lambda event:self.root.after_idle(self._import_focus_out),add='+')
+        if self.import_menu.winfo_manager():
+            self.hide_import_menu()
+            return 0
+        self.import_menu.update_idletasks()
+        width=self.import_menu.winfo_reqwidth()
+        button=self.import_button
+        x=button.winfo_rootx()-self.root.winfo_rootx()+button.winfo_width()-width
+        y=button.winfo_rooty()-self.root.winfo_rooty()+button.winfo_height()+5
+        self.import_menu.place(x=max(8,x),y=y)
+        self.import_menu.lift()
+        self.import_menu.update_idletasks()
+        if self.import_menu.winfo_viewable():
+            self.import_menu.grab_set()
+        self.import_options[0].focus_set()
         return 0
+
+    def hide_import_menu(self):
+        if self.import_menu is not None:
+            if self.root.grab_current() is self.import_menu:
+                self.import_menu.grab_release()
+            self.import_menu.place_forget()
+
+    def _dismiss_import_menu(self,event):
+        menu=self.import_menu
+        if menu is None or not menu.winfo_manager():
+            return
+        # A popup owns a local grab: outside presses may target the popup itself.
+        if hasattr(event,'x_root') and hasattr(event,'y_root'):
+            def inside(widget):
+                x,y=widget.winfo_rootx(),widget.winfo_rooty()
+                return x<=event.x_root<x+widget.winfo_width() and y<=event.y_root<y+widget.winfo_height()
+            if inside(menu):
+                return
+            if inside(self.import_button) and event.widget is self.import_button:
+                return
+            self.hide_import_menu()
+            return 'break'
+        if event.widget is self.import_button:
+            return
+        widget=event.widget
+        while widget is not None:
+            if widget is menu:
+                return
+            widget=getattr(widget,'master',None)
+        self.hide_import_menu()
+
+    def _import_focus_out(self):
+        if not self.closed.is_set() and self.root.focus_get() is None:
+            self.hide_import_menu()
 
     def add_files(self):
         return self.add(filedialog.askopenfilenames(title='选择 Nikon Zf 照片', filetypes=[('Nikon RAW', '*.nef *.NEF')]))
@@ -192,6 +255,14 @@ class Application:
         self.count.set(f'{len(self.files):02d} 张照片')
         self.status.set('')
 
+    def clear(self):
+        if self.running:
+            return
+        self.film.selected = set(self.film.order)
+        self.remove()
+        self.film.anchor = None
+        self.film.xview_moveto(0)
+
     def choose_output(self):
         if self.running:
             return
@@ -219,13 +290,13 @@ class Application:
             messagebox.showinfo(Path(key).name, self.details.get(key, key))
 
     def lock(self, on):
+        self.hide_import_menu()
         self.running = on
         self.film.locked = on
         (self.thumbnail_pause.set if on else self.thumbnail_pause.clear)()
-        for widget in [self.output_button, self.start_button]:
+        for widget in [self.output_button, self.start_button, self.clear_button, self.import_button]:
             widget.configure(state='disabled' if on else 'normal')
-        for widget in [self.profile, self.lens]:
-            widget.configure(state='disabled' if on else 'readonly')
+        self.profile.configure(state='disabled' if on else 'readonly')
 
     def start(self):
         if self.running:
@@ -242,7 +313,7 @@ class Application:
         self.lock(True)
         self.start_button.begin(len(self.files))
         mode = ['auto', 'daylight', 'lowlight'][self.profile.current()]
-        lens = ['neutral', 'template'][self.lens.current()]
+        lens = 'neutral'  # Never apply donor-template distortion or shading corrections in the GUI.
         files, output = list(self.files), self.output.get()
         for path in files:
             self.film.set_state(str(path), 'waiting')

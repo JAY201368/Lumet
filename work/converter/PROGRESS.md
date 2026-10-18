@@ -49,3 +49,43 @@ Panel typography uses native Heiti SC / sans-serif fallbacks and Menlo / monospa
 ## Console lettering correction — 2026-10-18
 
 Panel and key legends now use paint-filled shallow engraving, with a restrained directional cut highlight instead of flat overlaid text. LCD windows alone use fixed 18-row on/off character cells drawn as whole square electrodes, including Chinese, Latin and numeric values; ordinary panel and film lettering remain native. Cached glyphs and the shared width calculation preserve display fitting and option/output bindings. Removed the one-pixel header spacer that visibly covered the wood at the center of the engraved title; header spacing now belongs to the rail margin. No conversion or film-interaction changes.
+
+
+## Stacked controls and queue clear — 2026-10-19
+
+Relabeled the output field 输出目录, placed matching-size 选择 / 打开 keys to its right, and stacked both dials on the left beneath it with the conversion control centered to their right. Added a compact 清空 physical key on the film rail border. Clear empties all queue entries and results, resets count/selection/scroll, preserves source files and ignores stale preview tokens. It is disabled during conversion. Reserved scrollbar space before allocating the resizable film canvas so the position rail remains visible at minimum window size. Twenty-four tests cover the engine, existing interactions and complete-queue clearing with safe source preservation.
+
+
+Dial spacing refinement — 2026-10-19: shortened both setting displays by approximately 18% with a 440px maximum, increased separation from the knob markings by 16px, and aligned panel titles to the new display position. The remaining space forms a clear margin before the conversion-control divider. Existing choices and control behavior are unchanged.
+
+
+Conversion-key depth refinement — 2026-10-19: added a recessed mounting socket, visible casting sidewalls, a raised beveled face with restrained tonal shading, and a layered metal timer hub with directional highlights and a cast lever shadow. Pressing lowers the face, lettering and mechanism together by 3px while the mounting socket stays fixed. Progress and conversion callbacks are unchanged.
+
+
+Repositioned the vertical separator dynamically to the midpoint between the shortened LCD right edge and the conversion-key left edge, preserving balanced whitespace as the window resizes.
+
+
+Changed the centered engraved title to “Zf to Lumix”, retaining its native script face and directional engraving treatment.
+
+
+## Border import drawer — 2026-10-19
+
+Removed import-on-click from blank film and perforations. Added a matching 64×28 physical 导入 key immediately left of 清空. Its downward drawer uses the existing dark control-plate colors and beveled physical keys for 导入文件 / 导入文件夹, replacing the native Tk popup menu. Both options retain native file/directory pickers. Drawer supports toggle, outside-click and Escape dismissal, arrow/Tab/Return/Space navigation, and closes/locks during conversion. Native NEF drag/drop remains unchanged. Twenty-four tests pass, including both picker actions, drawer dismissal, button dimensions, inert blank film, conversion locking and existing conversion/film workflows.
+
+
+Engraved title spacing: position “Zf”, “to” and “Lumix” as separately measured native text runs with explicit 26px / 12px gaps, keeping the complete wordmark centered and avoiding the script f/to swashes visually joining.
+
+
+## Import dismissal and dial hit-area fixes — 2026-10-19
+
+Moved outside-click handling from the late toplevel binding to a dedicated application-scoped bindtag installed before widget handlers. This closes the drawer even when the clicked widget stops event propagation, while preserving option activation and import-key toggling. Regression tests generate real press/release events and explicitly exercise a propagation-stopping handler.
+
+Dial pointer operations now require a hit on the 34px-radius knob body. Presses on LCDs, labels, printed stops and surrounding panel cannot start a click or drag; wheel events change values only while over the knob. Dragging may continue outside the body only after starting on it. Removed the full-panel dashed focus rectangle; keyboard focus uses a restrained solid ring around the knob. All 26 tests pass, including pointer hit-area, drag arming, wheel location, drawer dismissal, existing conversion, drag/drop and safe queue operations.
+
+
+## Single calibration dial — 2026-10-19
+
+Removed the lens-handling control from the desktop panel at the user's request and reduced the control plate height by one dial row. Color calibration and the conversion key remain balanced in one row; the film area gains the released space. Desktop conversion now explicitly passes neutral lens handling, as confirmed by the user: do not apply donor-template distortion or shading correction. CLI conversion options and the core engine are unchanged. Option-dispatch regression checks assert the neutral desktop policy.
+
+
+The import drawer now uses a local pointer grab with root-coordinate hit testing, releasing it on every dismissal. This handles outside events delivered to the popup itself, consumes the dismissal click before it can operate underlying controls, and is covered by an explicit redirected-event/grab-release regression. Removed the idle NEF→RW2 caption and vertically centered the idle conversion label; active progress/completion counts remain.

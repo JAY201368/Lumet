@@ -141,8 +141,16 @@ class Paper(tk.Canvas):
             self.create_line(inset,h-inset,inset,inset,w-inset,inset,fill=light,tags='grain',width=2)
             self.create_line(w-inset,inset,w-inset,h-inset,inset,h-inset,fill=dark,tags='grain',width=2)
         script = self.winfo_toplevel()._retro_fonts['script']
-        self.create_text(w/2+1, 49, text='Zf→Lumix', font=(script,36,'bold'), fill='#d79772',tags='grain')
-        self.create_text(w/2, 47, text='Zf→Lumix', font=(script,36,'bold'), fill='#653b2c',tags='grain')
+        face = (script,36,'bold')
+        metrics = tkfont.Font(self,font=face)
+        words = ('Zf','to','Lumix')
+        widths = [metrics.measure(word) for word in words]
+        gaps = (26,12,0)
+        left = (w-sum(widths)-sum(gaps))/2
+        for word,width,gap in zip(words,widths,gaps):
+            self.create_text(left+1,49,text=word,anchor='w',font=face,fill='#d79772',tags='grain')
+            self.create_text(left,47,text=word,anchor='w',font=face,fill='#653b2c',tags='grain')
+            left += width+gap
         self.tag_lower('grain')
 
 
@@ -229,11 +237,12 @@ class LCD(tk.Canvas):
 
 
 class ConsolePlate(tk.Canvas):
-    def __init__(self,master,color=CARD,inset=22,**kwargs):
+    def __init__(self,master,color=CARD,inset=22,top_inset=None,**kwargs):
         super().__init__(master,bg=WOOD,bd=0,highlightthickness=0,**kwargs)
         self.color,self.inset=color,inset
+        self.top_inset=inset if top_inset is None else top_inset
         self.body=tk.Frame(self,bg=color)
-        self.window=self.create_window(inset,inset,window=self.body,anchor='nw')
+        self.window=self.create_window(inset,self.top_inset,window=self.body,anchor='nw')
         self.bind('<Configure>',self._draw)
 
     def _draw(self,event):
@@ -246,13 +255,13 @@ class ConsolePlate(tk.Canvas):
             for y in (12,h-17):
                 self.create_oval(x-4,y-4,x+4,y+4,fill='#929484',outline='#1d241f',tags='surface')
                 self.create_line(x-2,y+2,x+2,y-2,fill='#343d34',tags='surface')
-        self.itemconfigure(self.window,width=max(1,w-2*self.inset-4),height=max(1,h-2*self.inset-4))
+        self.itemconfigure(self.window,width=max(1,w-2*self.inset-4),height=max(1,h-self.inset-self.top_inset-4))
         self.tag_lower('surface')
 
 
 class PhysicalKey(tk.Canvas):
-    def __init__(self,master,text,command,fonts,width=130,bg=CARD):
-        super().__init__(master,width=width,height=48,bg=bg,bd=0,highlightthickness=0,takefocus=True,cursor='hand2')
+    def __init__(self,master,text,command,fonts,width=130,bg=CARD,height=48):
+        super().__init__(master,width=width,height=height,bg=bg,bd=0,highlightthickness=0,takefocus=True,cursor='hand2')
         self.text,self.command,self.fonts=text,command,fonts
         self.control_state='normal'
         self.pressed=self.focused=False
@@ -308,10 +317,11 @@ class PhysicalKey(tk.Canvas):
             color='#%02x%02x%02x' % (220-shade,215-shade,195-shade)
             self.create_line(6,y+d,w-6,y+d,fill=color)
         self.create_line(6,40+d,w-6,40+d,w-6,5+d,fill='#787d6c',width=2)
-        panel_text(self,w/2,22+d,self.text,self.fonts,12,anchor='center',
+        panel_text(self,w/2,22+d,self.text,self.fonts,10 if int(self.cget('height'))<40 else 12,anchor='center',
                    fill='#8a8c7c' if self.control_state=='disabled' else '#3a4437',dark=True)
         if self.focused:
             self.create_rectangle(9,9+d,w-9,35+d,outline='#7f7259',dash=(2,3))
+        self.scale('all',0,0,1,int(self.cget('height'))/48)
 
 
 def icon(master, kind, color=INK, size=22):

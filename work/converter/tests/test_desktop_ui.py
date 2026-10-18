@@ -79,27 +79,89 @@ class DesktopTests(unittest.TestCase):
         bad.write_bytes(b'fixture')
         self.assertEqual(self.app.film._drop(SimpleNamespace(data=self.root.tk.call('list', str(bad)))), REFUSE_DROP)
 
-    def test_strip_click_imports_files_and_directories_without_toolbar(self):
+    def test_import_key_drawer_and_inert_film_background(self):
         self.root.deiconify()
         self.root.update()
-        self.assertFalse(hasattr(self.app, 'add_button'))
-        self.assertFalse(hasattr(self.app, 'folder_button'))
-        self.assertFalse(hasattr(self.app, 'clear_button'))
-        with patch('app.filedialog.askopenfilenames', return_value=(str(self.paths[0]),)) as picker, \
-                patch('tkinter.Menu.tk_popup', lambda menu, *args: menu.invoke(0)):
-            self.app.film._select(SimpleNamespace(x=20, y=10, state=0))
+        self.assertEqual(self.app.import_button.winfo_width(),self.app.clear_button.winfo_width())
+        self.assertEqual(self.app.import_button.winfo_height(),self.app.clear_button.winfo_height())
+        with patch.object(self.app,'import_photos') as importer:
+            self.app.film._select(SimpleNamespace(x=20,y=10,state=0))
+            importer.assert_not_called()
+        self.app.import_button.command()
+        self.root.update()
+        self.assertEqual(self.app.import_menu.winfo_manager(),'place')
+        with patch('app.filedialog.askopenfilenames',return_value=(str(self.paths[0]),)) as picker:
+            self.app.import_options[0].command()
             picker.assert_called_once()
-        self.assertEqual(self.app.files, self.paths[:1])
-        with patch('app.filedialog.askdirectory', return_value=self.temp.name) as picker, \
-                patch('tkinter.Menu.tk_popup', lambda menu, *args: menu.invoke(1)):
-            self.app.film._select(SimpleNamespace(x=20, y=10, state=0))
+        self.assertEqual(self.app.files,self.paths[:1])
+        self.assertFalse(self.app.import_menu.winfo_manager())
+        self.app.import_photos()
+        with patch('app.filedialog.askdirectory',return_value=self.temp.name) as picker:
+            self.app.import_options[1].command()
             picker.assert_called_once()
-        self.assertEqual(len(self.app.files), 8)
+        self.assertEqual(len(self.app.files),8)
+        self.app.import_photos()
+        self.app._dismiss_import_menu(SimpleNamespace(widget=self.app.output_button))
+        self.assertFalse(self.app.import_menu.winfo_manager())
         self.app.lock(True)
-        with patch('app.filedialog.askopenfilenames') as picker:
-            self.app.film._select(SimpleNamespace(x=20, y=10, state=0))
-            picker.assert_not_called()
+        self.app.import_photos()
+        self.assertFalse(self.app.import_menu.winfo_manager())
         self.app.lock(False)
+
+    def test_drawer_dismisses_before_outside_handlers_stop_propagation(self):
+        self.root.deiconify()
+        self.root.update()
+        self.app.import_button.event_generate('<ButtonPress-1>',x=20,y=12)
+        self.app.import_button.event_generate('<ButtonRelease-1>',x=20,y=12)
+        self.root.update()
+        self.assertEqual(self.app.import_menu.winfo_manager(),'place')
+        self.app.film.bind('<ButtonPress-1>',lambda event:'break',add='+')
+        self.app.film.event_generate('<ButtonPress-1>',x=20,y=10)
+        self.root.update()
+        self.assertFalse(self.app.import_menu.winfo_manager())
+        self.app.import_photos()
+        self.app.import_options[0].event_generate('<ButtonPress-1>',x=20,y=15)
+        self.root.update()
+        self.assertEqual(self.app.import_menu.winfo_manager(),'place')
+        self.app.import_options[0]._set(False)
+        self.app.profile.event_generate('<ButtonPress-1>',x=200,y=55)
+        self.app.profile.event_generate('<ButtonRelease-1>',x=200,y=55)
+        self.root.update()
+        self.assertFalse(self.app.import_menu.winfo_manager())
+        self.assertEqual(self.app.profile.current(),0)
+        self.app.import_photos()
+        menu=self.app.import_menu
+        self.assertIs(self.root.grab_current(),menu)
+        menu.event_generate('<ButtonPress-1>',x=-40,y=120,
+            rootx=menu.winfo_rootx()-40,rooty=menu.winfo_rooty()+120)
+        self.root.update()
+        self.assertFalse(menu.winfo_manager())
+        self.assertIsNone(self.root.grab_current())
+
+    def test_only_knob_body_accepts_pointer_changes_and_no_panel_focus_box(self):
+        self.root.deiconify()
+        self.root.update()
+        dial=self.app.profile
+        for x,y in [(200,16),(200,55),(400,105),(16,43)]:
+            dial.event_generate('<ButtonPress-1>',x=x,y=y)
+            dial.event_generate('<B1-Motion>',x=x+44,y=y)
+            dial.event_generate('<ButtonRelease-1>',x=x,y=y)
+            dial._wheel(SimpleNamespace(x=x,y=y,delta=120))
+            self.assertEqual(dial.current(),0)
+        dial.event_generate('<ButtonPress-1>',x=58,y=67)
+        dial.event_generate('<ButtonRelease-1>',x=58,y=67)
+        self.assertEqual(dial.current(),1)
+        dial.event_generate('<ButtonPress-1>',x=58,y=67)
+        dial.event_generate('<B1-Motion>',x=80,y=67)
+        dial.event_generate('<ButtonRelease-1>',x=80,y=67)
+        self.assertEqual(dial.current(),2)
+        dial._wheel(SimpleNamespace(x=58,y=67,delta=120))
+        self.assertEqual(dial.current(),0)
+        dial._focus(True)
+        self.assertTrue(dial.find_withtag('knob-focus'))
+        for item in dial.find_all():
+            if dial.type(item) in ('rectangle','oval'):
+                self.assertFalse(dial.itemcget(item,'dash'))
 
     def test_right_click_removes_selection_only_and_backspace_removes_remaining(self):
         self.app.add(self.paths[:3])
@@ -153,9 +215,29 @@ class DesktopTests(unittest.TestCase):
         self.root.geometry('980x800')
         self.root.update()
         self.assertTrue(self.app.start_button.winfo_ismapped())
+        self.assertEqual(self.app.film_scroll.winfo_height(),12)
+        self.assertEqual(self.app.output_button.winfo_width(),self.app.reveal_button.winfo_width())
+        self.assertEqual(self.app.output_button.winfo_height(),self.app.reveal_button.winfo_height())
         self.assertEqual(self.app.start_button.winfo_height(), self.app.start_button.winfo_reqheight())
         bottom = self.app.start_button.winfo_rooty()+self.app.start_button.winfo_height()
         self.assertLessEqual(bottom, self.root.winfo_rooty()+self.root.winfo_height())
+
+    def test_clear_removes_entire_queue_without_deleting_sources(self):
+        self.app.add(self.paths)
+        self.app.details[str(self.paths[0])] = 'previous result'
+        self.app.film.selected = {str(self.paths[0])}
+        self.app.lock(True)
+        self.app.clear()
+        self.assertEqual(self.app.files,self.paths)
+        self.app.lock(False)
+        self.app.clear_button.command()
+        self.assertEqual(self.app.files,[])
+        self.assertEqual(self.app.film.order,[])
+        self.assertEqual(self.app.details,{})
+        self.assertEqual(self.app.count.get(),'00 张照片')
+        self.assertTrue(all(p.exists() for p in self.paths))
+        self.app.add(self.paths[:1])
+        self.assertEqual(self.app.files,self.paths[:1])
 
     def test_portrait_edge_text_aligns_to_visible_thumbnail(self):
         self.app.add(self.paths[:1])
@@ -178,9 +260,8 @@ class DesktopTests(unittest.TestCase):
     def test_dial_selection_dispatch_and_terminal_progress(self):
         self.app.add(self.paths[:1])
         self.app.profile.step(2)
-        self.app.lens.choose(1)
         self.assertEqual(self.app.profile.current(), 2)
-        self.assertEqual(self.app.lens.current(), 1)
+        self.assertFalse(hasattr(self.app,'lens'))
         def converted(*args, status):
             status('编码 RW2')
             return Path('result.RW2'), {'warnings': []}
@@ -191,7 +272,7 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(self.app.profile.current(), 2)
             self.pump(lambda: not self.app.running)
             self.pump(lambda: self.app.start_button.progress == 1)
-            self.assertEqual(convert.call_args.args[2:], ('lowlight', 'template'))
+            self.assertEqual(convert.call_args.args[2:], ('lowlight', 'neutral'))
         self.assertEqual(self.app.start_button.completed, 1)
         self.assertEqual(self.app.film.records[str(self.paths[0])]['state'], 'complete')
         self.assertNotIn('编码', self.app.status.get())
