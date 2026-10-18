@@ -19,6 +19,18 @@ CLI:
 .venv/bin/python converter.py /path/to/NEF-or-folder -o /path/to/output
 ```
 
+## Desktop controls
+
+The interface uses a restrained red-maple cabinet, a recessed film rail and a dark physical control panel. Native sans-serif engraved panel lettering and fixed-cell dot-matrix illuminated displays replace the previous typewriter typography; the centered title remains engraved script. Output paths are selected with the physical key, with the current path shown in the display. Counts and both dial settings use the same display treatment.
+
+Click the film's empty area or perforations and choose Import Photos or Import Folder to open the corresponding system picker, or drop NEF files/folders directly onto the film. Photos reveal sequentially on a continuous dark film base, with rounded perforations and frame numbers/filenames printed beneath the image gates. Photos, edge lettering and perforations share the same scrolling coordinates. Scroll with the trackpad/wheel, or drag the borderless position rail below the strip.
+
+Click a photo or its edge lettering to select it. Command/Ctrl-click selects multiple photos, Shift-click selects a range, and Command/Ctrl-A selects all. Right-click an already selected photo, or press Backspace/Delete, to remove the selected entries from the queue; source files are untouched. Double-click a frame to inspect its path or conversion result. Click the perforations or unoccupied strip area to import more photos.
+
+The color-calibration and lens-policy dials retain the original choices. Click the engraved stops or rotate by dragging, scrolling, or using arrow keys while focused. Controls lock during conversion.
+
+The conversion button contains a mechanical self-timer-style lever, percentage and processed/total count. Progress follows actual conversion milestones and completed files; it does not estimate seconds remaining. There is no separate progress bar or stage-description label. Closing during conversion requests a safe finish of the current photo; subsequent frames remain waiting. A preview failure does not prevent attempting conversion.
+
 ## Build
 
 ```sh

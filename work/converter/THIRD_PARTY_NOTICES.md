@@ -10,6 +10,9 @@ These local macOS / Windows bundles include Python, NumPy, Pillow, OpenCV (headl
 - Python: https://www.python.org/ (PSF license).
 - Tcl/Tk: https://www.tcl-lang.org/ (BSD-style license).
 - PyInstaller: https://pyinstaller.org/ (GPL with bootloader distribution exception).
+- LXGW WenKai Mono Regular 1.530 by LXGW: https://github.com/lxgw/LxgwWenKai (SIL Open Font License 1.1; `licenses/fonts/LXGWWenKai-OFL.txt`). Bundled unchanged, loaded only in the application process.
+- VT323 by Peter Hull: https://github.com/google/fonts/tree/main/ofl/vt323 (SIL Open Font License 1.1; `licenses/fonts/VT323-OFL.txt`). Bundled unchanged for the display title.
+- tkinterdnd2 0.6.1: https://github.com/Eliav2/tkinterdnd2 (MIT); includes TkDND 2.10.1 by George Petasis (permissive Tcl-style license). The native extension matching the build platform is bundled for offline file drops. Notices: `licenses/tkinterdnd2/`.
 
 S5M2 structural templates and calibration parameters were derived from the user's supplied files for this project. Donor photograph pixels and embedded thumbnail image pixels are not included in the template assets. These camera-derived assets have no newly asserted third-party redistribution license. This package is delivered for the user's local use; public redistribution requires a separate review of asset rights and dependency obligations.
 

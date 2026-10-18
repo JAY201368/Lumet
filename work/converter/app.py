@@ -1,140 +1,325 @@
-import json, queue, subprocess, sys, threading, traceback
+"""Photographic desktop interface; RAW conversion remains in converter.py."""
+import queue
+import sys
+import threading
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from tkinterdnd2 import TkinterDnD, DND_FILES
+
 from converter import VERSION, HOME, collect, convert, cli
 from platform_support import open_path
+from retro_ui import PAPER, CARD, INK, MUTED, LINE, FILM, setup_theme, Paper, icon, TypeLabel, register_fonts, WOOD, PRINT, LCD, ConsolePlate, PhysicalKey, PanelLabel
+from filmstrip import FilmStrip, FilmScroll, load_thumbnail
+from camera_controls import DialSelector, TimerButton
+
+# Core milestones determine progress; no wall-clock countdown is implied.
+STAGE_FRACTIONS = {'读取 NEF 与拍摄信息': .02, '映射颜色与生成目标 RAW': .18,
+                   '编码 RW2': .43, '验证 RAW 并更新照片预览': .72, '完成': .98}
+
+
+def create_root():
+    register_fonts()  # Register before Tk caches font families.
+    return TkinterDnD.Tk()
+
 
 class Application:
- def __init__(self,root):
-  self.root=root;self.files=[];self.running=False;self.events=queue.Queue();self.stop=threading.Event();self.finished=[]
-  root.title('Zf2Lumix');root.geometry('900x680');root.minsize(820,630)
-  style=ttk.Style();style.configure('Title.TLabel',font=('Segoe UI' if sys.platform == 'win32' else 'Helvetica Neue',26,'bold'));style.configure('Sub.TLabel',foreground='#686868');style.configure('Treeview',rowheight=28)
-  shell=ttk.Frame(root,padding=24);shell.pack(fill='both',expand=True)
-  ttk.Label(shell,text='Zf → LUMIX',style='Title.TLabel').pack(anchor='w')
-  ttk.Label(shell,text='把 Nikon Zf 的 NEF 转为可交给 LUMIX Lab 显影的 RW2。',style='Sub.TLabel').pack(anchor='w',pady=(6,16))
-  bar=ttk.Frame(shell);bar.pack(fill='x')
-  self.add_button=ttk.Button(bar,text='添加照片…',command=self.add_files);self.add_button.pack(side='left')
-  self.folder_button=ttk.Button(bar,text='添加文件夹…',command=self.add_folder);self.folder_button.pack(side='left',padx=8)
-  self.clear_button=ttk.Button(bar,text='移除选中',command=self.remove);self.clear_button.pack(side='left')
-  ttk.Button(bar,text='使用说明',command=lambda:self.open_item(HOME/'使用说明.html')).pack(side='right')
-  table=ttk.Frame(shell);table.pack(fill='both',expand=True,pady=(12,14))
-  self.tree=ttk.Treeview(table,columns=('name','folder','state'),show='headings',height=6,selectmode='extended')
-  for key,title,width in [('name','照片',240),('folder','所在文件夹',340),('state','状态',160)]:self.tree.heading(key,text=title);self.tree.column(key,width=width,minwidth=90)
-  scroll=ttk.Scrollbar(table,orient='vertical',command=self.tree.yview);self.tree.configure(yscrollcommand=scroll.set)
-  self.tree.pack(side='left',fill='both',expand=True);scroll.pack(side='right',fill='y')
-  opts=ttk.Frame(shell);opts.pack(fill='x')
-  ttk.Label(opts,text='输出位置').grid(row=0,column=0,sticky='w',pady=5)
-  self.output=tk.StringVar(value=str(Path.home()/'Pictures/Zf2Lumix'))
-  self.out_entry=ttk.Entry(opts,textvariable=self.output);self.out_entry.grid(row=0,column=1,columnspan=3,sticky='ew',padx=10)
-  self.output_button=ttk.Button(opts,text='选择…',command=self.choose_output);self.output_button.grid(row=0,column=4)
-  ttk.Label(opts,text='颜色校准').grid(row=1,column=0,sticky='w',pady=7)
-  self.profile=ttk.Combobox(opts,state='readonly',values=['自动（按拍摄白平衡）','日光校准','暖光校准'],width=24);self.profile.current(0);self.profile.grid(row=1,column=1,sticky='w',padx=10)
-  ttk.Label(opts,text='镜头处理').grid(row=1,column=2,sticky='e')
-  self.lens=ttk.Combobox(opts,state='readonly',values=['不套用模板畸变与暗角校正','复现上一轮模板处理'],width=26);self.lens.current(0);self.lens.grid(row=1,column=3,columnspan=2,sticky='ew',padx=(10,0))
-  opts.columnconfigure(1,weight=1);opts.columnconfigure(3,weight=1)
-  self.progress=ttk.Progressbar(shell,mode='determinate');self.progress.pack(fill='x',pady=(10,0))
-  self.status=tk.StringVar(value='添加 NEF 照片，或将照片拖到应用图标。')
-  ttk.Label(shell,textvariable=self.status,wraplength=820).pack(anchor='w',pady=(9,4))
-  bottom=ttk.Frame(shell);bottom.pack(fill='x',pady=(10,0))
-  self.start_button=ttk.Button(bottom,text='开始转换',command=self.start);self.start_button.pack(side='right')
-  self.stop_button=ttk.Button(bottom,text='完成当前后停止',command=self.request_stop,state='disabled');self.stop_button.pack(side='right',padx=8)
-  ttk.Button(bottom,text='打开输出文件夹',command=self.reveal_output).pack(side='left')
-  ttk.Label(bottom,text='v'+VERSION,style='Sub.TLabel').pack(side='left',padx=12)
-  menu=tk.Menu(root);files_menu=tk.Menu(menu,tearoff=False)
-  files_menu.add_command(label='添加照片…',command=self.add_files,accelerator='⌘O' if sys.platform == 'darwin' else 'Ctrl+O')
-  files_menu.add_command(label='添加文件夹…',command=self.add_folder)
-  files_menu.add_command(label='选择输出位置…',command=self.choose_output)
-  files_menu.add_separator();files_menu.add_command(label='开始转换',command=self.start,accelerator='⌘Return' if sys.platform == 'darwin' else 'Ctrl+Enter')
-  files_menu.add_command(label='完成当前后停止',command=self.request_stop)
-  menu.add_cascade(label='文件',menu=files_menu);root.configure(menu=menu)
-  modifier='Command' if sys.platform == 'darwin' else 'Control'
-  root.bind(f'<{modifier}-o>',lambda e:self.add_files() if not self.running else None)
-  root.bind(f'<{modifier}-Return>',lambda e:self.start())
-  if sys.platform == 'darwin':
-   root.createcommand('tk::mac::OpenDocument',lambda *paths:self.add(paths))
-   root.createcommand('tk::mac::Quit',self.close)
-  root.protocol('WM_DELETE_WINDOW',self.close)
-  self.tree.bind('<Double-1>',self.show_detail)
-  root.after(100,self.poll)
+    def __init__(self, root):
+        self.root = root
+        self.files = []
+        self.running = False
+        self.events = queue.Queue()
+        self.stop = threading.Event()
+        self.closed = threading.Event()
+        self.thumbnail_pause = threading.Event()
+        self.thumbnails = queue.Queue()
+        self.next_token = 0
+        self.details = {}
+        self.icons = {}
+        self.import_menu = None
+        root.title('Zf2Lumix')
+        root.geometry('1080x850')
+        root.minsize(980, 800)
+        self.fonts = setup_theme(root)
+        paper = Paper(root)
+        paper.pack(fill='both', expand=True)
+        self.count = tk.StringVar(value='00 张照片')
+        self.count_display = LCD(paper, self.count, self.fonts, width=160, height=44, bg=WOOD, size=14)
+        self.count_display.place(relx=1, x=-36, y=28, anchor='ne')
+        rail = ConsolePlate(paper, color='#242b27', inset=16, height=300)
+        rail.pack(fill='both', expand=True, padx=34, pady=(98,0))
+        album = rail.body
+        self.film = FilmStrip(album, self.fonts, self.add, self.show_detail, remove=self.remove)
+        self.film.configure(bg='#242b27')
+        self.film.pack(fill='both', expand=True)
+        scroll = FilmScroll(album, self.film)
+        scroll.configure(bg='#242b27')
+        scroll.pack(fill='x', pady=(8, 0))
+        self.film.configure(xscrollcommand=scroll.set)
+        self.film.bind('<BackSpace>', lambda e: self.remove())
+        self.film.bind('<Delete>', lambda e: self.remove())
+        panel = ConsolePlate(paper, height=340)
+        panel.pack(fill='x', padx=34, pady=(22,28))
+        opts = panel.body
+        output_row = tk.Frame(opts, bg=CARD)
+        output_row.pack(fill='x', pady=(0,8))
+        PanelLabel(output_row, '输出位置', self.fonts).pack(side='left', padx=(0,16))
+        self.output = tk.StringVar(value=str(Path.home()/'Pictures/Zf2Lumix'))
+        self.output_button = PhysicalKey(output_row, '选择', self.choose_output, self.fonts, width=100)
+        self.output_button.pack(side='right', padx=(16,0))
+        self.output_display = LCD(output_row, self.output, self.fonts)
+        self.output_display.pack(side='left', fill='x', expand=True)
+        tk.Frame(opts, bg='#545e53', height=1).pack(fill='x', pady=(2,8))
+        controls = tk.Frame(opts, bg=CARD)
+        controls.pack(fill='x')
+        controls.columnconfigure(0, weight=1, uniform='dial')
+        controls.columnconfigure(2, weight=1, uniform='dial')
+        self.profile = DialSelector(controls, self.fonts, '颜色校准',
+            ['自动（按拍摄白平衡）', '日光校准', '暖光校准'], ['自动', '日光', '暖光'])
+        self.profile.grid(row=0, column=0, sticky='ew', padx=(0, 10))
+        tk.Frame(controls, bg='#545e53', width=1).grid(row=0, column=1, sticky='ns', pady=12)
+        self.lens = DialSelector(controls, self.fonts, '镜头处理',
+            ['不套用模板畸变与暗角校正', '复现上一轮模板处理'], ['中性', '模板'])
+        self.lens.grid(row=0, column=2, sticky='ew', padx=(10, 0))
+        tk.Frame(opts, bg='#545e53', height=1).pack(fill='x', pady=(8,8))
+        bottom = tk.Frame(opts, bg=CARD)
+        bottom.pack(fill='x')
+        self.start_button = TimerButton(bottom, self.start, self.fonts)
+        self.start_button.pack(side='right')
+        footer = tk.Frame(bottom, bg=CARD)
+        footer.pack(side='left', fill='both', expand=True)
+        self.reveal_button = PhysicalKey(footer, '打开输出文件夹', self.reveal_output, self.fonts, width=180)
+        self.reveal_button.pack(anchor='w', pady=(2,0))
+        self.status = tk.StringVar(value='')
+        tk.Label(footer, textvariable=self.status, bg=CARD, fg=PRINT, wraplength=470,
+                  font=(self.fonts['body'], 10)).pack(anchor='w', pady=(3,0))
+        self._menu()
+        threading.Thread(target=self.thumbnail_worker, daemon=True).start()
+        root.after(60, self.poll)
 
- def add_files(self):self.add(filedialog.askopenfilenames(title='选择 Nikon Zf 照片',filetypes=[('Nikon RAW','*.nef *.NEF')]))
- def add_folder(self):
-  p=filedialog.askdirectory(title='选择照片文件夹（包含子文件夹）')
-  if p:self.add([p])
- def add(self,paths):
-  if self.running:self.status.set('正在转换，请完成后再添加照片。');return
-  found=collect(paths);n=0
-  for p in found:
-   if p not in self.files:self.files.append(p);self.tree.insert('', 'end',iid=str(p),values=(p.name,str(p.parent),'待转换'));n+=1
-  if paths:self.status.set(f'共 {len(self.files)} 张照片。' if found else '没有找到 NEF 文件。')
- def remove(self):
-  if self.running:return
-  for key in self.tree.selection():self.files.remove(Path(key));self.tree.delete(key)
-  self.status.set(f'共 {len(self.files)} 张照片。')
- def choose_output(self):
-  p=filedialog.askdirectory(title='选择输出文件夹')
-  if p:self.output.set(p)
- def open_item(self,path):
-  try:open_path(path)
-  except OSError as e:messagebox.showerror('无法打开',str(e))
- def reveal_output(self):
-  p=Path(self.output.get()).expanduser()
-  if p.is_dir():self.open_item(p)
-  else:self.status.set('首次转换时会创建输出文件夹。')
- def show_detail(self,event=None):
-  selected=self.tree.selection()
-  if selected:
-   key=selected[0];details=getattr(self,'details',{}).get(key,key);messagebox.showinfo(Path(key).name,details)
- def lock(self,on):
-  self.running=on
-  for b in [self.add_button,self.folder_button,self.clear_button,self.output_button,self.start_button,self.out_entry]:b.configure(state='disabled' if on else 'normal')
-  for b in [self.profile,self.lens]:b.configure(state='disabled' if on else 'readonly')
-  self.stop_button.configure(state='normal' if on else 'disabled')
- def start(self):
-  if self.running:return
-  if not self.files:self.status.set('请先添加 NEF 照片。');return
-  if not self.output.get().strip():self.status.set('请选择输出文件夹。');return
-  self.stop.clear();self.details={};self.finished=[];self.lock(True);self.progress['value']=0;self.progress['maximum']=len(self.files)
-  mode=['auto','daylight','lowlight'][self.profile.current()];lens=['neutral','template'][self.lens.current()]
-  files=list(self.files);output=self.output.get()
-  for p in files:self.tree.set(str(p),'state','等待')
-  threading.Thread(target=self.worker,args=(files,output,mode,lens),daemon=True).start()
- def worker(self,files,output,mode,lens):
-  success=0;fail=0
-  for i,p in enumerate(files):
-   if self.stop.is_set():break
-   self.events.put(('stage',str(p),f'[{i+1}/{len(files)}] 正在转换 {p.name}'))
-   try:
-    out,report=convert(p,output,mode,lens,status=lambda s:self.events.put(('stage',str(p),f'[{i+1}/{len(files)}] {p.name}：{s}')))
-    success+=1;self.events.put(('result',str(p),'完成' if not report['warnings'] else '完成（有提示）',str(out)+'\n'+'\n'.join(report['warnings'])))
-   except Exception as e:
-    fail+=1;self.events.put(('result',str(p),'失败',str(e)))
-   self.events.put(('progress',i+1))
-  self.events.put(('done',success,fail,self.stop.is_set()))
- def poll(self):
-  try:
-   while True:
-    item=self.events.get_nowait();kind=item[0]
-    if kind=='stage':self.tree.set(item[1],'state','处理中');self.status.set(item[2])
-    elif kind=='result':self.tree.set(item[1],'state',item[2]);self.details[item[1]]=item[3]
-    elif kind=='progress':self.progress['value']=item[1]
-    elif kind=='done':
-     self.lock(False);self.status.set(f'{"已停止" if item[3] else "转换结束"}：成功 {item[1]} 张，失败 {item[2]} 张。双击列表查看详情。')
-  except queue.Empty:pass
-  self.root.after(100,self.poll)
- def request_stop(self):self.stop.set();self.stop_button.configure(state='disabled');self.status.set('将在当前照片完成后停止。')
- def close(self):
-  if self.running:self.request_stop();self.status.set('正在完成当前照片，请结束后关闭窗口。')
-  else:self.root.destroy()
+    def _menu(self):
+        root = self.root
+        menu = tk.Menu(root)
+        files_menu = tk.Menu(menu, tearoff=False)
+        files_menu.add_command(label='导入照片或文件夹…', command=self.import_photos, accelerator='⌘O' if sys.platform=='darwin' else 'Ctrl+O')
+        files_menu.add_command(label='选择输出位置…', command=self.choose_output)
+        files_menu.add_separator()
+        files_menu.add_command(label='开始转换', command=self.start, accelerator='⌘Return' if sys.platform=='darwin' else 'Ctrl+Enter')
+        menu.add_cascade(label='文件', menu=files_menu)
+        root.configure(menu=menu)
+        modifier = 'Command' if sys.platform=='darwin' else 'Control'
+        root.bind(f'<{modifier}-o>', lambda e: self.import_photos() if not self.running else None)
+        root.bind(f'<{modifier}-Return>', lambda e: self.start())
+        if sys.platform=='darwin':
+            root.createcommand('tk::mac::OpenDocument', lambda *paths: self.add(paths))
+            root.createcommand('tk::mac::Quit', self.close)
+        root.protocol('WM_DELETE_WINDOW', self.close)
+
+    def button(self, parent, text, kind, command, quiet=False):
+        key = (kind, quiet)
+        if key not in self.icons:
+            self.icons[key] = icon(self.root, kind, MUTED if quiet else INK)
+        return ttk.Button(parent, text=' '+text, image=self.icons[key], compound='left', command=command,
+                          style='Quiet.TButton' if quiet else 'Retro.TButton')
+
+    def import_photos(self):
+        if self.running:
+            return 0
+        # Both native system pickers are reached from the film itself.
+        if self.import_menu is None:
+            self.import_menu = tk.Menu(self.film, tearoff=False)
+            self.import_menu.add_command(label='导入照片…', command=self.add_files)
+            self.import_menu.add_command(label='导入文件夹…', command=self.add_folder)
+        menu = self.import_menu
+        try:
+            menu.tk_popup(self.film.winfo_pointerx(), self.film.winfo_pointery())
+        finally:
+            menu.grab_release()
+        return 0
+
+    def add_files(self):
+        return self.add(filedialog.askopenfilenames(title='选择 Nikon Zf 照片', filetypes=[('Nikon RAW', '*.nef *.NEF')]))
+
+    def add_folder(self):
+        path = filedialog.askdirectory(title='选择照片文件夹（包含子文件夹）')
+        if path:
+            self.add([path])
+
+    def add(self, paths):
+        if self.running:
+            self.status.set('正在转换，请完成后再添加照片。')
+            return 0
+        if paths is None:
+            return self.import_photos()
+        found = collect(paths)
+        added = 0
+        for path in found:
+            if path not in self.files:
+                self.files.append(path)
+                self.next_token += 1
+                self.film.append(path, self.next_token)
+                self.thumbnails.put((path, self.next_token))
+                added += 1
+        self.count.set(f'{len(self.files):02d} 张照片')
+        if paths:
+            self.status.set('' if found else '没有找到 NEF 文件。')
+        return added or (len(found) if found else 0)
+
+    def thumbnail_worker(self):
+        while not self.closed.is_set():
+            task = self.thumbnails.get()
+            if task is None:
+                return
+            while self.thumbnail_pause.is_set():
+                if self.closed.wait(.1):
+                    return
+            path, token = task
+            try:
+                image = load_thumbnail(path, self.film.IMAGE)
+            except Exception:
+                image = None  # A failed preview never prevents RAW conversion.
+            if not self.closed.is_set():
+                self.events.put(('thumbnail', str(path), token, image))
+
+    def remove(self):
+        if self.running:
+            return
+        keys = self.film.selection()
+        for key in keys:
+            self.files.remove(Path(key))
+            self.details.pop(key, None)
+        self.film.remove(keys)
+        self.count.set(f'{len(self.files):02d} 张照片')
+        self.status.set('')
+
+    def choose_output(self):
+        if self.running:
+            return
+        path = filedialog.askdirectory(title='选择输出文件夹')
+        if path:
+            self.output.set(path)
+
+    def open_item(self, path):
+        try:
+            open_path(path)
+        except OSError as error:
+            messagebox.showerror('无法打开', str(error))
+
+    def reveal_output(self):
+        path = Path(self.output.get()).expanduser()
+        if path.is_dir():
+            self.open_item(path)
+        else:
+            self.status.set('首次转换时会创建输出文件夹。')
+
+    def show_detail(self):
+        selected = self.film.selection()
+        if selected:
+            key = selected[0]
+            messagebox.showinfo(Path(key).name, self.details.get(key, key))
+
+    def lock(self, on):
+        self.running = on
+        self.film.locked = on
+        (self.thumbnail_pause.set if on else self.thumbnail_pause.clear)()
+        for widget in [self.output_button, self.start_button]:
+            widget.configure(state='disabled' if on else 'normal')
+        for widget in [self.profile, self.lens]:
+            widget.configure(state='disabled' if on else 'readonly')
+
+    def start(self):
+        if self.running:
+            return
+        if not self.files:
+            self.status.set('请先添加 NEF 照片。')
+            return
+        if not self.output.get().strip():
+            self.status.set('请选择输出文件夹。')
+            return
+        self.stop.clear()
+        self.details = {}
+        self.status.set('')
+        self.lock(True)
+        self.start_button.begin(len(self.files))
+        mode = ['auto', 'daylight', 'lowlight'][self.profile.current()]
+        lens = ['neutral', 'template'][self.lens.current()]
+        files, output = list(self.files), self.output.get()
+        for path in files:
+            self.film.set_state(str(path), 'waiting')
+        threading.Thread(target=self.worker, args=(files, output, mode, lens), daemon=True).start()
+
+    def worker(self, files, output, mode, lens):
+        success = fail = 0
+        for index, path in enumerate(files):
+            if self.stop.is_set():
+                break
+            self.events.put(('stage', str(path), index / len(files)))
+            def stage(message, i=index):
+                fraction = STAGE_FRACTIONS.get(message, 0)
+                self.events.put(('stage', str(path), (i + fraction) / len(files)))
+            try:
+                out, report = convert(path, output, mode, lens, status=stage)
+                success += 1
+                state = 'complete-warning' if report['warnings'] else 'complete'
+                self.events.put(('result', str(path), state, str(out)+'\n'+'\n'.join(report['warnings'])))
+            except Exception as error:
+                fail += 1
+                self.events.put(('result', str(path), 'failed', str(error)))
+            self.events.put(('progress', index+1, len(files)))
+        self.events.put(('done', success, fail, self.stop.is_set()))
+
+    def poll(self):
+        try:
+            while True:
+                item = self.events.get_nowait()
+                kind = item[0]
+                if kind=='thumbnail':
+                    self.film.set_thumbnail(item[1], item[2], item[3])
+                elif kind=='stage':
+                    self.film.set_state(item[1], 'processing')
+                    self.film.reveal(item[1])
+                    self.start_button.update_progress(item[2])
+                elif kind=='result':
+                    self.film.set_state(item[1], item[2])
+                    self.details[item[1]] = item[3]
+                elif kind=='progress':
+                    self.start_button.update_progress(item[1]/item[2], item[1])
+                elif kind=='done':
+                    self.start_button.finish(item[3])
+                    self.lock(False)
+                    self.status.set(f'{"已停止" if item[3] else "转换结束"}：成功 {item[1]} 张，失败 {item[2]} 张。')
+        except queue.Empty:
+            pass
+        if not self.closed.is_set():
+            self.root.after(60, self.poll)
+
+    def request_stop(self):
+        if self.running:
+            self.stop.set()
+
+    def close(self):
+        if self.running:
+            self.request_stop()
+        else:
+            self.closed.set()
+            self.thumbnails.put(None)
+            self.root.destroy()
+
 
 def main():
- if len(sys.argv)==3 and sys.argv[1]=='--self-test':
-  from diagnostics import self_test
-  return self_test(sys.argv[2])
- if '--cli' in sys.argv:return cli(sys.argv[sys.argv.index('--cli')+1:])
- root=tk.Tk();app=Application(root)
- paths=[p for p in sys.argv[1:] if not p.startswith('-psn_')]
- if paths:root.after(100,lambda:app.add(paths))
- root.mainloop();return 0
-if __name__=='__main__':raise SystemExit(main())
+    if len(sys.argv)==3 and sys.argv[1]=='--self-test':
+        from diagnostics import self_test
+        return self_test(sys.argv[2])
+    if '--cli' in sys.argv:
+        return cli(sys.argv[sys.argv.index('--cli')+1:])
+    root = create_root()
+    app = Application(root)
+    paths = [p for p in sys.argv[1:] if not p.startswith('-psn_')]
+    if paths:
+        root.after(100, lambda: app.add(paths))
+    root.mainloop()
+    return 0
+
+
+if __name__=='__main__':
+    raise SystemExit(main())

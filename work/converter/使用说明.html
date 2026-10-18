@@ -2,8 +2,9 @@
 <style>body{font:17px/1.8 -apple-system,BlinkMacSystemFont,sans-serif;max-width:850px;margin:65px auto;padding:0 30px;color:#242424;background:#faf9f6}h1{font-size:42px;letter-spacing:-1px}h2{margin-top:40px;font-size:23px}strong{color:#111}code{background:#eee;padding:3px 6px;border-radius:4px}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #ddd;padding:12px}small{color:#777}.note{padding:18px 22px;background:#eceae4;border-radius:12px}</style>
 <small>本机离线工具 · v1.0.1 · macOS / Windows x64</small><h1>Zf → LUMIX</h1>
 <p>将 Nikon Zf 的 14 位 NEF（包括机内裁切照片），转换成可由松下软件识别的 S5M2 兼容 RW2。无需安装 Python，也无需为每张照片准备松下参考照片。</p>
-<h2>开始转换</h2><ol><li>macOS 双击 <strong>Zf2Lumix.app</strong>；Windows 解压完整文件夹后双击 <strong>Zf2Lumix.exe</strong>（保留旁边的 _internal 文件夹）。</li><li>添加照片，或添加包含 NEF 的文件夹。也可以把 NEF 拖到应用图标上。</li><li>选择输出位置，通常保留自动颜色校准即可。</li><li>点击「开始转换」。完成后打开输出文件夹，把 RW2 导入 LUMIX Lab，并选择所需照片格调。</li></ol>
-<p>原始 NEF 不会改动。同名输出自动加数字另存。每张 RW2 附带一个同名 JSON 记录，包含来源、转换参数和校验结果；导入 Lab 只需 RW2。完成后停止会等待当前照片写入及校验结束。</p>
+<h2>开始转换</h2><ol><li>macOS 双击 <strong>Zf2Lumix.app</strong>；Windows 解压完整文件夹后双击 <strong>Zf2Lumix.exe</strong>（保留旁边的 _internal 文件夹）。</li><li>点击胶片框的空白处或齿孔，选择「导入照片」或「导入文件夹」，再在系统窗口中选取。也可以直接把 NEF 或文件夹拖入胶片框。照片、文件名和序号会一起横向滚动，下方滑动条可拖动定位。</li><li>选择输出位置，通常保留自动颜色校准即可。</li><li>点击「开始转换」。完成后打开输出文件夹，把 RW2 导入 LUMIX Lab，并选择所需照片格调。</li></ol>
+<p>原始 NEF 不会改动。同名输出自动加数字另存。每张 RW2 附带一个同名 JSON 记录，包含来源、转换参数和校验结果；导入 Lab 只需 RW2。转换时关闭窗口会等待当前照片写入及校验结束，再停止后续照片。</p>
+<p>点击照片或下方边字选中；按 Command/Ctrl 可多选，按 Shift 可连续选择。选中后点击鼠标右键，或按回格键 / Delete，从列表移除照片，不会删除源文件。双击照片查看详情。</p>
 <h2>两个选项</h2><table><tr><th>选项</th><th>含义</th></tr><tr><td>自动颜色校准</td><td>根据 NEF 的拍摄白平衡，在现有日光与暖光校准之间选择或插值。亮暗不参与判断；暗照片不一定是暖光。</td></tr><tr><td>日光 / 暖光校准</td><td>手动选择校准组，白平衡仍根据这张 NEF 换算。用于对照或修正自动选择。</td></tr><tr><td>不套用模板畸变与暗角校正</td><td>默认设置。关闭已知的松下模板畸变和暗角处理，避免直接套用模板中的 Sigma 85mm 校正。这不等同于实现了尼康镜头校正。</td></tr><tr><td>复现上一轮模板处理</td><td>保留上一轮实验的松下模板镜头参数，用于复现已验证的渲染路径；镜头名称也会显示模板信息。</td></tr></table>
 <h2>支持范围</h2><p>支持 Nikon Zf 的 14 位 RGGB NEF，读取并保留机内有效裁切区域。全尺寸照片输出有效画面 6000×4000；4032×4032 的 1:1 照片输出 4000×4000。其他尺寸按同一比例缩放，宽高对齐到偶数，保留构图。其他相机、无效裁切信息、不同位深或无法解码的文件会逐张报告失败，其余文件继续处理。画面方向、日期、ISO、快门、光圈与焦距从 NEF 读取。内部相机型号为 DC-S5M2，这是兼容显影所需的标识。</p>
 <p>RW2 通过裁切信息记录有效画面，内嵌预览也按该区域生成。若其他软件忽略 RAW 裁切信息，可能显示有效画面外的边缘延展区域。随附 JSON 记录原始和输出裁切坐标，可供核查。</p>

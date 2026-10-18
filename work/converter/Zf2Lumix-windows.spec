@@ -15,7 +15,7 @@ a = Analysis([str(p/'app.py')], pathex=[str(p)],
            (str(p/'licenses'), 'licenses'),
            (str(p/'使用说明.html'), '.'),
            (str(p/'THIRD_PARTY_NOTICES.md'), '.')],
-    hiddenimports=[], hookspath=[], hooksconfig={}, runtime_hooks=[],
+    hiddenimports=[], hookspath=[str(p)], hooksconfig={}, runtime_hooks=[],
     excludes=['matplotlib','scipy','skimage','pandas','IPython','pytest'], noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='Zf2Lumix',

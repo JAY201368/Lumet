@@ -1,5 +1,6 @@
 """Frozen-app smoke test with an explicit JSON result (no console required)."""
 import json
+import sys
 from pathlib import Path
 import tempfile
 import traceback
@@ -11,14 +12,26 @@ def self_test(report_path):
     result = {'version': VERSION, 'checks': {}, 'ok': False}
     try:
         import tkinter as tk
-        from app import Application
-        root = tk.Tk()
+        from app import Application, create_root
+        from retro_ui import register_fonts
+        register_fonts()
+        root = create_root()
         try:
             root.withdraw()
-            Application(root)
+            app = Application(root)
             root.update()
+            result['checks']['native_drop'] = root.TkdndVersion
+            if not root.tk.call('bind', str(app.film), '<<Drop>>'):
+                raise RuntimeError('Photo strip is not registered for native file drops')
+            result['checks']['fonts'] = app.fonts
+            if sys.platform == 'darwin':
+                if app.fonts['body'] != 'Heiti SC' or app.fonts['mono'] != 'Menlo':
+                    raise RuntimeError('Console interface fonts were not selected')
         finally:
-            root.destroy()
+            if 'app' in locals():
+                app.close()
+            else:
+                root.destroy()
         result['checks']['gui'] = True
         for asset in ['assets/profiles.json', 'assets/templates/daylight_800.prefix.z', '使用说明.html']:
             if not (HOME/asset).is_file():
