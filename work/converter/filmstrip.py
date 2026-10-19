@@ -1,7 +1,9 @@
 """A native-drop photo contact strip and background-safe NEF preview reader."""
 from collections import deque
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
+from secrets import randbelow
 import tkinter as tk
 
 import rawpy
@@ -56,6 +58,8 @@ class FilmStrip(tk.Canvas):
         self.remove_selected = remove or (lambda: None)
         self.edge_font = tkfont.Font(self, family=fonts['mono'], size=10)
         self.number_font = tkfont.Font(self, family=fonts['mono'], size=11)
+        self.label_number = f'{randbelow(1000000):06}'
+        self.label_date = datetime.now().strftime('%Y.%m.%d')
         self.records, self.selected, self.anchor = {}, set(), None
         self.order = []
         self.pending = deque()
@@ -277,39 +281,26 @@ class FilmStrip(tk.Canvas):
         self.create_oval(x, y+h-2*r, x+w, y+h, fill=PAPER, outline='', tags='sprocket')
 
     def _empty_label(self, center_x, center_y, width, gate_height):
-        """A paper processing ticket tucked between the film perforations."""
-        scale = min(1., max(1, width-32)/360, max(1, gate_height-12)/148)
-        left, top = center_x-180*scale, center_y-74*scale
+        """A simple lab label with a stable random number for this session."""
+        scale = min(1., max(1, width-32)/280, max(1, gate_height-12)/106)
+        left, top = center_x-140*scale, center_y-53*scale
         ink, paper = '#85483c', '#e6d9b9'
 
         def box(x1, y1, x2, y2, **kwargs):
             return self.create_rectangle(left+x1*scale, top+y1*scale,
                 left+x2*scale, top+y2*scale, tags='empty', **kwargs)
 
-        def line(x1, y1, x2, y2, **kwargs):
-            return self.create_line(left+x1*scale, top+y1*scale,
-                left+x2*scale, top+y2*scale, fill=ink, tags='empty', **kwargs)
-
         def text(x, y, value, size=10, family='body', **kwargs):
             return self.create_text(left+x*scale, top+y*scale, text=value,
                 font=(self.fonts[family], max(7, round(size*scale))),
                 fill=ink, tags='empty', **kwargs)
 
-        box(3, 4, 363, 152, fill='#080a08', outline='')
-        box(0, 0, 360, 148, fill=paper, outline='#baa889')
-        box(7, 7, 353, 141, outline=ink)
-        line(268, 8, 268, 140, dash=(2, 4))
-        text(20, 22, 'ZF / LUMIX   PHOTO SERVICE', 9, 'mono', anchor='w')
-        text(20, 49, '底片冲扫受理票', 17, anchor='w')
-        line(20, 67, 253, 67)
-        text(20, 84, '品类   NEF 数码底片', 10, anchor='w')
-        text(20, 107, '交件   拖入底片 · 或按「导入」', 10, anchor='w')
-        text(20, 129, '请保留此联 · 取件凭证', 8, anchor='w')
-        text(310, 25, 'NO. 0000', 9, 'mono')
-        box(281, 48, 340, 105, outline=ink, width=2)
-        box(284, 51, 337, 102, outline=ink)
-        text(310, 76, '待冲扫', 13)
-        text(310, 126, '客户留存', 9)
+        box(2, 3, 282, 109, fill='#080a08', outline='')
+        box(0, 0, 280, 106, fill=paper, outline='#baa889')
+        box(7, 7, 273, 99, outline=ink)
+        text(23, 38, 'No. '+self.label_number, 13, 'mono', anchor='w')
+        text(23, 72, self.label_date, 11, 'mono', anchor='w')
+        text(218, 53, 'E-6', 25, 'mono')
 
     def _paint(self):
         self._redraw_job = None

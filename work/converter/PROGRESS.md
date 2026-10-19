@@ -98,3 +98,6 @@ The user canceled further drawer-dismissal work and requested direct file select
 ## Gate lettering and processing ticket — 2026-10-19
 
 Aligned frame numbers and filenames to the full landscape gate rather than the visible thumbnail, so portrait images retain the same lettering space as landscape images. Filename truncation reserves the measured number width and a gap. Replaced the empty-strip slogan with a responsive warm-paper processing ticket, dark red print, perforated claim stub and 待冲扫 stamp. Verified both states in the desktop interface; all 25 tests pass, including the updated portrait alignment and non-overlap regression.
+
+
+Label refinement — 2026-10-19: replaced the processing ticket with a simple warm-paper lab label. Its only text is a random six-digit number, local date and E-6. Removed all ticket headings, claim-stub elements, stamp captions and import instructions. The number is generated once per film-strip session so repainting does not change it.
