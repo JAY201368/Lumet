@@ -133,3 +133,8 @@ Added a recessed olive-metal mounting plate and individual silver collars, socke
 
 
 Window-control refinement — 2026-10-19: removed the shared metal mounting plate and bright silver collars at the user’s request. The native buttons now sit in individual shallow wooden recesses with narrow brown shadows and a fine warm lower bevel. This keeps the cabinet continuous and the control treatment understated. Native geometry, hit areas and window actions are unchanged.
+
+
+## Fixed conversion key and permanent compact readout — 2026-10-19
+
+Replaced the temporary full-width notice LCD with a permanent 310px-wide, two-line screen directly below the matching-width conversion key. The key now carries only the fixed engraved 转换 label while retaining its animated mechanical lever. Progress, terminal outcomes and contextual notices share the new readout; idle and reset states show 留住光影. Notices are shortened for this screen, and multiline LCD text is fitted per line. Increased control-panel space and centered the calibration dial against the button/readout group. Visually checked idle and success layouts at 980×800; all 32 tests pass, including fixed label, readout bounds/alignment, persistent screen geometry, notices, batch reset, retry and failure/stop behavior.

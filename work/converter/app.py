@@ -62,7 +62,7 @@ class Application:
         self.film.configure(xscrollcommand=scroll.set)
         self.film.bind('<BackSpace>', lambda e: self.remove())
         self.film.bind('<Delete>', lambda e: self.remove())
-        panel = ConsolePlate(paper, height=266)
+        panel = ConsolePlate(paper, height=294)
         panel.pack(fill='x', padx=34, pady=(22,28))
         opts = panel.body
         output_row = tk.Frame(opts, bg=CARD)
@@ -81,30 +81,32 @@ class Application:
         controls.columnconfigure(0, weight=1)
         self.profile = DialSelector(controls, self.fonts, '颜色校准',
             ['自动（按拍摄白平衡）', '日光校准', '暖光校准'], ['自动', '日光', '暖光'])
-        self.profile.grid(row=0, column=0, sticky='ew', padx=(0, 20))
+        self.profile.grid(row=0, column=0, rowspan=2, sticky='ew', padx=(0, 20))
         tk.Frame(controls, bg=CARD, width=1).grid(row=0, column=1, sticky='ns')
         self.start_button = TimerButton(controls, self.start, self.fonts)
         self.start_button.grid(row=0, column=2, padx=(24,0))
+        self.status = tk.StringVar(value='')
+        self.readout = tk.StringVar(value='留住光影')
+        self.status_display = LCD(controls, self.readout, self.fonts, width=310,
+                                  height=58, size=12, anchor='center')
+        self.status_display.grid(row=1, column=2, padx=(24,0), pady=(8,0))
+        self.start_button.readout_changed = self._refresh_readout
+        self.status.trace_add('write', self._refresh_readout)
         divider = tk.Frame(controls, bg='#545e53', width=1)
         def position_divider():
             display_edge = self.profile.winfo_x()+self.profile.display_bounds()[2]
             x = round((display_edge+self.start_button.winfo_x())/2)
             divider.place(x=x,y=12,width=1,height=max(1,controls.winfo_height()-24))
         controls.bind('<Configure>',lambda event: controls.after_idle(position_divider))
-        self.status = tk.StringVar(value='')
-        self.status_display = LCD(opts, self.status, self.fonts, height=34, size=12)
-        def show_status(*args):
-            if self.status.get():
-                self.status_display.pack(fill='x', pady=(2,0))
-            else:
-                self.status_display.pack_forget()
-        self.status.trace_add('write', show_status)
         self._menu()
         self.integrated_titlebar = integrated_titlebar(root)
         if self.integrated_titlebar:
             paper._window_control_mount()
         threading.Thread(target=self.thumbnail_worker, daemon=True).start()
         root.after(60, self.poll)
+
+    def _refresh_readout(self, *args):
+        self.readout.set(self.status.get() or self.start_button.readout())
 
     def _menu(self):
         root = self.root
@@ -141,7 +143,7 @@ class Application:
 
     def add(self, paths):
         if self.running:
-            self.status.set('正在转换，请完成后再添加照片。')
+            self.status.set('转换中，请稍候')
             return 0
         if paths is None:
             return self.import_photos()
@@ -215,7 +217,7 @@ class Application:
         if path.is_dir():
             self.open_item(path)
         else:
-            self.status.set('首次转换时会创建输出文件夹。')
+            self.status.set('转换时将创建输出目录')
 
     def show_detail(self):
         selected = self.film.selection()

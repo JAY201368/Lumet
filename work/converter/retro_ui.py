@@ -237,9 +237,10 @@ def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False):
 
 
 class LCD(tk.Canvas):
-    def __init__(self, master, variable, fonts, width=300, height=48, bg=CARD, size=13):
+    def __init__(self, master, variable, fonts, width=300, height=48, bg=CARD, size=13, anchor='w'):
         super().__init__(master,width=width,height=height,bg=bg,highlightthickness=0,bd=0)
         self.variable,self.fonts,self.size = variable,fonts,size
+        self.anchor = anchor
         self.trace = variable.trace_add('write',self._draw)
         self.bind('<Configure>',self._draw)
         self._draw()
@@ -248,10 +249,12 @@ class LCD(tk.Canvas):
         self.delete('all')
         w = self.winfo_width() if self.winfo_width()>1 else int(self.cget('width'))
         h = int(self.cget('height'))
-        text=self.variable.get()
-        while lcd_text_width(text,self.size)>w-34 and len(text)>4:
-            text='…'+text[2:]
-        lcd(self,(1,1,w-2,h-2),text,self.fonts,self.size)
+        lines=[]
+        for text in self.variable.get().split('\n'):
+            while lcd_text_width(text,self.size)>w-34 and len(text)>4:
+                text='…'+text[2:]
+            lines.append(text)
+        lcd(self,(1,1,w-2,h-2),'\n'.join(lines),self.fonts,self.size,anchor=self.anchor)
 
     def destroy(self):
         self.variable.trace_remove('write',self.trace)

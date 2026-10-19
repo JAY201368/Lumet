@@ -203,7 +203,7 @@ class DesktopTests(unittest.TestCase):
         self.assertFalse(hasattr(self.app, 'out_entry'))
         self.assertIs(self.app.count_display.variable, self.app.count)
         self.assertIs(self.app.output_display.variable, self.app.output)
-        self.assertIs(self.app.status_display.variable, self.app.status)
+        self.assertIs(self.app.status_display.variable, self.app.readout)
         self.app.output.set('/tmp/新输出')
         self.assertEqual(self.app.output_display.itemcget(
             self.app.output_display.find_withtag('lcd-value')[0], 'text'), '/tmp/新输出')
@@ -218,35 +218,45 @@ class DesktopTests(unittest.TestCase):
         bottom = self.app.start_button.winfo_rooty()+self.app.start_button.winfo_height()
         self.assertLessEqual(bottom, self.root.winfo_rooty()+self.root.winfo_height())
 
-    def test_changing_button_text_and_notices_use_lcd_electrodes(self):
+    def test_fixed_conversion_key_and_permanent_readout(self):
         self.root.deiconify()
         self.root.geometry('980x800')
         self.root.update()
-        button = self.app.start_button
+        button, display = self.app.start_button, self.app.status_display
+        self.assertEqual(self.app.readout.get(), '留住光影')
+        self.assertEqual(button.winfo_width(), display.winfo_width())
+        self.assertEqual(button.winfo_rootx(), display.winfo_rootx())
+        self.assertGreater(display.winfo_rooty(), button.winfo_rooty()+button.winfo_height())
+        bounds = (display.winfo_rootx(), display.winfo_rooty(), display.winfo_width(), display.winfo_height())
         for state in ('idle', 'active', 'finished'):
             if state=='active':
                 button.begin(7)
                 button.update_progress(.5, 3)
+                self.assertIn('转换中', self.app.readout.get())
+                self.assertIn('3 / 7', self.app.readout.get())
             elif state=='finished':
                 button.finish(success=6, failed=1)
-            self.assertTrue(button.find_withtag('lcd-dot'))
-            for item in button.find_all():
-                if button.type(item)=='text':
-                    self.assertEqual(button.itemcget(item, 'state'), 'hidden')
-                    self.assertIn('lcd-value', button.gettags(item))
-            for item in button.find_withtag('lcd-dot'):
-                x1, y1, x2, y2 = button.coords(item)
-                self.assertTrue(87 < x1 < x2 < 296 and 15 < y1 < y2 < 71)
+                self.assertEqual(self.app.readout.get(), '部分失败\n成功 6 · 失败 1')
+            self.assertFalse(button.find_withtag('lcd-dot'))
+            texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
+            self.assertEqual(set(texts), {'转换'})
+            self.assertTrue(display.find_withtag('lcd-dot'))
+            for item in display.find_withtag('lcd-dot'):
+                x1, y1, x2, y2 = display.coords(item)
+                self.assertTrue(1 < x1 < x2 < display.winfo_width()-2)
+                self.assertTrue(1 < y1 < y2 < display.winfo_height()-2)
+        self.app.clear()
+        self.assertEqual(self.app.readout.get(), '留住光影')
         self.app.status.set('请先添加 NEF 照片。')
         self.root.update()
-        display = self.app.status_display
         self.assertTrue(display.winfo_ismapped())
-        self.assertTrue(display.find_withtag('lcd-dot'))
         self.assertEqual(display.itemcget(display.find_withtag('lcd-value')[0], 'text'), self.app.status.get())
         self.assertLessEqual(display.winfo_rooty()+display.winfo_height(), self.root.winfo_rooty()+self.root.winfo_height())
         self.app.status.set('')
         self.root.update()
-        self.assertFalse(display.winfo_ismapped())
+        self.assertEqual(self.app.readout.get(), '留住光影')
+        self.assertTrue(display.winfo_ismapped())
+        self.assertEqual(bounds, (display.winfo_rootx(), display.winfo_rooty(), display.winfo_width(), display.winfo_height()))
 
     def test_clear_removes_entire_queue_without_deleting_sources(self):
         self.app.add(self.paths)
@@ -307,7 +317,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.app.start_button.completed, 1)
         self.assertEqual(self.app.start_button.result, '转换完成')
         button = self.app.start_button
-        texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
+        texts = [self.app.status_display.itemcget(i, 'text') for i in self.app.status_display.find_withtag('lcd-value')]
         self.assertIn('成功 1 · 失败 0', texts)
         self.assertNotIn('1 / 1', texts)
         self.assertNotIn('开始转换', texts)
@@ -322,7 +332,7 @@ class DesktopTests(unittest.TestCase):
             self.pump(lambda: not self.app.running)
         button = self.app.start_button
         self.assertEqual(button.result, '部分失败')
-        texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
+        texts = [self.app.status_display.itemcget(i, 'text') for i in self.app.status_display.find_withtag('lcd-value')]
         self.assertIn('成功 1 · 失败 1', texts)
         self.assertEqual(self.app.status.get(), '')
         self.assertEqual(self.app.details[str(self.paths[1])], 'fixture failure')
@@ -348,7 +358,8 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual((button.progress, button.target, button.completed, button.total,
                           button.success, button.failed), (0, 0, 0, 0, 0, 0))
         texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
-        self.assertIn('开始转换', texts)
+        self.assertIn('转换', texts)
+        self.assertEqual(self.app.readout.get(), '留住光影')
         self.assertEqual(self.app.files, [])
 
     def test_import_after_batch_replaces_queue_but_cancel_preserves_it(self):
