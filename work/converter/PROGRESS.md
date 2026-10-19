@@ -141,3 +141,6 @@ Replaced the temporary full-width notice LCD with a permanent 310px-wide, two-li
 
 
 Conversion footer refinement — 2026-10-19: reduced the fixed 转换 engraving from 23pt to 16pt, added 22px clearance above the key, and reduced the permanent readout from 58px to 34px. Progress and outcomes now use compact single-line text, keeping the LCD visually subordinate to the physical key. All 32 tests pass, including permanent-screen layout, status/result display and batch reset.
+
+
+Idle slogan — 2026-10-19: changed the idle/reset text to “At the Heart of the Image” and aligned the compact readout to the left. Added a hand-designed monochrome camera glyph to the existing LCD electrode renderer, following the text in the same green pixels. Adjusted the safe text-fitting margin so the complete slogan and camera fit without truncation.

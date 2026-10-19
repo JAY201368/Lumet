@@ -223,7 +223,11 @@ class DesktopTests(unittest.TestCase):
         self.root.geometry('980x800')
         self.root.update()
         button, display = self.app.start_button, self.app.status_display
-        self.assertEqual(self.app.readout.get(), '留住光影')
+        self.assertEqual(self.app.readout.get(), 'At the Heart of the Image 📷')
+        self.assertTrue(display.find_withtag('lcd-camera'))
+        value = display.find_withtag('lcd-value')[0]
+        self.assertEqual(display.itemcget(value, 'text'), self.app.readout.get())
+        self.assertEqual(display.coords(value)[0], 15)
         self.assertEqual(button.winfo_width(), display.winfo_width())
         self.assertEqual(button.winfo_rootx(), display.winfo_rootx())
         self.assertGreater(display.winfo_rooty(), button.winfo_rooty()+button.winfo_height())
@@ -247,7 +251,7 @@ class DesktopTests(unittest.TestCase):
                 self.assertTrue(1 < x1 < x2 < display.winfo_width()-2)
                 self.assertTrue(1 < y1 < y2 < display.winfo_height()-2)
         self.app.clear()
-        self.assertEqual(self.app.readout.get(), '留住光影')
+        self.assertEqual(self.app.readout.get(), 'At the Heart of the Image 📷')
         self.app.status.set('请先添加 NEF 照片。')
         self.root.update()
         self.assertTrue(display.winfo_ismapped())
@@ -255,7 +259,7 @@ class DesktopTests(unittest.TestCase):
         self.assertLessEqual(display.winfo_rooty()+display.winfo_height(), self.root.winfo_rooty()+self.root.winfo_height())
         self.app.status.set('')
         self.root.update()
-        self.assertEqual(self.app.readout.get(), '留住光影')
+        self.assertEqual(self.app.readout.get(), 'At the Heart of the Image 📷')
         self.assertTrue(display.winfo_ismapped())
         self.assertEqual(bounds, (display.winfo_rootx(), display.winfo_rooty(), display.winfo_width(), display.winfo_height()))
 
@@ -360,7 +364,7 @@ class DesktopTests(unittest.TestCase):
                           button.success, button.failed), (0, 0, 0, 0, 0, 0))
         texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
         self.assertIn('转换', texts)
-        self.assertEqual(self.app.readout.get(), '留住光影')
+        self.assertEqual(self.app.readout.get(), 'At the Heart of the Image 📷')
         self.assertEqual(self.app.files, [])
 
     def test_import_after_batch_replaces_queue_but_cancel_preserves_it(self):

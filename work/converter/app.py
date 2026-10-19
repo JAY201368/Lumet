@@ -11,7 +11,7 @@ from converter import VERSION, HOME, collect, convert, cli
 from platform_support import open_path
 from retro_ui import PAPER, CARD, INK, MUTED, LINE, FILM, setup_theme, Paper, icon, TypeLabel, register_fonts, WOOD, PRINT, LCD, ConsolePlate, PhysicalKey, PanelLabel
 from filmstrip import FilmStrip, FilmScroll, load_thumbnail
-from camera_controls import DialSelector, TimerButton
+from camera_controls import DialSelector, TimerButton, IDLE_READOUT
 from window_chrome import integrated_titlebar
 
 # Core milestones determine progress; no wall-clock countdown is implied.
@@ -86,9 +86,9 @@ class Application:
         self.start_button = TimerButton(controls, self.start, self.fonts)
         self.start_button.grid(row=0, column=2, padx=(24,0), pady=(22,0))
         self.status = tk.StringVar(value='')
-        self.readout = tk.StringVar(value='留住光影')
+        self.readout = tk.StringVar(value=IDLE_READOUT)
         self.status_display = LCD(controls, self.readout, self.fonts, width=310,
-                                  height=34, size=12, anchor='center')
+                                  height=34, size=12, anchor='w')
         self.status_display.grid(row=1, column=2, padx=(24,0), pady=(8,0))
         self.start_button.readout_changed = self._refresh_readout
         self.status.trace_add('write', self._refresh_readout)

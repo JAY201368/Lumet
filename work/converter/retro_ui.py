@@ -175,6 +175,25 @@ class Paper(tk.Canvas):
 @lru_cache(maxsize=512)
 def _lcd_glyph(character):
     """An 18-row character cell, restricted to whole on/off electrodes."""
+    if character == '📷':
+        pixels = (
+            '0000011110000000',
+            '0000100001000000',
+            '0011111111111100',
+            '0100000000000010',
+            '0100001111001010',
+            '0100010000100010',
+            '0100100000010010',
+            '0100100110010010',
+            '0100100110010010',
+            '0100100000010010',
+            '0100010000100010',
+            '0100001111000010',
+            '0100000000000010',
+            '0011111111111100',
+        )
+        return 16, tuple((x,y+2) for y,row in enumerate(pixels)
+                         for x,pixel in enumerate(row) if pixel=='1')
     ascii_cell = ord(character) < 128
     width = 9 if ascii_cell else 16
     candidates = ([Path('/System/Library/Fonts/Menlo.ttc'), Path('C:/Windows/Fonts/consola.ttf')]
@@ -230,7 +249,8 @@ def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False):
             for col,row in dots:
                 px,py=left+col*step,top+row*step
                 if px+step<r-8:
-                    canvas.create_rectangle(px,py,px+step,py+step,fill=color,outline='',tags='lcd-dot')
+                    tags = ('lcd-dot', 'lcd-camera') if character=='📷' else ('lcd-dot',)
+                    canvas.create_rectangle(px,py,px+step,py+step,fill=color,outline='',tags=tags)
             left+=(width+1)*step
         top+=line_height
 
@@ -251,7 +271,7 @@ class LCD(tk.Canvas):
         h = int(self.cget('height'))
         lines=[]
         for text in self.variable.get().split('\n'):
-            while lcd_text_width(text,self.size)>w-34 and len(text)>4:
+            while lcd_text_width(text,self.size)>w-30 and len(text)>4:
                 text='…'+text[2:]
             lines.append(text)
         lcd(self,(1,1,w-2,h-2),'\n'.join(lines),self.fonts,self.size,anchor=self.anchor)

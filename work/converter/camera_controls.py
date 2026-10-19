@@ -4,6 +4,8 @@ import tkinter as tk
 
 from retro_ui import PAPER, CARD, INK, MUTED, LINE, ACCENT, PRINT, lcd, panel_text
 
+IDLE_READOUT = 'At the Heart of the Image 📷'
+
 
 class DialSelector(tk.Canvas):
     def __init__(self, master, fonts, title, values, marks):
@@ -209,7 +211,7 @@ class TimerButton(tk.Canvas):
             return f'转换中 {int(self.progress*100):02d}% · {self.completed} / {self.total}'
         if self.result:
             return f'{self.result} · 成功{self.success} 失败{self.failed}'
-        return '留住光影'
+        return IDLE_READOUT
 
     def _flag(self,key,value):
         setattr(self,key,value)
