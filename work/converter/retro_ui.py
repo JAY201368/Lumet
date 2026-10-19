@@ -204,7 +204,13 @@ def _lcd_glyph(character):
     draw=ImageDraw.Draw(mask)
     bounds=draw.textbbox((0,0),character,font=face)
     glyph_w,glyph_h=bounds[2]-bounds[0],bounds[3]-bounds[1]
-    draw.text(((width-glyph_w)//2-bounds[0],(18-glyph_h)//2-bounds[1]),character,font=face,fill=255)
+    left=(width-glyph_w)//2-bounds[0]
+    if ascii_cell:
+        # A shared baseline preserves the relationship between capitals,
+        # lowercase letters and descenders instead of centering each glyph.
+        draw.text((left,14),character,font=face,fill=255,anchor='ls')
+    else:
+        draw.text((left,(18-glyph_h)//2-bounds[1]),character,font=face,fill=255)
     return width,tuple((x,y) for y in range(18) for x in range(width) if mask.getpixel((x,y))>=84)
 
 

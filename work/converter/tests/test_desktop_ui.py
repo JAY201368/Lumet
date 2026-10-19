@@ -16,6 +16,17 @@ import rawpy
 from filmstrip import load_thumbnail
 
 
+class LCDGlyphTests(unittest.TestCase):
+    def test_latin_letters_share_baseline_and_keep_descenders(self):
+        from retro_ui import _lcd_glyph
+        def rows(character):
+            return [y for x,y in _lcd_glyph(character)[1]]
+        self.assertEqual(max(rows('H')), max(rows('a')))
+        self.assertEqual(max(rows('t')), max(rows('a')))
+        self.assertEqual(min(rows('g')), min(rows('a')))
+        self.assertGreater(max(rows('g')), max(rows('a')))
+
+
 class PreviewTests(unittest.TestCase):
     def raw(self, image, flip=0, crop=(0, 0, 400, 200)):
         data = BytesIO()

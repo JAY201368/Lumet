@@ -144,3 +144,6 @@ Conversion footer refinement — 2026-10-19: reduced the fixed 转换 engraving 
 
 
 Idle slogan — 2026-10-19: changed the idle/reset text to “At the Heart of the Image” and aligned the compact readout to the left. Added a hand-designed monochrome camera glyph to the existing LCD electrode renderer, following the text in the same green pixels. Adjusted the safe text-fitting margin so the complete slogan and camera fit without truncation.
+
+
+LCD baseline correction — 2026-10-19: replaced per-character vertical centering for Latin LCD glyphs with a shared baseline. Capitals, lowercase letters and digits now align naturally, while descenders such as g stay below the baseline. The hand-drawn camera glyph and CJK cell placement are unchanged. Added a raster regression for aligned non-descenders and preserved lowercase descenders.
