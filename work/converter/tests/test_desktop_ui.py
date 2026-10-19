@@ -79,64 +79,31 @@ class DesktopTests(unittest.TestCase):
         bad.write_bytes(b'fixture')
         self.assertEqual(self.app.film._drop(SimpleNamespace(data=self.root.tk.call('list', str(bad)))), REFUSE_DROP)
 
-    def test_import_key_drawer_and_inert_film_background(self):
+    def test_import_key_opens_file_picker_directly_and_background_is_inert(self):
         self.root.deiconify()
         self.root.update()
         self.assertEqual(self.app.import_button.winfo_width(),self.app.clear_button.winfo_width())
         self.assertEqual(self.app.import_button.winfo_height(),self.app.clear_button.winfo_height())
-        with patch.object(self.app,'import_photos') as importer:
-            self.app.film._select(SimpleNamespace(x=20,y=10,state=0))
-            importer.assert_not_called()
-        self.app.import_button.command()
-        self.root.update()
-        self.assertEqual(self.app.import_menu.winfo_manager(),'place')
-        with patch('app.filedialog.askopenfilenames',return_value=(str(self.paths[0]),)) as picker:
-            self.app.import_options[0].command()
+        self.assertFalse(hasattr(self.app,'import_menu'))
+        self.assertFalse(hasattr(self.app,'add_folder'))
+        with patch('app.filedialog.askopenfilenames',return_value=tuple(map(str,self.paths[:2]))) as picker:
+            self.app.import_button.event_generate('<ButtonPress-1>',x=20,y=12)
+            self.app.import_button.event_generate('<ButtonRelease-1>',x=20,y=12)
+            self.root.update()
             picker.assert_called_once()
-        self.assertEqual(self.app.files,self.paths[:1])
-        self.assertFalse(self.app.import_menu.winfo_manager())
-        self.app.import_photos()
-        with patch('app.filedialog.askdirectory',return_value=self.temp.name) as picker:
-            self.app.import_options[1].command()
+        self.assertEqual(self.app.files,self.paths[:2])
+        with patch('app.filedialog.askopenfilenames',return_value=()) as picker:
+            self.app.film.event_generate('<ButtonPress-1>',x=20,y=10)
+            self.root.update()
+            picker.assert_not_called()
+            self.app.import_photos()
             picker.assert_called_once()
-        self.assertEqual(len(self.app.files),8)
-        self.app.import_photos()
-        self.app._dismiss_import_menu(SimpleNamespace(widget=self.app.output_button))
-        self.assertFalse(self.app.import_menu.winfo_manager())
+        self.assertEqual(self.app.files,self.paths[:2])
         self.app.lock(True)
-        self.app.import_photos()
-        self.assertFalse(self.app.import_menu.winfo_manager())
+        with patch('app.filedialog.askopenfilenames') as picker:
+            self.app.import_photos()
+            picker.assert_not_called()
         self.app.lock(False)
-
-    def test_drawer_dismisses_before_outside_handlers_stop_propagation(self):
-        self.root.deiconify()
-        self.root.update()
-        self.app.import_button.event_generate('<ButtonPress-1>',x=20,y=12)
-        self.app.import_button.event_generate('<ButtonRelease-1>',x=20,y=12)
-        self.root.update()
-        self.assertEqual(self.app.import_menu.winfo_manager(),'place')
-        self.app.film.bind('<ButtonPress-1>',lambda event:'break',add='+')
-        self.app.film.event_generate('<ButtonPress-1>',x=20,y=10)
-        self.root.update()
-        self.assertFalse(self.app.import_menu.winfo_manager())
-        self.app.import_photos()
-        self.app.import_options[0].event_generate('<ButtonPress-1>',x=20,y=15)
-        self.root.update()
-        self.assertEqual(self.app.import_menu.winfo_manager(),'place')
-        self.app.import_options[0]._set(False)
-        self.app.profile.event_generate('<ButtonPress-1>',x=200,y=55)
-        self.app.profile.event_generate('<ButtonRelease-1>',x=200,y=55)
-        self.root.update()
-        self.assertFalse(self.app.import_menu.winfo_manager())
-        self.assertEqual(self.app.profile.current(),0)
-        self.app.import_photos()
-        menu=self.app.import_menu
-        self.assertIs(self.root.grab_current(),menu)
-        menu.event_generate('<ButtonPress-1>',x=-40,y=120,
-            rootx=menu.winfo_rootx()-40,rooty=menu.winfo_rooty()+120)
-        self.root.update()
-        self.assertFalse(menu.winfo_manager())
-        self.assertIsNone(self.root.grab_current())
 
     def test_only_knob_body_accepts_pointer_changes_and_no_panel_focus_box(self):
         self.root.deiconify()

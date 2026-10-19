@@ -89,3 +89,8 @@ Removed the lens-handling control from the desktop panel at the user's request a
 
 
 The import drawer now uses a local pointer grab with root-coordinate hit testing, releasing it on every dismissal. This handles outside events delivered to the popup itself, consumes the dismissal click before it can operate underlying controls, and is covered by an explicit redirected-event/grab-release regression. Removed the idle NEF→RW2 caption and vertically centered the idle conversion label; active progress/completion counts remain.
+
+
+## Direct file import — 2026-10-19
+
+The user canceled further drawer-dismissal work and requested direct file selection. Removed the complete import drawer, folder-picker action, pointer capture, dismissal bindtags, focus hooks and hit-testing logic. Import key, File menu and Command/Ctrl-O now open the native multi-file NEF picker directly; canceled selection preserves the current queue. Blank film remains inert and existing drag/drop behavior remains available. Other console, single calibration dial and neutral lens-policy changes are preserved.

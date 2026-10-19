@@ -36,7 +36,6 @@ class Application:
         self.next_token = 0
         self.details = {}
         self.icons = {}
-        self.import_menu = None
         root.title('Zf2Lumix')
         root.geometry('1080x850')
         root.minsize(980, 800)
@@ -102,7 +101,7 @@ class Application:
         root = self.root
         menu = tk.Menu(root)
         files_menu = tk.Menu(menu, tearoff=False)
-        files_menu.add_command(label='导入照片或文件夹…', command=self.import_photos, accelerator='⌘O' if sys.platform=='darwin' else 'Ctrl+O')
+        files_menu.add_command(label='导入文件…', command=self.import_photos, accelerator='⌘O' if sys.platform=='darwin' else 'Ctrl+O')
         files_menu.add_command(label='选择输出目录…', command=self.choose_output)
         files_menu.add_separator()
         files_menu.add_command(label='开始转换', command=self.start, accelerator='⌘Return' if sys.platform=='darwin' else 'Ctrl+Enter')
@@ -126,87 +125,10 @@ class Application:
     def import_photos(self):
         if self.running:
             return 0
-        if self.import_menu is None:
-            self.import_menu = tk.Frame(self.root, bg=CARD, bd=2, relief='raised',
-                                        highlightthickness=1, highlightbackground='#939980')
-            self.import_options = []
-            for text,command in [('导入文件',self.add_files),('导入文件夹',self.add_folder)]:
-                def activate(action=command):
-                    self.hide_import_menu()
-                    action()
-                key = PhysicalKey(self.import_menu,text,activate,self.fonts,width=176,height=40)
-                key.pack(padx=7,pady=4)
-                self.import_options.append(key)
-            for index,key in enumerate(self.import_options):
-                for direction in ('Up','Down'):
-                    key.bind('<'+direction+'>',lambda event,i=index: self.import_options[1-i].focus_set())
-            # Run before each widget handler, including handlers returning 'break'.
-            dismiss_tag = 'ImportDismiss'+str(id(self))
-            self.root.bind_class(dismiss_tag,'<ButtonPress>',self._dismiss_import_menu)
-            def watch(widget):
-                widget.bindtags((dismiss_tag,)+widget.bindtags())
-                for child in widget.winfo_children():
-                    watch(child)
-            watch(self.root)
-            self.root.bind('<Escape>',lambda event:self.hide_import_menu(),add='+')
-            self.root.bind('<FocusOut>',lambda event:self.root.after_idle(self._import_focus_out),add='+')
-        if self.import_menu.winfo_manager():
-            self.hide_import_menu()
-            return 0
-        self.import_menu.update_idletasks()
-        width=self.import_menu.winfo_reqwidth()
-        button=self.import_button
-        x=button.winfo_rootx()-self.root.winfo_rootx()+button.winfo_width()-width
-        y=button.winfo_rooty()-self.root.winfo_rooty()+button.winfo_height()+5
-        self.import_menu.place(x=max(8,x),y=y)
-        self.import_menu.lift()
-        self.import_menu.update_idletasks()
-        if self.import_menu.winfo_viewable():
-            self.import_menu.grab_set()
-        self.import_options[0].focus_set()
-        return 0
-
-    def hide_import_menu(self):
-        if self.import_menu is not None:
-            if self.root.grab_current() is self.import_menu:
-                self.import_menu.grab_release()
-            self.import_menu.place_forget()
-
-    def _dismiss_import_menu(self,event):
-        menu=self.import_menu
-        if menu is None or not menu.winfo_manager():
-            return
-        # A popup owns a local grab: outside presses may target the popup itself.
-        if hasattr(event,'x_root') and hasattr(event,'y_root'):
-            def inside(widget):
-                x,y=widget.winfo_rootx(),widget.winfo_rooty()
-                return x<=event.x_root<x+widget.winfo_width() and y<=event.y_root<y+widget.winfo_height()
-            if inside(menu):
-                return
-            if inside(self.import_button) and event.widget is self.import_button:
-                return
-            self.hide_import_menu()
-            return 'break'
-        if event.widget is self.import_button:
-            return
-        widget=event.widget
-        while widget is not None:
-            if widget is menu:
-                return
-            widget=getattr(widget,'master',None)
-        self.hide_import_menu()
-
-    def _import_focus_out(self):
-        if not self.closed.is_set() and self.root.focus_get() is None:
-            self.hide_import_menu()
+        return self.add_files()
 
     def add_files(self):
         return self.add(filedialog.askopenfilenames(title='选择 Nikon Zf 照片', filetypes=[('Nikon RAW', '*.nef *.NEF')]))
-
-    def add_folder(self):
-        path = filedialog.askdirectory(title='选择照片文件夹（包含子文件夹）')
-        if path:
-            self.add([path])
 
     def add(self, paths):
         if self.running:
@@ -290,7 +212,6 @@ class Application:
             messagebox.showinfo(Path(key).name, self.details.get(key, key))
 
     def lock(self, on):
-        self.hide_import_menu()
         self.running = on
         self.film.locked = on
         (self.thumbnail_pause.set if on else self.thumbnail_pause.clear)()
