@@ -246,8 +246,34 @@ class DesktopTests(unittest.TestCase):
             self.pump(lambda: self.app.start_button.progress == 1)
             self.assertEqual(convert.call_args.args[2:], ('lowlight', 'neutral'))
         self.assertEqual(self.app.start_button.completed, 1)
+        self.assertEqual(self.app.start_button.result, '转换完成')
+        button = self.app.start_button
+        texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
+        self.assertIn('成功 1 · 失败 0', texts)
+        self.assertNotIn('1 / 1', texts)
+        self.assertNotIn('开始转换', texts)
+        self.assertEqual(self.app.status.get(), '')
         self.assertEqual(self.app.film.records[str(self.paths[0])]['state'], 'complete')
         self.assertNotIn('编码', self.app.status.get())
+
+    def test_mixed_results_are_shown_together_and_reset_on_retry(self):
+        self.app.add(self.paths[:2])
+        with patch('app.convert', side_effect=[(Path('result.RW2'), {'warnings': []}), ValueError('fixture failure')]):
+            self.app.start()
+            self.pump(lambda: not self.app.running)
+        button = self.app.start_button
+        self.assertEqual(button.result, '部分失败')
+        texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
+        self.assertIn('成功 1 · 失败 1', texts)
+        self.assertEqual(self.app.status.get(), '')
+        self.assertEqual(self.app.details[str(self.paths[1])], 'fixture failure')
+        with patch('app.convert', return_value=(Path('retry.RW2'), {'warnings': []})):
+            self.app.start()
+            self.assertIsNone(button.result)
+            self.assertEqual((button.success, button.failed), (0, 0))
+            self.pump(lambda: not self.app.running)
+        self.assertEqual(button.result, '转换完成')
+        self.assertEqual((button.success, button.failed), (2, 0))
 
     def test_stop_after_current_preserves_unfinished_frames(self):
         self.app.add(self.paths[:2])
@@ -293,6 +319,9 @@ class DesktopTests(unittest.TestCase):
             self.app.start()
             self.pump(lambda: not self.app.running)
         self.assertEqual(self.app.details[str(self.paths[0])], 'fixture failure')
+        self.assertEqual(self.app.start_button.result, '转换失败')
+        self.assertEqual((self.app.start_button.success, self.app.start_button.failed), (0, 1))
+        self.assertEqual(self.app.status.get(), '')
         self.assertEqual(self.app.film.records[str(self.paths[0])]['state'], 'failed')
         self.assertEqual(self.app.profile.control_state, 'readonly')
 

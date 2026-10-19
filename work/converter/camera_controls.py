@@ -136,6 +136,7 @@ class TimerButton(tk.Canvas):
         self.active=False
         self.progress=self.target=0.0
         self.total=self.completed=0
+        self.success=self.failed=0
         self.result=None
         self.pressed=self.hover=self.focused=False
         self.job=None
@@ -163,6 +164,7 @@ class TimerButton(tk.Canvas):
         self.active=True
         self.total=total
         self.completed=0
+        self.success=self.failed=0
         self.progress=self.target=0.0
         self.result=None
         self._draw()
@@ -174,9 +176,12 @@ class TimerButton(tk.Canvas):
         if self.job is None:
             self._tick()
 
-    def finish(self,stopped=False):
+    def finish(self,stopped=False,success=0,failed=0):
         self.active=False
-        self.result='已停止' if stopped else '转换结束'
+        self.success,self.failed=success,failed
+        self.result=('已停止' if stopped else
+                     '转换失败' if failed and not success else
+                     '部分失败' if failed else '转换完成')
         if not stopped:
             self.update_progress(1,self.total)
         self._draw()
@@ -261,11 +266,11 @@ class TimerButton(tk.Canvas):
         self.create_line(cx+20*ux,cy+20*uy,cx+29*ux,cy+29*uy,fill=ACCENT,width=6,capstyle='round')
         self.create_oval(cx-8,cy-8,cx+8,cy+8,fill='#d6d0c0',outline='#8f846f')
         self.create_line(cx-3,cy+3,cx+3,cy-3,fill='#6f675a',width=1.5)
-        label=f'{int(self.progress*100):02d}%' if self.active else '开始转换'
+        label=f'{int(self.progress*100):02d}%' if self.active else (self.result or '开始转换')
         panel_text(self,100,32 if self.active or self.result else 43,label,self.fonts,21 if self.active else 16)
         sub=f'{self.completed} / {self.total}' if self.active or self.result else ''
         if self.result:
-            sub=f'{self.result}  {self.completed}/{self.total}'
+            sub=f'成功 {self.success} · 失败 {self.failed}'
         if sub:
             panel_text(self,101,62,sub,self.fonts,10,fill='#bcc6a9')
         if depth:

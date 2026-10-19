@@ -101,3 +101,8 @@ Aligned frame numbers and filenames to the full landscape gate rather than the v
 
 
 Label refinement — 2026-10-19: replaced the processing ticket with a simple warm-paper lab label. Its only text is a random six-digit number, local date and E-6. Removed all ticket headings, claim-stub elements, stamp captions and import instructions. The number is generated once per film-strip session so repainting does not change it.
+
+
+## Consolidated conversion results — 2026-10-19
+
+Moved the batch outcome and success/failure counts into the conversion button, replacing its post-conversion processed/total count and removing the duplicated lower-left summary. Button headings distinguish 转换完成, 部分失败, 转换失败 and 已停止; active percentage/count behavior and per-photo error details remain available. Retry clears previous totals before processing. Verified the completed button visually; regression coverage includes success, mixed results, failure, stop and retry.

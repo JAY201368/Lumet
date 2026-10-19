@@ -277,9 +277,9 @@ class Application:
                 elif kind=='progress':
                     self.start_button.update_progress(item[1]/item[2], item[1])
                 elif kind=='done':
-                    self.start_button.finish(item[3])
+                    self.start_button.finish(item[3], success=item[1], failed=item[2])
                     self.lock(False)
-                    self.status.set(f'{"已停止" if item[3] else "转换结束"}：成功 {item[1]} 张，失败 {item[2]} 张。')
+                    self.status.set('')
         except queue.Empty:
             pass
         if not self.closed.is_set():
