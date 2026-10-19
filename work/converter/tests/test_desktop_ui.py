@@ -236,8 +236,9 @@ class DesktopTests(unittest.TestCase):
                 self.assertIn('3 / 7', self.app.readout.get())
             elif state=='finished':
                 button.finish(success=6, failed=1)
-                self.assertEqual(self.app.readout.get(), '部分失败\n成功 6 · 失败 1')
+                self.assertEqual(self.app.readout.get(), '部分失败 · 成功6 失败1')
             self.assertFalse(button.find_withtag('lcd-dot'))
+            self.assertNotIn('\n', self.app.readout.get())
             texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
             self.assertEqual(set(texts), {'转换'})
             self.assertTrue(display.find_withtag('lcd-dot'))
@@ -318,7 +319,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.app.start_button.result, '转换完成')
         button = self.app.start_button
         texts = [self.app.status_display.itemcget(i, 'text') for i in self.app.status_display.find_withtag('lcd-value')]
-        self.assertIn('成功 1 · 失败 0', texts)
+        self.assertIn('转换完成 · 成功1 失败0', texts)
         self.assertNotIn('1 / 1', texts)
         self.assertNotIn('开始转换', texts)
         self.assertEqual(self.app.status.get(), '')
@@ -333,7 +334,7 @@ class DesktopTests(unittest.TestCase):
         button = self.app.start_button
         self.assertEqual(button.result, '部分失败')
         texts = [self.app.status_display.itemcget(i, 'text') for i in self.app.status_display.find_withtag('lcd-value')]
-        self.assertIn('成功 1 · 失败 1', texts)
+        self.assertIn('部分失败 · 成功1 失败1', texts)
         self.assertEqual(self.app.status.get(), '')
         self.assertEqual(self.app.details[str(self.paths[1])], 'fixture failure')
         with patch('app.convert', return_value=(Path('retry.RW2'), {'warnings': []})):

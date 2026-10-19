@@ -206,9 +206,9 @@ class TimerButton(tk.Canvas):
 
     def readout(self):
         if self.active:
-            return f'转换中 {int(self.progress*100):02d}%\n{self.completed} / {self.total}'
+            return f'转换中 {int(self.progress*100):02d}% · {self.completed} / {self.total}'
         if self.result:
-            return f'{self.result}\n成功 {self.success} · 失败 {self.failed}'
+            return f'{self.result} · 成功{self.success} 失败{self.failed}'
         return '留住光影'
 
     def _flag(self,key,value):
@@ -282,7 +282,7 @@ class TimerButton(tk.Canvas):
         self.create_line(cx+20*ux,cy+20*uy,cx+29*ux,cy+29*uy,fill=ACCENT,width=6,capstyle='round')
         self.create_oval(cx-8,cy-8,cx+8,cy+8,fill='#d6d0c0',outline='#8f846f')
         self.create_line(cx-3,cy+3,cx+3,cy-3,fill='#6f675a',width=1.5)
-        panel_text(self,190,43,'转换',self.fonts,23,anchor='center')
+        panel_text(self,190,43,'转换',self.fonts,16,anchor='center')
         if depth:
             for item in self.find_all():
                 if item not in shell_items:

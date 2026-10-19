@@ -138,3 +138,6 @@ Window-control refinement — 2026-10-19: removed the shared metal mounting plat
 ## Fixed conversion key and permanent compact readout — 2026-10-19
 
 Replaced the temporary full-width notice LCD with a permanent 310px-wide, two-line screen directly below the matching-width conversion key. The key now carries only the fixed engraved 转换 label while retaining its animated mechanical lever. Progress, terminal outcomes and contextual notices share the new readout; idle and reset states show 留住光影. Notices are shortened for this screen, and multiline LCD text is fitted per line. Increased control-panel space and centered the calibration dial against the button/readout group. Visually checked idle and success layouts at 980×800; all 32 tests pass, including fixed label, readout bounds/alignment, persistent screen geometry, notices, batch reset, retry and failure/stop behavior.
+
+
+Conversion footer refinement — 2026-10-19: reduced the fixed 转换 engraving from 23pt to 16pt, added 22px clearance above the key, and reduced the permanent readout from 58px to 34px. Progress and outcomes now use compact single-line text, keeping the LCD visually subordinate to the physical key. All 32 tests pass, including permanent-screen layout, status/result display and batch reset.

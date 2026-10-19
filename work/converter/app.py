@@ -84,11 +84,11 @@ class Application:
         self.profile.grid(row=0, column=0, rowspan=2, sticky='ew', padx=(0, 20))
         tk.Frame(controls, bg=CARD, width=1).grid(row=0, column=1, sticky='ns')
         self.start_button = TimerButton(controls, self.start, self.fonts)
-        self.start_button.grid(row=0, column=2, padx=(24,0))
+        self.start_button.grid(row=0, column=2, padx=(24,0), pady=(22,0))
         self.status = tk.StringVar(value='')
         self.readout = tk.StringVar(value='留住光影')
         self.status_display = LCD(controls, self.readout, self.fonts, width=310,
-                                  height=58, size=12, anchor='center')
+                                  height=34, size=12, anchor='center')
         self.status_display.grid(row=1, column=2, padx=(24,0), pady=(8,0))
         self.start_button.readout_changed = self._refresh_readout
         self.status.trace_add('write', self._refresh_readout)
