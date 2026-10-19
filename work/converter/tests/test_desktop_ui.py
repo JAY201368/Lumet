@@ -206,7 +206,7 @@ class DesktopTests(unittest.TestCase):
         self.app.add(self.paths[:1])
         self.assertEqual(self.app.files,self.paths[:1])
 
-    def test_portrait_edge_text_aligns_to_visible_thumbnail(self):
+    def test_portrait_edge_text_aligns_to_landscape_gate(self):
         self.app.add(self.paths[:1])
         self.root.deiconify()
         self.root.update()
@@ -218,11 +218,16 @@ class DesktopTests(unittest.TestCase):
         film._paint()
         def tagged(tag):
             return film.find_withtag(tag)[0]
-        center = film.coords(tagged('photo'))[0]
-        half = record['photo'].width()/2
-        self.assertEqual(film.coords(tagged('edge-number'))[0], center-half)
-        self.assertEqual(film.coords(tagged('edge-name'))[0], center+half)
+        gate_left, _, gate_right, _ = film.coords(tagged('gate'))
+        self.assertLess(record['photo'].width(), gate_right-gate_left)
+        self.assertEqual(film.coords(tagged('edge-number'))[0], gate_left)
+        self.assertEqual(film.coords(tagged('edge-name'))[0], gate_right)
+        self.assertEqual(film.itemcget(tagged('edge-name'),'text'), self.paths[0].name)
+        self.assertEqual(film.itemcget(tagged('edge-number'),'anchor'),'w')
         self.assertEqual(film.itemcget(tagged('edge-name'),'anchor'),'e')
+        number_bounds = film.bbox(tagged('edge-number'))
+        name_bounds = film.bbox(tagged('edge-name'))
+        self.assertLess(number_bounds[2], name_bounds[0])
 
     def test_dial_selection_dispatch_and_terminal_progress(self):
         self.app.add(self.paths[:1])

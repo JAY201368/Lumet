@@ -94,3 +94,7 @@ The import drawer now uses a local pointer grab with root-coordinate hit testing
 ## Direct file import — 2026-10-19
 
 The user canceled further drawer-dismissal work and requested direct file selection. Removed the complete import drawer, folder-picker action, pointer capture, dismissal bindtags, focus hooks and hit-testing logic. Import key, File menu and Command/Ctrl-O now open the native multi-file NEF picker directly; canceled selection preserves the current queue. Blank film remains inert and existing drag/drop behavior remains available. Other console, single calibration dial and neutral lens-policy changes are preserved.
+
+## Gate lettering and processing ticket — 2026-10-19
+
+Aligned frame numbers and filenames to the full landscape gate rather than the visible thumbnail, so portrait images retain the same lettering space as landscape images. Filename truncation reserves the measured number width and a gap. Replaced the empty-strip slogan with a responsive warm-paper processing ticket, dark red print, perforated claim stub and 待冲扫 stamp. Verified both states in the desktop interface; all 25 tests pass, including the updated portrait alignment and non-overlap regression.

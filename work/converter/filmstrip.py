@@ -55,6 +55,7 @@ class FilmStrip(tk.Canvas):
         self.selection_changed = selection_changed or (lambda: None)
         self.remove_selected = remove or (lambda: None)
         self.edge_font = tkfont.Font(self, family=fonts['mono'], size=10)
+        self.number_font = tkfont.Font(self, family=fonts['mono'], size=11)
         self.records, self.selected, self.anchor = {}, set(), None
         self.order = []
         self.pending = deque()
@@ -275,6 +276,41 @@ class FilmStrip(tk.Canvas):
         self.create_oval(x, y, x+w, y+2*r, fill=PAPER, outline='', tags='sprocket')
         self.create_oval(x, y+h-2*r, x+w, y+h, fill=PAPER, outline='', tags='sprocket')
 
+    def _empty_label(self, center_x, center_y, width, gate_height):
+        """A paper processing ticket tucked between the film perforations."""
+        scale = min(1., max(1, width-32)/360, max(1, gate_height-12)/148)
+        left, top = center_x-180*scale, center_y-74*scale
+        ink, paper = '#85483c', '#e6d9b9'
+
+        def box(x1, y1, x2, y2, **kwargs):
+            return self.create_rectangle(left+x1*scale, top+y1*scale,
+                left+x2*scale, top+y2*scale, tags='empty', **kwargs)
+
+        def line(x1, y1, x2, y2, **kwargs):
+            return self.create_line(left+x1*scale, top+y1*scale,
+                left+x2*scale, top+y2*scale, fill=ink, tags='empty', **kwargs)
+
+        def text(x, y, value, size=10, family='body', **kwargs):
+            return self.create_text(left+x*scale, top+y*scale, text=value,
+                font=(self.fonts[family], max(7, round(size*scale))),
+                fill=ink, tags='empty', **kwargs)
+
+        box(3, 4, 363, 152, fill='#080a08', outline='')
+        box(0, 0, 360, 148, fill=paper, outline='#baa889')
+        box(7, 7, 353, 141, outline=ink)
+        line(268, 8, 268, 140, dash=(2, 4))
+        text(20, 22, 'ZF / LUMIX   PHOTO SERVICE', 9, 'mono', anchor='w')
+        text(20, 49, '底片冲扫受理票', 17, anchor='w')
+        line(20, 67, 253, 67)
+        text(20, 84, '品类   NEF 数码底片', 10, anchor='w')
+        text(20, 107, '交件   拖入底片 · 或按「导入」', 10, anchor='w')
+        text(20, 129, '请保留此联 · 取件凭证', 8, anchor='w')
+        text(310, 25, 'NO. 0000', 9, 'mono')
+        box(281, 48, 340, 105, outline=ink, width=2)
+        box(284, 51, 337, 102, outline=ink)
+        text(310, 76, '待冲扫', 13)
+        text(310, 126, '客户留存', 9)
+
     def _paint(self):
         self._redraw_job = None
         self.delete('all')
@@ -290,9 +326,7 @@ class FilmStrip(tk.Canvas):
             self._hole(15+i*34, top+8)
             self._hole(15+i*34, edge_y+12)
         if not self.order:
-            self.create_text(width/2, image_y+gate_height/2,
-                text='拖入 NEF，或使用边框上的导入按键', font=(self.fonts['body'], 14),
-                fill=self.EDGE, tags='empty')
+            self._empty_label((left+right)/2, image_y+gate_height/2, width, gate_height)
         first = max(0, int(left//self.SLOT)-1)
         last = min(len(self.order), int(right//self.SLOT)+2)
         for index in range(first, last):
@@ -314,15 +348,15 @@ class FilmStrip(tk.Canvas):
                 self.create_text(x+self.IMAGE[0]/2, image_y+gate_height/2,
                     text='无预览' if record['preview_error'] else 'NEF',
                     fill='#8e927e', font=(self.fonts['mono'],16), tags=('placeholder',key))
-            preview_width = record['photo'].width() if record['photo'] is not None else self.IMAGE[0]
-            edge_left = x+(self.IMAGE[0]-preview_width)/2
-            edge_right = edge_left+preview_width
+            edge_left, edge_right = x, x+self.IMAGE[0]
             name = record['path'].name
-            while self.edge_font.measure(name)>preview_width-35 and len(name)>6:
+            number = f'{index+1:02}'
+            number_width = self.number_font.measure(number)
+            while self.edge_font.measure(name)>self.IMAGE[0]-number_width-16 and len(name)>6:
                 stem = name.rsplit('…',1)[0] if '…' in name else name[:-len(record['path'].suffix)]
                 name = stem[:-1]+'…'+record['path'].suffix
-            self.create_text(edge_left, edge_y, text=f'{index+1:02}', anchor='w', fill=self.EDGE,
-                             font=(self.fonts['mono'],11), tags=('edge-number',key))
+            self.create_text(edge_left, edge_y, text=number, anchor='w', fill=self.EDGE,
+                             font=self.number_font, tags=('edge-number',key))
             self.create_text(edge_right, edge_y, text=name, anchor='e', fill=self.EDGE,
                              font=self.edge_font, tags=('edge-name',key))
             state = record['state']
