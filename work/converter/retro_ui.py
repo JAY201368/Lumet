@@ -118,8 +118,9 @@ def paper_texture(master):
     for y in range(768):
         band = 1.7*math.sin(2*math.pi*y/768)
         for x in range(768):
-            grain = 1.1*math.sin(2*math.pi*y/192 + .35*math.sin(2*math.pi*x/768))
-            shade = round(band + grain + rng.uniform(-.45,.45))
+            flow = 2*math.pi*y/768 + .12*math.sin(2*math.pi*x/768)
+            grain = 1.8*math.sin(38*flow) + .8*math.sin(91*flow)
+            shade = round(band + grain + rng.uniform(-.7,.7))
             pixels.append((166+shade, 94+shade, 69+shade))
     image.putdata(pixels)
     return ImageTk.PhotoImage(image, master=master)
@@ -241,6 +242,7 @@ def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False):
     canvas.create_line(x+1,b,r,b,r,y+1,fill='#677268')
     canvas.create_rectangle(x+4,y+4,r-4,b-4,fill=LCD_BG,outline='#2e473c')
     canvas.create_line(x+6,y+6,r-6,y+6,fill='#3c5545')
+    canvas.create_line(x+6,y+7,r-7,y+7,fill='#243b30')
     step=max(1,round(size/12))
     lines=text.split('\n')
     line_height=24*step
@@ -302,6 +304,15 @@ class ConsolePlate(tk.Canvas):
         self.create_rectangle(3,5,w-2,h-1,fill='#603724',outline='',tags='surface')
         self.create_rectangle(1,1,w-5,h-5,fill=self.color,outline='#252a24',width=2,tags='surface')
         self.create_line(3,h-7,3,3,w-7,3,fill='#7f8577',tags='surface')
+        # Irregular, almost imperceptible grain: never a printed dot grid.
+        rng = random.Random(71)
+        red,green,blue = (int(self.color[i:i+2],16) for i in (1,3,5))
+        for _ in range(max(1,w*h//30)):
+            x,y = rng.randrange(7,max(8,w-6)),rng.randrange(7,max(8,h-6))
+            if x < self.inset or x > w-self.inset or y < self.top_inset or y > h-self.inset:
+                delta = rng.choice((-2,-1,1,2))
+                shade = '#%02x%02x%02x' % (red+delta,green+delta,blue+delta)
+                self.create_line(x,y,x+.5,y,fill=shade,tags='surface')
         for x in (12,w-17):
             for y in (12,h-17):
                 self.create_oval(x-4,y-4,x+4,y+4,fill='#929484',outline='#1d241f',tags='surface')
@@ -364,7 +375,7 @@ class PhysicalKey(tk.Canvas):
         self.create_rectangle(2,5,w-2,45,fill='#151b17',outline='#121713')
         self.create_rectangle(5,4+d,w-5,40+d,fill='#d0cbb6',outline='#e5dfca')
         for y in range(6,39):
-            shade=round((y-6)*.5)+(15 if self.pressed else 0)
+            shade=round(7*(abs(y-18)/20)**1.5 + (y-6)*.25)+(15 if self.pressed else 0)
             color='#%02x%02x%02x' % (220-shade,215-shade,195-shade)
             self.create_line(6,y+d,w-6,y+d,fill=color)
         self.create_line(6,40+d,w-6,40+d,w-6,5+d,fill='#787d6c',width=2)

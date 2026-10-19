@@ -13,6 +13,7 @@ class DialSelector(tk.Canvas):
                          highlightthickness=0, takefocus=True, cursor='')
         self.fonts, self.title, self.values, self.marks = fonts, title, values, marks
         self.index = 0
+        self.drag_position = None
         self.control_state = 'readonly'
         self.focused = False
         self.dragged = False
@@ -39,6 +40,7 @@ class DialSelector(tk.Canvas):
         if not 0 <= index < len(self.values):
             raise IndexError(index)
         self.index = index
+        self.drag_position = None
         self._draw()
 
     def configure(self, cnf=None, **kwargs):
@@ -46,6 +48,7 @@ class DialSelector(tk.Canvas):
         if 'state' in options:
             self.control_state = options.pop('state')
             self.armed = False
+            self.drag_position = None
             super().configure(cursor='',
                               takefocus=self.control_state!='disabled')
             self._draw()
@@ -54,12 +57,13 @@ class DialSelector(tk.Canvas):
 
     def choose(self, index):
         if self.control_state != 'disabled':
-            self.current(index)
-            self.event_generate('<<DialChanged>>')
+            if index != self.index:
+                self.current(index)
+                self.event_generate('<<DialChanged>>')
         return 'break'
 
     def step(self, amount):
-        return self.choose((self.index+amount) % len(self.values))
+        return self.choose(max(0, min(len(self.values)-1, self.index+amount)))
 
     def _focus(self, on):
         self.focused = on
@@ -86,14 +90,21 @@ class DialSelector(tk.Canvas):
         offset = event.x-self.start_x + self.start_y-event.y
         if abs(offset)>8:
             self.dragged = True
-            self.choose((self.start_index+round(offset/22)) % len(self.values))
+            self.drag_position = max(0., min(len(self.values)-1., self.start_index+offset/22))
+            self._draw()
 
     def _release(self, event):
         armed,self.armed = self.armed,False
-        if self.control_state == 'disabled' or not armed or self.dragged:
+        if self.control_state == 'disabled' or not armed:
             return
-        if self._on_knob(event):
-            self.step(1)
+        if self.dragged:
+            target = int(self.drag_position + .5)
+            self.drag_position = None
+            self.choose(target)
+        elif self._on_knob(event):
+            # A click turns toward the side pressed; no wrap across the stop.
+            self.step(-1 if event.x < 50 else 1)
+        self._draw()
 
     def _wheel(self, event):
         if self._on_knob(event) and event.delta:
@@ -112,12 +123,19 @@ class DialSelector(tk.Canvas):
         lcd(self,self.display_bounds(),self.values[self.index],self.fonts,11,disabled=disabled)
         self.create_oval(21, 32, 97, 108, fill='#161e18', outline='#151c17')
         self.create_oval(25, 34, 91, 100, fill='#b7b8a6', outline='#e3e0cd', width=2)
-        for a in range(0, 360, 15):
+        for a in range(0, 360, 12):
             r = math.radians(a)
             self.create_line(58+29*math.cos(r),67+29*math.sin(r),
-                             58+33*math.cos(r),67+33*math.sin(r),fill='#8b8374',width=1)
+                             58+33*math.cos(r),67+33*math.sin(r),fill='#aaa58f',width=1)
+        # Three engraved detents, independent of the knurled grip.
+        self.create_arc(20,29,96,105,start=30,extent=120,style='arc',outline='#62695b')
+        for a in (-150,-90,-30):
+            r = math.radians(a)
+            self.create_line(58+35*math.cos(r),67+35*math.sin(r),
+                             58+40*math.cos(r),67+40*math.sin(r),fill=color,width=2,tags='detent')
         self.create_oval(31, 40, 85, 94, fill='#3d3d34' if not disabled else '#898577', outline='#2d302b')
-        angle = math.radians(-150+self.index*120/max(1,len(self.values)-1))
+        position = self.index if self.drag_position is None else self.drag_position
+        angle = math.radians(-150+position*120/max(1,len(self.values)-1))
         self.create_line(58,67,58+21*math.cos(angle),67+21*math.sin(angle), fill='#eee7d6',width=2)
         self.create_oval(53,62,63,72,fill='#c0b69f',outline='#e8dfce')
         for i, mark in enumerate(self.marks):
@@ -244,7 +262,7 @@ class TimerButton(tk.Canvas):
 
     def _draw(self):
         self.delete('all')
-        depth = 3 if self.pressed else 0
+        depth = 3 if self.pressed or self.active else 0
         # Recessed mounting socket, thick casting and a raised, beveled key face.
         self.create_rectangle(0,3,309,88,fill='#1b241d',outline='#101912')
         self.create_rectangle(3,6,307,85,fill='#292f25',outline='#111a13')

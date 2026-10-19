@@ -162,14 +162,14 @@ class DesktopTests(unittest.TestCase):
         dial.event_generate('<ButtonRelease-1>',x=80,y=67)
         self.assertEqual(dial.current(),2)
         dial._wheel(SimpleNamespace(x=58,y=67,delta=120))
-        self.assertEqual(dial.current(),0)
+        self.assertEqual(dial.current(),2)  # Mechanical end stop, no wrap.
         dial._focus(True)
         self.assertTrue(dial.find_withtag('knob-focus'))
         for item in dial.find_all():
             if dial.type(item) in ('rectangle','oval'):
                 self.assertFalse(dial.itemcget(item,'dash'))
 
-    def test_right_click_removes_selection_only_and_backspace_removes_remaining(self):
+    def test_context_menu_requires_explicit_remove_and_locks_during_conversion(self):
         self.app.add(self.paths[:3])
         self.root.deiconify()
         self.root.update()
@@ -177,18 +177,133 @@ class DesktopTests(unittest.TestCase):
         _, image_y, gate_height = film._geometry()
         event = SimpleNamespace(x=80, y=image_y+gate_height/2, state=0)
         film.selected = {str(self.paths[1])}
-        film._remove_context(event)
-        self.assertEqual(len(self.app.files), 3)  # Unselected frames are untouched.
-        film.selected = {str(self.paths[0]), str(self.paths[1])}
-        film._remove_context(event)
-        self.assertEqual(self.app.files, self.paths[2:3])
-        self.assertTrue(all(path.exists() for path in self.paths))
-        film.selected = {str(self.paths[2])}
+        with patch.object(film.context_menu,'tk_popup'):
+            film._remove_context(event)
+        self.assertEqual(len(self.app.files),3)
+        self.assertEqual(film.selection(),[str(self.paths[0])])
+        film.context_menu.invoke(1)
+        self.assertEqual(self.app.files,self.paths[1:3])
+        self.app.undo_remove()
+        self.assertEqual(self.app.files,self.paths[:3])
+        self.app.lock(True)
+        with patch.object(film.context_menu,'tk_popup'):
+            film._remove_context(event)
+        self.assertEqual(film.context_menu.entrycget(1,'state'),'disabled')
+        self.app.lock(False)
         film.focus_force()
         self.root.update()
         film.event_generate('<BackSpace>')
         self.root.update()
-        self.assertEqual(self.app.files, [])
+        self.assertEqual(self.app.files,self.paths[1:3])
+        self.assertTrue(all(path.exists() for path in self.paths))
+
+    def test_undo_restores_order_details_and_rejects_stale_previews(self):
+        self.app.add(self.paths[:4])
+        keys = list(map(str,self.paths[:4]))
+        self.app.details[keys[1]] = 'result path'
+        token = self.app.film.records[keys[1]]['token']
+        self.app.film.selected = {keys[1],keys[3]}
+        self.app.remove()
+        self.assertEqual(self.app.files,[self.paths[0],self.paths[2]])
+        self.app.undo_remove()
+        self.assertEqual(self.app.files,self.paths[:4])
+        self.assertEqual(self.app.film.order,keys)
+        self.assertEqual(self.app.details[keys[1]],'result path')
+        self.assertGreater(self.app.film.records[keys[1]]['token'],token)
+        self.app.film.set_thumbnail(keys[1],token,None)
+        self.assertFalse(self.app.film.records[keys[1]]['preview_error'])
+        self.app.film.selected = {keys[0]}
+        self.app.remove()
+        self.app.clear()
+        self.app.undo_remove()
+        self.assertEqual(self.app.files,[])
+
+    def test_dial_drag_previews_then_snaps_and_has_end_stops(self):
+        dial = self.app.profile
+        dial._press(SimpleNamespace(x=58,y=67))
+        dial._drag(SimpleNamespace(x=92,y=67))
+        self.assertEqual(dial.current(),0)
+        self.assertGreater(dial.drag_position,1)
+        dial._release(SimpleNamespace(x=92,y=67))
+        self.assertEqual(dial.current(),2)
+        dial.step(1)
+        self.assertEqual(dial.current(),2)
+        dial.step(-9)
+        self.assertEqual(dial.current(),0)
+        dial._press(SimpleNamespace(x=58,y=67))
+        dial._drag(SimpleNamespace(x=100,y=67))
+        dial.configure(state='disabled')
+        dial._release(SimpleNamespace(x=100,y=67))
+        self.assertEqual(dial.current(),0)
+        self.assertIsNone(dial.drag_position)
+
+    def test_batch_card_actual_results_detail_location_and_new_batch(self):
+        self.root.deiconify()
+        self.root.geometry('980x800')
+        self.app.add(self.paths[:3])
+        number = self.app.film.label_number
+        def converted(path,*args,**kwargs):
+            if path == self.paths[1]:
+                raise ValueError('无法读取测试文件')
+            return Path(str(path)+'.RW2'), {'warnings': []}
+        with patch('app.convert',side_effect=converted):
+            self.app.start()
+            self.pump(lambda:not self.app.running)
+        self.app.show_batch()
+        self.root.update()
+        text = self.app.card.text.get('1.0','end')
+        self.assertIn('成功 2',text)
+        self.assertIn('失败 1',text)
+        self.assertIn('部分失败',text)
+        self.assertTrue(self.app.card.actions.winfo_ismapped())
+        self.assertGreaterEqual(self.app.card.actions.winfo_height(),28)
+        self.assertLessEqual(self.app.card.winfo_y()+self.app.card.winfo_height(),self.app.card.master.winfo_height())
+        card = self.app.card
+        hit = self.root.winfo_containing(card.winfo_rootx()+25,card.winfo_rooty()+20)
+        self.assertTrue(str(hit).startswith(str(card)), 'Record card must be above the film canvas')
+        self.app.show_detail(str(self.paths[1]))
+        self.assertIn('无法读取测试文件',self.app.card.text.get('1.0','end'))
+        self.app.locate_photo(str(self.paths[1]))
+        self.assertFalse(self.app.card.visible)
+        self.assertEqual(self.app.film.selection(),[str(self.paths[1])])
+        self.app.add([])
+        self.assertEqual(self.app.film.label_number,number)
+        self.app.add(self.paths[3:4])
+        self.assertNotEqual(self.app.film.label_number,number)
+        self.assertIsNone(self.app.batch_records)
+        self.app.show_batch()
+        self.assertNotIn('无法读取测试文件',self.app.card.text.get('1.0','end'))
+        self.app.card.hide()
+        self.assertFalse(hasattr(self.app,'stop_button'))
+
+    def test_card_close_repaints_underlay_and_restores_strip_input(self):
+        self.app.add(self.paths[:1])
+        self.root.deiconify()
+        self.root.update()
+        exposed = {}
+        for canvas in (self.app.film, self.app.film_scroll):
+            canvas.bind('<Expose>', lambda event, c=canvas:
+                        exposed.setdefault(c, []).append((event.width, event.height)), add='+')
+        for show in (self.app.show_batch, lambda: self.app.show_detail(str(self.paths[0]))):
+            show()
+            self.root.update()
+            exposed.clear()
+            button = self.app.card.close_button
+            button.event_generate('<ButtonPress-1>', x=32, y=14)
+            button.event_generate('<ButtonRelease-1>', x=32, y=14)
+            self.root.update()
+            self.assertFalse(self.app.card.visible)
+            self.assertFalse(self.app.card.winfo_ismapped())
+            # Mapping checks alone miss macOS's stale Canvas backing pixels.
+            for canvas in (self.app.film, self.app.film_scroll):
+                self.assertIn((canvas.winfo_width(), canvas.winfo_height()),
+                              exposed.get(canvas, []))
+            film = self.app.film
+            _, image_y, gate_height = film._geometry()
+            film.event_generate('<ButtonPress-1>', x=80, y=int(image_y+gate_height/2))
+            film.event_generate('<ButtonRelease-1>', x=80, y=int(image_y+gate_height/2))
+            self.root.update()
+            self.assertEqual(film.selection(), [str(self.paths[0])])
 
     def test_edge_lettering_and_photos_share_scroll_coordinates(self):
         self.app.add(self.paths)

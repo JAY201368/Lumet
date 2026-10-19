@@ -15,6 +15,9 @@ from tkinter import font as tkfont
 
 from retro_ui import CARD, PAPER, INK, MUTED, LINE, ACCENT, FILM
 
+STATE_LABELS = {'waiting': '待转换', 'processing': '转换中', 'complete': '完成',
+                'complete-warning': '完成·有提示', 'failed': '失败'}
+
 
 def load_thumbnail(path, size=(188, 128)):
     """Read only the embedded preview when available; never write to the NEF."""
@@ -58,6 +61,8 @@ class FilmStrip(tk.Canvas):
         self.fonts, self.add, self.detail = fonts, add, detail
         self.selection_changed = selection_changed or (lambda: None)
         self.remove_selected = remove or (lambda: None)
+        self.context_menu = tk.Menu(self, tearoff=False, bg=CARD, fg=PAPER,
+                                    activebackground='#535d4c', activeforeground=PAPER)
         self.edge_font = tkfont.Font(self, family=fonts['mono'], size=10)
         self.number_font = tkfont.Font(self, family=fonts['mono'], size=11)
         self.label_number = f'{randbelow(1000000):06}'
@@ -273,9 +278,9 @@ class FilmStrip(tk.Canvas):
         super().destroy()
 
     def _geometry(self):
-        gate_height = max(90, min(self.IMAGE[1], self.winfo_height()-96))
-        top = max(0, (self.winfo_height()-gate_height-96)/2)
-        return top, top+40, gate_height
+        gate_height = max(90, min(self.IMAGE[1], self.winfo_height()-112))
+        top = max(0, (self.winfo_height()-gate_height-112)/2)
+        return top, top+48, gate_height
 
     def _key_at(self, event):
         x = self.canvasx(event.x)-8
@@ -288,9 +293,31 @@ class FilmStrip(tk.Canvas):
         return self.order[index] if 0 <= index < len(self.order) else None
 
     def _remove_context(self, event):
-        if not self.locked and self._key_at(event) in self.selected:
-            self.remove_selected()
+        key = self._key_at(event)
+        if key is None:
+            return 'break'
+        self.focus_set()
+        if key not in self.selected:
+            self.selected = {key}
+            self.anchor = key
+            self.redraw()
+        menu = self.context_menu
+        menu.delete(0, 'end')
+        menu.add_command(label='查看详情', command=lambda: self._context_detail(key))
+        menu.add_command(label='从队列移除', command=self.remove_selected,
+                         state='disabled' if self.locked else 'normal')
+        try:
+            menu.tk_popup(getattr(event, 'x_root', self.winfo_rootx()+event.x),
+                          getattr(event, 'y_root', self.winfo_rooty()+event.y))
+        finally:
+            menu.grab_release()
         return 'break'
+
+    def _context_detail(self, key):
+        self.selected = {key}
+        self.anchor = key
+        self.redraw()
+        self.detail()
 
     def _select(self, event):
         self.focus_set()
@@ -366,9 +393,10 @@ class FilmStrip(tk.Canvas):
     def _hole(self, x, y):
         # Capsule-shaped perforations cut through the dark film base.
         w, h, r = 14, 22, 7
-        self.create_rectangle(x, y+r, x+w, y+h-r, fill=PAPER, outline='', tags='sprocket')
-        self.create_oval(x, y, x+w, y+2*r, fill=PAPER, outline='', tags='sprocket')
-        self.create_oval(x, y+h-2*r, x+w, y+h, fill=PAPER, outline='', tags='sprocket')
+        self.create_rectangle(x, y+r, x+w, y+h-r, fill='#c7c1aa', outline='', tags='sprocket')
+        self.create_oval(x, y, x+w, y+2*r, fill='#c7c1aa', outline='', tags='sprocket')
+        self.create_arc(x,y,x+w,y+2*r,start=30,extent=150,style='arc',outline='#777967',width=1,tags='sprocket')
+        self.create_oval(x, y+h-2*r, x+w, y+h, fill='#c7c1aa', outline='', tags='sprocket')
 
     def _empty_label(self, center_x, center_y, width, gate_height):
         """A simple lab label with a stable random number for this session."""
@@ -416,7 +444,7 @@ class FilmStrip(tk.Canvas):
             x = 8+index*self.SLOT
             # One film gate per image, without a separate paper card.
             self.create_rectangle(x, image_y, x+self.IMAGE[0], image_y+gate_height,
-                                  fill='#20241e', outline='#33372d', tags=('gate',key))
+                                  fill='#141713', outline='#2a3027', tags=('gate',key))
             if record['image'] is not None:
                 if record['draw_height'] != gate_height:
                     preview = record['image'].copy()
@@ -441,13 +469,19 @@ class FilmStrip(tk.Canvas):
             self.create_text(edge_right, edge_y, text=name, anchor='e', fill=self.EDGE,
                              font=self.edge_font, tags=('edge-name',key))
             state = record['state']
-            if key in self.selected or state=='processing':
-                self.create_rectangle(x, image_y, x+self.IMAGE[0], image_y+gate_height,
-                    outline=self.EDGE if key in self.selected else ACCENT, width=2, tags=('selection',key))
-            if state in ('complete','complete-warning','failed'):
-                self.create_text(x+self.IMAGE[0]-9, image_y+12, anchor='e',
-                    text='✓' if state=='complete' else '!', fill='#a4b78c' if state=='complete' else '#d58468',
-                    font=('Helvetica',11,'bold'), tags=('result',key))
+            if key in self.selected:
+                # Four small registration corners leave the photograph unobscured.
+                for cx, cy, dx, dy in ((x,image_y,1,1),(x+self.IMAGE[0],image_y,-1,1),
+                        (x,image_y+gate_height,1,-1),(x+self.IMAGE[0],image_y+gate_height,-1,-1)):
+                    points = (cx+dx*9,cy,cx,cy,cx,cy+dy*9)
+                    self.create_line(*[v+1 for v in points],fill='#090d09',width=4,tags=('selection',key))
+                    self.create_line(*points,fill='#b8b397',width=3,tags=('selection',key))
+            if state != 'waiting':
+                label = STATE_LABELS.get(state, state)
+                symbol = '✓' if state=='complete' else '!' if state in ('failed','complete-warning') else '•'
+                color = '#9eaf89' if state=='complete' else '#be9574' if state=='processing' else '#c88a72'
+                self.create_text(x+self.IMAGE[0]-3, image_y-12, anchor='e',
+                    text=symbol+' '+label, fill=color, font=(self.fonts['body'],9), tags=('result',key))
         if self.drag_over:
             self.create_rectangle(left+2, top+2, right-2, bottom-2, outline=self.EDGE, width=2, dash=(5,3))
 
