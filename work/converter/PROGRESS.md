@@ -147,3 +147,8 @@ Idle slogan — 2026-10-19: changed the idle/reset text to “At the Heart of th
 
 
 LCD baseline correction — 2026-10-19: replaced per-character vertical centering for Latin LCD glyphs with a shared baseline. Capitals, lowercase letters and digits now align naturally, while descenders such as g stay below the baseline. The hand-drawn camera glyph and CJK cell placement are unchanged. Added a raster regression for aligned non-descenders and preserved lowercase descenders.
+
+
+## High-resolution strip scrolling and progress-following playback — 2026-10-19
+
+Added Tk 8.7/9 TouchpadScroll bindings alongside conventional wheel and Shift-wheel support. Decode the packed signed horizontal/vertical deltas with Tk’s native helper, use the dominant axis for diagonal gestures, and scroll at pixel resolution without requiring keyboard focus. Traditional wheel steps remain comfortable and X11 button-wheel fallbacks remain available. Replaced jump-to-visible behavior during conversion with a frame-rate-independent eased viewport target derived from actual batch milestones and completed-file counts. The active frame approaches the viewport center within strip bounds; movement settles without inventing progress, manual browsing interrupts it until the next milestone, and clearing or closing cancels callbacks. Stops retain the last actual progress. All 35 tests pass, including generated dual-axis input events, intermediate animation positions, settling, manual interruption, batch completion, stop and clear/reset.

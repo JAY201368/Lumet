@@ -209,6 +209,70 @@ class DesktopTests(unittest.TestCase):
         self.assertLess(after_photo, before_photo)
         self.assertEqual(after_photo-before_photo, after_edge-before_edge)
 
+    def test_wheel_and_high_resolution_axes_scroll_without_keyboard_focus(self):
+        self.app.add(self.paths)
+        self.root.deiconify()
+        self.root.update()
+        film = self.app.film
+        self.app.profile.focus_force()
+        for sequence in ('<MouseWheel>', '<Shift-MouseWheel>'):
+            film.xview_moveto(.25)
+            before = film.canvasx(0)
+            film.event_generate(sequence, delta=-120, x=80, y=80)
+            self.root.update()
+            self.assertGreater(film.canvasx(0), before)
+            film.event_generate(sequence, delta=120, x=80, y=80)
+            self.root.update()
+            self.assertAlmostEqual(film.canvasx(0), before, delta=1)
+        if film.bind('<TouchpadScroll>'):
+            for dx,dy in ((-37,0),(37,0),(0,-37),(0,37),(-37,-12)):
+                film.xview_moveto(.25)
+                before = film.canvasx(0)
+                film.event_generate('<TouchpadScroll>', delta=(dx << 16) | (dy & 0xffff), x=80, y=80)
+                self.root.update()
+                expected = -(dx if abs(dx)>abs(dy) else dy)
+                self.assertAlmostEqual(film.canvasx(0)-before, expected, delta=1)
+        film._scroll_pixels(-100000)
+        self.assertEqual(film.canvasx(0), 0)
+        film._scroll_pixels(100000)
+        self.assertAlmostEqual(film.xview()[1], 1, places=3)
+
+    def test_film_follows_actual_progress_smoothly_and_manual_scroll_interrupts(self):
+        self.app.add(self.paths)
+        self.root.deiconify()
+        self.root.update()
+        film = self.app.film
+        film.xview_moveto(0)
+        film.begin_follow()
+        film.follow_progress(.5)
+        target = film._motion_target
+        self.assertGreater(target, 0)
+        self.assertEqual(film.canvasx(0), 0)  # No immediate jump.
+        self.pump(lambda: 0 < film.canvasx(0) < target)
+        self.pump(lambda: film._motion_job is None)
+        self.assertAlmostEqual(film.canvasx(0), target, delta=1)
+        # No timer invents conversion progress while the worker is busy.
+        self.assertEqual(film._follow_fraction, .5)
+        self.assertIsNone(film._motion_job)
+        film.follow_progress(.8)
+        film._scroll_pixels(-50)
+        self.assertIsNone(film._motion_job)
+        self.assertIsNone(film._motion_target)
+        film.follow_progress(.9)
+        self.assertIsNotNone(film._motion_job)
+        film.end_follow()
+        self.pump(lambda: film._motion_job is None)
+        stopped_position = film.canvasx(0)
+        film.follow_progress(1)
+        self.assertEqual(film.canvasx(0), stopped_position)
+        film.begin_follow()
+        self.assertIsNotNone(film._motion_job)
+        self.app.clear()
+        self.assertFalse(film.following)
+        self.assertIsNone(film._motion_job)
+        self.root.update()
+        self.assertEqual(film.canvasx(0), 0)
+
     def test_console_removals_and_lcd_bindings(self):
         self.assertFalse(hasattr(self.app, 'stop_button'))
         self.assertFalse(hasattr(self.app, 'out_entry'))
@@ -332,6 +396,8 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(convert.call_args.args[2:], ('lowlight', 'neutral'))
         self.assertEqual(self.app.start_button.completed, 1)
         self.assertEqual(self.app.start_button.result, '转换完成')
+        self.assertFalse(self.app.film.following)
+        self.assertEqual(self.app.film._follow_fraction, 1)
         button = self.app.start_button
         texts = [self.app.status_display.itemcget(i, 'text') for i in self.app.status_display.find_withtag('lcd-value')]
         self.assertIn('转换完成 · 成功1 失败0', texts)
@@ -430,6 +496,8 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(self.app.start_button.completed, 1)
             self.assertEqual(self.app.start_button.target, .5)
             self.assertEqual(self.app.start_button.result, '已停止')
+            self.assertFalse(self.app.film.following)
+            self.assertEqual(self.app.film._follow_fraction, .5)
             self.assertEqual(self.app.film.records[str(self.paths[1])]['state'], 'waiting')
 
     def test_removed_frame_discards_stale_preview_and_scrolls_new_frames(self):

@@ -247,6 +247,7 @@ class Application:
         self.status.set('')
         self.lock(True)
         self.start_button.begin(len(self.files))
+        self.film.begin_follow()
         mode = ['auto', 'daylight', 'lowlight'][self.profile.current()]
         lens = 'neutral'  # Never apply donor-template distortion or shading corrections in the GUI.
         files, output = list(self.files), self.output.get()
@@ -283,14 +284,16 @@ class Application:
                     self.film.set_thumbnail(item[1], item[2], item[3])
                 elif kind=='stage':
                     self.film.set_state(item[1], 'processing')
-                    self.film.reveal(item[1])
+                    self.film.follow_progress(item[2])
                     self.start_button.update_progress(item[2])
                 elif kind=='result':
                     self.film.set_state(item[1], item[2])
                     self.details[item[1]] = item[3]
                 elif kind=='progress':
+                    self.film.follow_progress(item[1]/item[2])
                     self.start_button.update_progress(item[1]/item[2], item[1])
                 elif kind=='done':
+                    self.film.end_follow()
                     self.start_button.finish(item[3], success=item[1], failed=item[2])
                     self.lock(False)
                     self.status.set('')

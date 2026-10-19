@@ -4,6 +4,8 @@ from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from secrets import randbelow
+import math
+import time
 import tkinter as tk
 
 import rawpy
@@ -52,7 +54,7 @@ class FilmStrip(tk.Canvas):
 
     def __init__(self, master, fonts, add, detail, selection_changed=None, remove=None):
         super().__init__(master, bg=PAPER, bd=0, highlightthickness=0,
-                         height=288, takefocus=True, xscrollincrement=20)
+                         height=288, takefocus=True, xscrollincrement=1)
         self.fonts, self.add, self.detail = fonts, add, detail
         self.selection_changed = selection_changed or (lambda: None)
         self.remove_selected = remove or (lambda: None)
@@ -67,6 +69,10 @@ class FilmStrip(tk.Canvas):
         self.animation_job = None
         self.locked = self.drag_over = False
         self._redraw_job = None
+        self._motion_job = self._motion_target = None
+        self.following = False
+        self._follow_fraction = 0.
+        self._wheel_remainder = 0.
         self.bind('<Configure>', self.redraw)
         self.bind('<Button-1>', self._select)
         self.bind('<Double-Button-1>', self._detail)
@@ -75,8 +81,16 @@ class FilmStrip(tk.Canvas):
             self.bind('<Control-Button-1>', self._remove_context)
         self.bind('<MouseWheel>', self._wheel)
         self.bind('<Shift-MouseWheel>', self._wheel)
-        self.bind('<Button-4>', lambda e: self.xview_scroll(-2, 'units'))
-        self.bind('<Button-5>', lambda e: self.xview_scroll(2, 'units'))
+        try:
+            self.bind('<TouchpadScroll>', self._touchpad)
+            self.bind('<Shift-TouchpadScroll>', self._touchpad)
+        except tk.TclError:  # Tk 8.6 has no separate high-resolution event.
+            pass
+        self.bind('<Button-4>', lambda e: self._scroll_pixels(-48))
+        self.bind('<Button-5>', lambda e: self._scroll_pixels(48))
+        if self.tk.call('tk', 'windowingsystem') == 'x11':
+            self.bind('<Button-6>', lambda e: self._scroll_pixels(-48))
+            self.bind('<Button-7>', lambda e: self._scroll_pixels(48))
         for key, delta in [('Left', -1), ('Right', 1)]:
             self.bind('<'+key+'>', lambda e, d=delta: self._move(d, e))
         self.bind('<Return>', self._detail)
@@ -116,6 +130,8 @@ class FilmStrip(tk.Canvas):
         self.redraw()
 
     def remove(self, keys):
+        self.end_follow()
+        self._cancel_motion()
         for key in keys:
             self.records.pop(key, None)
             self.selected.discard(key)
@@ -135,23 +151,78 @@ class FilmStrip(tk.Canvas):
             return
         x = self.order.index(key) * self.SLOT
         left, right = self.canvasx(0), self.canvasx(self.winfo_width())
-        total = max(self.winfo_width(), len(self.order) * self.SLOT + 16)
+        total = self._total_width()
         if x < left:
             self.xview_moveto(x / total)
         elif x + self.SLOT > right:
             self.xview_moveto(max(0, x + self.SLOT - self.winfo_width()) / total)
 
+    def _total_width(self):
+        return max(self.winfo_width(), len(self.order)*self.SLOT+24)
+
+    def begin_follow(self):
+        self._cancel_motion()
+        self.following = True
+        self._follow_fraction = 0.
+        self.follow_progress(0)
+
+    def follow_progress(self, fraction):
+        if not self.following or not self.order:
+            return
+        self._follow_fraction = max(self._follow_fraction, min(1., max(0., fraction)))
+        # Move toward the active frame as each real conversion milestone arrives.
+        position = min(len(self.order)-1, self._follow_fraction*len(self.order))
+        center = 8+position*self.SLOT+self.IMAGE[0]/2
+        self._motion_target = max(0., min(self._total_width()-self.winfo_width(),
+                                         center-self.winfo_width()/2))
+        if self._motion_job is None:
+            self._motion_clock = time.monotonic()
+            self._motion_position = self.canvasx(0)
+            self._motion_job = self.after(16, self._advance_view)
+
+    def end_follow(self):
+        # Let the last reported position settle; never advance beyond actual work.
+        self.following = False
+
+    def _cancel_motion(self):
+        if self._motion_job is not None:
+            self.after_cancel(self._motion_job)
+        self._motion_job = self._motion_target = None
+
+    def _advance_view(self):
+        self._motion_job = None
+        if self._motion_target is None:
+            return
+        total = self._total_width()
+        target = max(0., min(total-self.winfo_width(), self._motion_target))
+        current = self._motion_position
+        now = time.monotonic()
+        weight = 1-math.exp(-(now-self._motion_clock)/.12)
+        self._motion_clock = now
+        settled = abs(target-current) <= 1
+        offset = target if settled else current+(target-current)*weight
+        self._motion_position = offset
+        super().xview_moveto(offset/total)
+        self.redraw()
+        if not settled:
+            self._motion_job = self.after(16, self._advance_view)
+        else:
+            self._motion_target = None
+
     def xview(self, *args):
         result = super().xview(*args)
         if args:
+            self._cancel_motion()
             self.redraw()
         return result
 
     def xview_moveto(self, fraction):
+        self._cancel_motion()
         super().xview_moveto(fraction)
         self.redraw()
 
     def xview_scroll(self, number, what):
+        self._cancel_motion()
         super().xview_scroll(number, what)
         self.redraw()
 
@@ -194,6 +265,7 @@ class FilmStrip(tk.Canvas):
             self.animation_job = self.after(45, self._next_frame)
 
     def destroy(self):
+        self._cancel_motion()
         if self.animation_job is not None:
             self.after_cancel(self.animation_job)
         if self._redraw_job is not None:
@@ -265,8 +337,26 @@ class FilmStrip(tk.Canvas):
     def _wheel(self, event):
         delta = event.delta
         if delta:
-            self.xview_scroll(-max(1, abs(delta) // (120 if abs(delta) >= 120 else 1)) if delta > 0
-                              else max(1, abs(delta) // (120 if abs(delta) >= 120 else 1)), 'units')
+            pixels = delta/120*48 if abs(delta)>=120 or not sys_platform_mac() else delta*20
+            self._scroll_pixels(-pixels)
+        return 'break'
+
+    def _touchpad(self, event):
+        dx, dy = map(int, self.tk.splitlist(self.tk.call('tk::PreciseScrollDeltas', event.delta)))
+        # Both axes browse this one-dimensional strip; diagonal gestures use
+        # their dominant axis rather than doubling the scroll speed.
+        self._scroll_pixels(-(dx if abs(dx)>abs(dy) else dy))
+        return 'break'
+
+    def _scroll_pixels(self, pixels):
+        self._cancel_motion()
+        self._wheel_remainder += pixels
+        whole = math.trunc(self._wheel_remainder)
+        self._wheel_remainder -= whole
+        total = self._total_width()
+        offset = max(0, min(total-self.winfo_width(), self.canvasx(0)+whole))
+        super().xview_moveto(offset/total)
+        self.redraw()
         return 'break'
 
     def redraw(self, event=None):
