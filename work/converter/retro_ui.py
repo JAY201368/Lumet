@@ -199,18 +199,22 @@ def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False):
     canvas.create_rectangle(x+4,y+4,r-4,b-4,fill=LCD_BG,outline='#2e473c')
     canvas.create_line(x+6,y+6,r-6,y+6,fill='#3c5545')
     step=max(1,round(size/12))
-    left=(x+r-lcd_text_width(text,size))/2 if anchor=='center' else x+14
-    top=(y+b-18*step)/2
+    lines=text.split('\n')
+    line_height=24*step
+    top=(y+b-(18*step+line_height*(len(lines)-1)))/2
     color='#657b62' if disabled else '#b3d59a'
-    # Keep a semantic text item for introspection without smooth text over electrodes.
-    canvas.create_text(left,top,text=text,state='hidden',tags='lcd-value')
-    for character in text:
-        width,dots=_lcd_glyph(character)
-        for col,row in dots:
-            px,py=left+col*step,top+row*step
-            if px+step<r-8:
-                canvas.create_rectangle(px,py,px+step,py+step,fill=color,outline='',tags='lcd-dot')
-        left+=(width+1)*step
+    for line in lines:
+        left=(x+r-lcd_text_width(line,size))/2 if anchor=='center' else x+14
+        # Keep semantic text for introspection without smooth text over electrodes.
+        canvas.create_text(left,top,text=line,state='hidden',tags='lcd-value')
+        for character in line:
+            width,dots=_lcd_glyph(character)
+            for col,row in dots:
+                px,py=left+col*step,top+row*step
+                if px+step<r-8:
+                    canvas.create_rectangle(px,py,px+step,py+step,fill=color,outline='',tags='lcd-dot')
+            left+=(width+1)*step
+        top+=line_height
 
 
 

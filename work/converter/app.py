@@ -61,7 +61,7 @@ class Application:
         self.film.configure(xscrollcommand=scroll.set)
         self.film.bind('<BackSpace>', lambda e: self.remove())
         self.film.bind('<Delete>', lambda e: self.remove())
-        panel = ConsolePlate(paper, height=258)
+        panel = ConsolePlate(paper, height=266)
         panel.pack(fill='x', padx=34, pady=(22,28))
         opts = panel.body
         output_row = tk.Frame(opts, bg=CARD)
@@ -91,8 +91,13 @@ class Application:
             divider.place(x=x,y=12,width=1,height=max(1,controls.winfo_height()-24))
         controls.bind('<Configure>',lambda event: controls.after_idle(position_divider))
         self.status = tk.StringVar(value='')
-        tk.Label(opts, textvariable=self.status, bg=CARD, fg=PRINT, anchor='w',
-                  font=(self.fonts['body'], 10)).pack(fill='x', pady=(2,0))
+        self.status_display = LCD(opts, self.status, self.fonts, height=34, size=12)
+        def show_status(*args):
+            if self.status.get():
+                self.status_display.pack(fill='x', pady=(2,0))
+            else:
+                self.status_display.pack_forget()
+        self.status.trace_add('write', show_status)
         self._menu()
         threading.Thread(target=self.thumbnail_worker, daemon=True).start()
         root.after(60, self.poll)

@@ -111,3 +111,8 @@ Moved the batch outcome and success/failure counts into the conversion button, r
 ## New batch reset — 2026-10-19
 
 Clear now resets the conversion button, including counts, outcome, lever progress and any pending progress animation. After any terminal batch outcome, the next valid import replaces the previous queue and results before adding fresh records; this applies to the picker, drag/drop and macOS file-open events. Canceled/invalid imports preserve the previous batch, and pre-conversion imports still append. Fresh tokens reject stale thumbnails even when the same source is reimported. Regression coverage verifies reset, animation cancellation, all terminal outcomes, canceled import, stale thumbnails and source preservation.
+
+
+## LCD for every changing panel readout — 2026-10-19
+
+Replaced engraved conversion-button text with a recessed two-line LCD using the existing electrode renderer, covering idle, running, completion, failure and stopped states. Widened the physical key to preserve room for both outcome counts. Contextual notices now use a matching LCD that is hidden when empty; count, directory and calibration displays retain their existing LCDs. Static engraved labels and film-strip lettering retain their treatments. Verified the smallest supported window visually, and added regression coverage for LCD-only button lettering, electrode bounds, and contextual notice binding/visibility.

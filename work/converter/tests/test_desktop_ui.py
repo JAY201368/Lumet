@@ -175,6 +175,7 @@ class DesktopTests(unittest.TestCase):
         self.assertFalse(hasattr(self.app, 'out_entry'))
         self.assertIs(self.app.count_display.variable, self.app.count)
         self.assertIs(self.app.output_display.variable, self.app.output)
+        self.assertIs(self.app.status_display.variable, self.app.status)
         self.app.output.set('/tmp/新输出')
         self.assertEqual(self.app.output_display.itemcget(
             self.app.output_display.find_withtag('lcd-value')[0], 'text'), '/tmp/新输出')
@@ -188,6 +189,36 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.app.start_button.winfo_height(), self.app.start_button.winfo_reqheight())
         bottom = self.app.start_button.winfo_rooty()+self.app.start_button.winfo_height()
         self.assertLessEqual(bottom, self.root.winfo_rooty()+self.root.winfo_height())
+
+    def test_changing_button_text_and_notices_use_lcd_electrodes(self):
+        self.root.deiconify()
+        self.root.geometry('980x800')
+        self.root.update()
+        button = self.app.start_button
+        for state in ('idle', 'active', 'finished'):
+            if state=='active':
+                button.begin(7)
+                button.update_progress(.5, 3)
+            elif state=='finished':
+                button.finish(success=6, failed=1)
+            self.assertTrue(button.find_withtag('lcd-dot'))
+            for item in button.find_all():
+                if button.type(item)=='text':
+                    self.assertEqual(button.itemcget(item, 'state'), 'hidden')
+                    self.assertIn('lcd-value', button.gettags(item))
+            for item in button.find_withtag('lcd-dot'):
+                x1, y1, x2, y2 = button.coords(item)
+                self.assertTrue(87 < x1 < x2 < 296 and 15 < y1 < y2 < 71)
+        self.app.status.set('请先添加 NEF 照片。')
+        self.root.update()
+        display = self.app.status_display
+        self.assertTrue(display.winfo_ismapped())
+        self.assertTrue(display.find_withtag('lcd-dot'))
+        self.assertEqual(display.itemcget(display.find_withtag('lcd-value')[0], 'text'), self.app.status.get())
+        self.assertLessEqual(display.winfo_rooty()+display.winfo_height(), self.root.winfo_rooty()+self.root.winfo_height())
+        self.app.status.set('')
+        self.root.update()
+        self.assertFalse(display.winfo_ismapped())
 
     def test_clear_removes_entire_queue_without_deleting_sources(self):
         self.app.add(self.paths)

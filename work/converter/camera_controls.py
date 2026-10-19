@@ -129,7 +129,7 @@ class DialSelector(tk.Canvas):
 class TimerButton(tk.Canvas):
     """A spring lever returns to rest as reported conversion work completes."""
     def __init__(self, master, command, fonts):
-        super().__init__(master,width=247,height=89,bg=CARD,bd=0,
+        super().__init__(master,width=310,height=89,bg=CARD,bd=0,
                          highlightthickness=0,takefocus=True,cursor='hand2')
         self.command,self.fonts = command,fonts
         self.control_state='normal'
@@ -236,19 +236,19 @@ class TimerButton(tk.Canvas):
         self.delete('all')
         depth = 3 if self.pressed else 0
         # Recessed mounting socket, thick casting and a raised, beveled key face.
-        self.create_rectangle(0,3,246,88,fill='#1b241d',outline='#101912')
-        self.create_rectangle(3,6,244,85,fill='#292f25',outline='#111a13')
-        self.create_rectangle(4,4+depth,242,80+depth,fill='#8e9380',outline='#c5c6ae')
-        self.create_line(5,80+depth,242,80+depth,242,5+depth,fill='#3c4638',width=3)
-        self.create_rectangle(8,8+depth,238,75+depth,fill='#596352',outline='#434e40')
+        self.create_rectangle(0,3,309,88,fill='#1b241d',outline='#101912')
+        self.create_rectangle(3,6,307,85,fill='#292f25',outline='#111a13')
+        self.create_rectangle(4,4+depth,305,80+depth,fill='#8e9380',outline='#c5c6ae')
+        self.create_line(5,80+depth,305,80+depth,305,5+depth,fill='#3c4638',width=3)
+        self.create_rectangle(8,8+depth,301,75+depth,fill='#596352',outline='#434e40')
         for y in range(10,75):
             shade=round((y-10)*.36)+(6 if self.pressed else 0)
             color='#%02x%02x%02x' % (109-shade,118-shade,99-shade)
-            self.create_line(10,y+depth,236,y+depth,fill=color)
-        self.create_line(9,74+depth,9,9+depth,237,9+depth,fill='#89927b')
-        self.create_line(10,75+depth,238,75+depth,238,10+depth,fill='#303c30')
+            self.create_line(10,y+depth,299,y+depth,fill=color)
+        self.create_line(9,74+depth,9,9+depth,300,9+depth,fill='#89927b')
+        self.create_line(10,75+depth,301,75+depth,301,10+depth,fill='#303c30')
         if self.focused:
-            self.create_rectangle(2,2,244,86,outline='#c8b580')
+            self.create_rectangle(2,2,307,86,outline='#c8b580')
         shell_items=set(self.find_all())
         # Brushed metal hub, engraved travel marks, and a red-tipped FM2-style lever.
         cx,cy=48,44
@@ -275,12 +275,10 @@ class TimerButton(tk.Canvas):
         self.create_oval(cx-8,cy-8,cx+8,cy+8,fill='#d6d0c0',outline='#8f846f')
         self.create_line(cx-3,cy+3,cx+3,cy-3,fill='#6f675a',width=1.5)
         label=f'{int(self.progress*100):02d}%' if self.active else (self.result or '开始转换')
-        panel_text(self,100,32 if self.active or self.result else 43,label,self.fonts,21 if self.active else 16)
         sub=f'{self.completed} / {self.total}' if self.active or self.result else ''
         if self.result:
             sub=f'成功 {self.success} · 失败 {self.failed}'
-        if sub:
-            panel_text(self,101,62,sub,self.fonts,10,fill='#bcc6a9')
+        lcd(self,(87,15,296,71),label+('\n'+sub if sub else ''),self.fonts,12,anchor='center')
         if depth:
             for item in self.find_all():
                 if item not in shell_items:
