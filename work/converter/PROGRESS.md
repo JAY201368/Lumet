@@ -116,3 +116,7 @@ Clear now resets the conversion button, including counts, outcome, lever progres
 ## LCD for every changing panel readout — 2026-10-19
 
 Replaced engraved conversion-button text with a recessed two-line LCD using the existing electrode renderer, covering idle, running, completion, failure and stopped states. Widened the physical key to preserve room for both outcome counts. Contextual notices now use a matching LCD that is hidden when empty; count, directory and calibration displays retain their existing LCDs. Static engraved labels and film-strip lettering retain their treatments. Verified the smallest supported window visually, and added regression coverage for LCD-only button lettering, electrode bounds, and contextual notice binding/visibility.
+
+## Retro skeuomorphic application icon — 2026-10-19
+
+Replaced the flat application icon with a textured maple cabinet, olive metal faceplate, silver mechanical lever, green dot-matrix LCD and photographic film. Saved the transparent master and generation prompt under assets, and added build_icons.py to package the macOS ICNS and Windows ICO. Verified alpha transparency, decoded both icon containers and inspected the 32px rendition. Rebuilt the local macOS application with the new ICNS; the Windows icon asset is updated for its next platform build.
