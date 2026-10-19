@@ -65,6 +65,26 @@ class DesktopTests(unittest.TestCase):
             time.sleep(.01)
         self.assertTrue(condition())
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'macOS native window chrome')
+    def test_native_controls_remain_with_full_size_wooden_content(self):
+        self.root.deiconify()
+        self.root.update()
+        self.assertTrue(self.app.integrated_titlebar)
+        styles = set(self.root.tk.splitlist(self.root.attributes('-stylemask')))
+        self.assertTrue({'titled', 'closable', 'miniaturizable', 'resizable',
+                         'fullsizecontentview'}.issubset(styles))
+        self.assertFalse(self.root.overrideredirect())
+        self.assertEqual(self.root.title(), 'Zf2Lumix')
+        self.assertEqual(set(self.root.tk.splitlist(self.root.attributes('-buttons'))),
+                         {'close', 'miniaturize', 'zoom'})
+        self.root.iconify()
+        self.root.update()
+        self.assertEqual(self.root.state(), 'iconic')
+        self.root.deiconify()
+        self.root.update()
+        self.assertEqual(self.root.state(), 'normal')
+        self.assertTrue(self.root.protocol('WM_DELETE_WINDOW'))
+
     def test_native_drop_parses_tcl_paths_and_rejects_while_locked(self):
         from tkinterdnd2 import COPY, REFUSE_DROP
         event = SimpleNamespace(data=self.root.tk.call('list', *[str(p) for p in self.paths]))

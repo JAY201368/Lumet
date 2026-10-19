@@ -120,3 +120,8 @@ Replaced engraved conversion-button text with a recessed two-line LCD using the 
 ## Retro skeuomorphic application icon — 2026-10-19
 
 Replaced the flat application icon with a textured maple cabinet, olive metal faceplate, silver mechanical lever, green dot-matrix LCD and photographic film. Saved the transparent master and generation prompt under assets, and added build_icons.py to package the macOS ICNS and Windows ICO. Verified alpha transparency, decoded both icon containers and inspected the 32px rendition. Rebuilt the local macOS application with the new ICNS; the Windows icon asset is updated for its next platform build.
+
+
+## Integrated macOS window controls — 2026-10-19
+
+Enabled the Aqua fullsizecontentview style so the wooden surface extends beneath the native red/yellow/green controls, removing the separate white title strip. Hide only the native title text through AppKit while retaining the window title for system menus and accessibility. The native titled/closable/miniaturizable/resizable window and WM_DELETE_WINDOW callback remain intact; no borderless override or replacement traffic-light buttons. Other platforms and older Tk versions retain standard chrome. Visually inspected the top of the window and verified native minimize/restore, original control availability and platform fallback behavior.

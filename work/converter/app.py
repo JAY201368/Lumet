@@ -12,6 +12,7 @@ from platform_support import open_path
 from retro_ui import PAPER, CARD, INK, MUTED, LINE, FILM, setup_theme, Paper, icon, TypeLabel, register_fonts, WOOD, PRINT, LCD, ConsolePlate, PhysicalKey, PanelLabel
 from filmstrip import FilmStrip, FilmScroll, load_thumbnail
 from camera_controls import DialSelector, TimerButton
+from window_chrome import integrated_titlebar
 
 # Core milestones determine progress; no wall-clock countdown is implied.
 STAGE_FRACTIONS = {'读取 NEF 与拍摄信息': .02, '映射颜色与生成目标 RAW': .18,
@@ -99,6 +100,7 @@ class Application:
                 self.status_display.pack_forget()
         self.status.trace_add('write', show_status)
         self._menu()
+        self.integrated_titlebar = integrated_titlebar(root)
         threading.Thread(target=self.thumbnail_worker, daemon=True).start()
         root.after(60, self.poll)
 
