@@ -125,3 +125,8 @@ Replaced the flat application icon with a textured maple cabinet, olive metal fa
 ## Integrated macOS window controls — 2026-10-19
 
 Enabled the Aqua fullsizecontentview style so the wooden surface extends beneath the native red/yellow/green controls, removing the separate white title strip. Hide only the native title text through AppKit while retaining the window title for system menus and accessibility. The native titled/closable/miniaturizable/resizable window and WM_DELETE_WINDOW callback remain intact; no borderless override or replacement traffic-light buttons. Other platforms and older Tk versions retain standard chrome. Visually inspected the top of the window and verified native minimize/restore, original control availability and platform fallback behavior.
+
+
+## Physical window-control mounting plate — 2026-10-19
+
+Added a recessed olive-metal mounting plate and individual silver collars, socket shadows and directional highlights behind the native traffic-light buttons. Read native NSButton bounds in content coordinates at initialization so the passive canvas metalwork matches the real controls rather than assuming fixed positions. Cache the bounds before repainting, since AppKit may release the native window before Tk finishes child-canvas teardown. The plate has no mouse bindings and is hidden in full screen; AppKit still owns button appearance, hover and actions. Verified the close-up rendering and native control/mount alignment, minimize/restore and existing interface behavior.

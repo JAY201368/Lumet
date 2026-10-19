@@ -101,6 +101,8 @@ class Application:
         self.status.trace_add('write', show_status)
         self._menu()
         self.integrated_titlebar = integrated_titlebar(root)
+        if self.integrated_titlebar:
+            paper._window_control_mount()
         threading.Thread(target=self.thumbnail_worker, daemon=True).start()
         root.after(60, self.poll)
 

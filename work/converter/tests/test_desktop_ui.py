@@ -77,6 +77,14 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.root.title(), 'Zf2Lumix')
         self.assertEqual(set(self.root.tk.splitlist(self.root.attributes('-buttons'))),
                          {'close', 'miniaturize', 'zoom'})
+        from retro_ui import Paper
+        paper = next(w for w in self.root.winfo_children() if isinstance(w, Paper))
+        self.assertTrue(paper.find_withtag('window-mount'))
+        left, top, right, bottom = paper.bbox('window-mount')
+        for x,y,w,h in self.root.window_button_bounds():
+            self.assertTrue(left < x < x+w < right)
+            self.assertTrue(top < y < y+h < bottom)
+        self.assertFalse(paper.tag_bind('window-mount', '<Button-1>'))
         self.root.iconify()
         self.root.update()
         self.assertEqual(self.root.state(), 'iconic')
