@@ -130,3 +130,6 @@ Enabled the Aqua fullsizecontentview style so the wooden surface extends beneath
 ## Physical window-control mounting plate — 2026-10-19
 
 Added a recessed olive-metal mounting plate and individual silver collars, socket shadows and directional highlights behind the native traffic-light buttons. Read native NSButton bounds in content coordinates at initialization so the passive canvas metalwork matches the real controls rather than assuming fixed positions. Cache the bounds before repainting, since AppKit may release the native window before Tk finishes child-canvas teardown. The plate has no mouse bindings and is hidden in full screen; AppKit still owns button appearance, hover and actions. Verified the close-up rendering and native control/mount alignment, minimize/restore and existing interface behavior.
+
+
+Window-control refinement — 2026-10-19: removed the shared metal mounting plate and bright silver collars at the user’s request. The native buttons now sit in individual shallow wooden recesses with narrow brown shadows and a fine warm lower bevel. This keeps the cabinet continuous and the control treatment understated. Native geometry, hit areas and window actions are unchanged.

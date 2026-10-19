@@ -155,29 +155,21 @@ class Paper(tk.Canvas):
         self._window_control_mount()
 
     def _window_control_mount(self):
-        """Passive metalwork behind the actual AppKit window buttons."""
+        """Subtle routed wooden seats behind the actual AppKit buttons."""
         self.delete('window-mount')
         root = self.winfo_toplevel()
         bounds = getattr(root, 'window_button_bounds', lambda: [])()
         if not bounds or root.attributes('-fullscreen'):
             return
-        left = max(2, min(x for x,y,w,h in bounds)-6)
-        top = max(2, min(y for x,y,w,h in bounds)-6)
-        right = max(x+w for x,y,w,h in bounds)+6
-        bottom = max(y+h for x,y,w,h in bounds)+6
         tag = 'window-mount'
-        # A recessed casting with a bright upper lip and a dark lower sidewall.
-        self.create_rectangle(left-1,top-1,right+1,bottom+3,fill='#663c2b',outline='#c38963',tags=tag)
-        self.create_rectangle(left,top,right,bottom+1,fill='#252c25',outline='#422c21',tags=tag)
-        self.create_line(left+1,bottom,right,bottom,right,top+1,fill='#172019',width=2,tags=tag)
-        self.create_rectangle(left+2,top+2,right-2,bottom-2,fill='#636b59',outline='#959984',tags=tag)
         for x,y,w,h in bounds:
-            # Raised brushed-metal collars seat each colored native key in a socket.
-            self.create_oval(x-3,y-2,x+w+3,y+h+5,fill='#293026',outline='',tags=tag)
-            self.create_oval(x-3,y-3,x+w+3,y+h+3,fill='#bab8a1',outline='#454c3e',tags=tag)
-            self.create_arc(x-3,y-3,x+w+3,y+h+3,start=35,extent=150,style='arc',outline='#ece5cf',width=1,tags=tag)
-            self.create_arc(x-3,y-3,x+w+3,y+h+3,start=215,extent=150,style='arc',outline='#6a705c',width=1,tags=tag)
-            self.create_oval(x-1,y-1,x+w+1,y+h+1,fill='#18221b',outline='#777c67',tags=tag)
+            # A hairline wood bevel and a narrow inner shadow, with no shared plate.
+            self.create_oval(x-1.5,y-1,x+w+1.5,y+h+2,
+                             fill='#8e503a',outline='',tags=tag)
+            self.create_arc(x-1.5,y-1,x+w+1.5,y+h+2,start=205,extent=140,
+                            style='arc',outline='#c18a66',width=.7,tags=tag)
+            self.create_oval(x-.5,y-.5,x+w+.5,y+h+.5,
+                             fill='#593b2c',outline='#80513a',width=.6,tags=tag)
 
 
 @lru_cache(maxsize=512)
