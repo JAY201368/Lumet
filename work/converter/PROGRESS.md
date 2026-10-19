@@ -106,3 +106,8 @@ Label refinement — 2026-10-19: replaced the processing ticket with a simple wa
 ## Consolidated conversion results — 2026-10-19
 
 Moved the batch outcome and success/failure counts into the conversion button, replacing its post-conversion processed/total count and removing the duplicated lower-left summary. Button headings distinguish 转换完成, 部分失败, 转换失败 and 已停止; active percentage/count behavior and per-photo error details remain available. Retry clears previous totals before processing. Verified the completed button visually; regression coverage includes success, mixed results, failure, stop and retry.
+
+
+## New batch reset — 2026-10-19
+
+Clear now resets the conversion button, including counts, outcome, lever progress and any pending progress animation. After any terminal batch outcome, the next valid import replaces the previous queue and results before adding fresh records; this applies to the picker, drag/drop and macOS file-open events. Canceled/invalid imports preserve the previous batch, and pre-conversion imports still append. Fresh tokens reject stale thumbnails even when the same source is reimported. Regression coverage verifies reset, animation cancellation, all terminal outcomes, canceled import, stale thumbnails and source preservation.

@@ -137,6 +137,8 @@ class Application:
         if paths is None:
             return self.import_photos()
         found = collect(paths)
+        if found and self.start_button.result is not None:
+            self.clear()
         added = 0
         for path in found:
             if path not in self.files:
@@ -184,6 +186,7 @@ class Application:
         self.remove()
         self.film.anchor = None
         self.film.xview_moveto(0)
+        self.start_button.reset()
 
     def choose_output(self):
         if self.running:

@@ -275,6 +275,56 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(button.result, '转换完成')
         self.assertEqual((button.success, button.failed), (2, 0))
 
+    def test_clear_resets_finished_button_and_cancels_progress_animation(self):
+        self.app.add(self.paths[:1])
+        button = self.app.start_button
+        button.begin(1)
+        button.finish(success=1)
+        self.assertIsNotNone(button.job)
+        self.app.clear_button.command()
+        self.root.update()
+        self.assertIsNone(button.result)
+        self.assertIsNone(button.job)
+        self.assertFalse(button.active)
+        self.assertEqual((button.progress, button.target, button.completed, button.total,
+                          button.success, button.failed), (0, 0, 0, 0, 0, 0))
+        texts = [button.itemcget(i, 'text') for i in button.find_all() if button.type(i)=='text']
+        self.assertIn('开始转换', texts)
+        self.assertEqual(self.app.files, [])
+
+    def test_import_after_batch_replaces_queue_but_cancel_preserves_it(self):
+        from tkinterdnd2 import COPY
+        for result in ('转换完成', '部分失败', '转换失败', '已停止'):
+            with self.subTest(result=result):
+                self.app.clear()
+                self.app.add(self.paths[:2])
+                button = self.app.start_button
+                button.begin(2)
+                button.finish(success=2)
+                button.result = result
+                key = str(self.paths[0])
+                old_token = self.app.film.records[key]['token']
+                self.app.details[key] = 'previous result'
+                with patch('app.filedialog.askopenfilenames', return_value=()):
+                    self.app.import_photos()
+                self.app.add([Path(self.temp.name)/'invalid.jpg'])
+                self.assertEqual(self.app.files, self.paths[:2])
+                self.assertEqual(button.result, result)
+                # Reimporting an old path must create a fresh record, not be deduplicated away.
+                event = SimpleNamespace(data=self.root.tk.call('list', str(self.paths[0]), str(self.paths[2])))
+                self.assertEqual(self.app.film._drop(event), COPY)
+                self.assertEqual(self.app.files, [self.paths[0], self.paths[2]])
+                self.assertEqual(self.app.details, {})
+                self.assertIsNone(button.result)
+                self.assertEqual(button.total, 0)
+                self.assertGreater(self.app.film.records[key]['token'], old_token)
+                self.app.film.set_thumbnail(key, old_token, Image.new('RGB', (50, 50)))
+                self.assertIsNone(self.app.film.records[key]['image'])
+                # Additional imports before conversion still append to this new batch.
+                self.app.add(self.paths[3:4])
+                self.assertEqual(self.app.files, [self.paths[0], self.paths[2], self.paths[3]])
+                self.assertTrue(all(p.exists() for p in self.paths))
+
     def test_stop_after_current_preserves_unfinished_frames(self):
         self.app.add(self.paths[:2])
         gate = threading.Event()

@@ -160,13 +160,21 @@ class TimerButton(tk.Canvas):
         if options:
             return super().configure(**options)
 
-    def begin(self,total):
-        self.active=True
-        self.total=total
-        self.completed=0
+    def reset(self):
+        if self.job is not None:
+            self.after_cancel(self.job)
+            self.job=None
+        self.active=False
+        self.total=self.completed=0
         self.success=self.failed=0
         self.progress=self.target=0.0
         self.result=None
+        self._draw()
+
+    def begin(self,total):
+        self.reset()
+        self.active=True
+        self.total=total
         self._draw()
 
     def update_progress(self,fraction,completed=None):
