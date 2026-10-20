@@ -2,7 +2,7 @@
 import math
 import tkinter as tk
 
-from retro_ui import PAPER, CARD, INK, MUTED, LINE, ACCENT, PRINT, lcd, panel_text
+from retro_ui import PAPER, CARD, INK, MUTED, LINE, ACCENT, PRINT, lcd, panel_text, material, draw_dial
 
 IDLE_READOUT = 'At the Heart of the Image 📷'
 
@@ -71,7 +71,7 @@ class DialSelector(tk.Canvas):
 
     @staticmethod
     def _on_knob(event):
-        return (event.x-58)**2+(event.y-67)**2 <= 34**2
+        return (event.x-58)**2+(event.y-67)**2 <= 38**2
 
     def _pointer(self,event):
         super().configure(cursor='hand2' if self.control_state!='disabled' and self._on_knob(event) else '')
@@ -118,32 +118,17 @@ class DialSelector(tk.Canvas):
     def _draw(self, event=None):
         self.delete('all')
         disabled = self.control_state=='disabled'
-        color = '#738574' if disabled else PRINT
         panel_text(self,140,16,self.title,self.fonts,fill='#bfc2ab')
         lcd(self,self.display_bounds(),self.values[self.index],self.fonts,11,disabled=disabled)
-        self.create_oval(21, 32, 97, 108, fill='#161e18', outline='#151c17')
-        self.create_oval(25, 34, 91, 100, fill='#b7b8a6', outline='#e3e0cd', width=2)
-        for a in range(0, 360, 12):
-            r = math.radians(a)
-            self.create_line(58+29*math.cos(r),67+29*math.sin(r),
-                             58+33*math.cos(r),67+33*math.sin(r),fill='#aaa58f',width=1)
-        # Three engraved detents, independent of the knurled grip.
-        self.create_arc(20,29,96,105,start=30,extent=120,style='arc',outline='#62695b')
-        for a in (-150,-90,-30):
-            r = math.radians(a)
-            self.create_line(58+35*math.cos(r),67+35*math.sin(r),
-                             58+40*math.cos(r),67+40*math.sin(r),fill=color,width=2,tags='detent')
-        self.create_oval(31, 40, 85, 94, fill='#3d3d34' if not disabled else '#898577', outline='#2d302b')
         position = self.index if self.drag_position is None else self.drag_position
         angle = math.radians(-150+position*120/max(1,len(self.values)-1))
-        self.create_line(58,67,58+21*math.cos(angle),67+21*math.sin(angle), fill='#eee7d6',width=2)
-        self.create_oval(53,62,63,72,fill='#c0b69f',outline='#e8dfce')
+        draw_dial(self,angle,disabled)
         for i, mark in enumerate(self.marks):
             r=math.radians(-150+i*120/max(1,len(self.values)-1))
-            panel_text(self,58+48*math.cos(r),69+48*math.sin(r),mark,self.fonts,10,anchor='center',
+            panel_text(self,58+52*math.cos(r),69+52*math.sin(r),mark,self.fonts,10,anchor='center',
                        fill='#cfb77d' if i==self.index and not disabled else '#a6ac97')
         if self.focused and not disabled:
-            self.create_oval(22,31,94,103,outline='#b8ab7b',width=1,tags='knob-focus')
+            self.create_oval(19,28,97,106,outline='#b8ab7b',width=1,tags='knob-focus')
 
 
 class TimerButton(tk.Canvas):
@@ -264,17 +249,8 @@ class TimerButton(tk.Canvas):
         self.delete('all')
         depth = 3 if self.pressed or self.active else 0
         # Recessed mounting socket, thick casting and a raised, beveled key face.
-        self.create_rectangle(0,3,309,88,fill='#1b241d',outline='#101912')
-        self.create_rectangle(3,6,307,85,fill='#292f25',outline='#111a13')
-        self.create_rectangle(4,4+depth,305,80+depth,fill='#8e9380',outline='#c5c6ae')
-        self.create_line(5,80+depth,305,80+depth,305,5+depth,fill='#3c4638',width=3)
-        self.create_rectangle(8,8+depth,301,75+depth,fill='#596352',outline='#434e40')
-        for y in range(10,75):
-            shade=round((y-10)*.36)+(6 if self.pressed else 0)
-            color='#%02x%02x%02x' % (109-shade,118-shade,99-shade)
-            self.create_line(10,y+depth,299,y+depth,fill=color)
-        self.create_line(9,74+depth,9,9+depth,300,9+depth,fill='#89927b')
-        self.create_line(10,75+depth,301,75+depth,301,10+depth,fill='#303c30')
+        material(self,(0,3,309,88),'panel')
+        material(self,(4,4+depth,305,80+depth),'key',pressed=bool(depth))
         if self.focused:
             self.create_rectangle(2,2,307,86,outline='#c8b580')
         shell_items=set(self.find_all())
@@ -302,7 +278,7 @@ class TimerButton(tk.Canvas):
         self.create_line(cx+20*ux,cy+20*uy,cx+29*ux,cy+29*uy,fill=ACCENT,width=6,capstyle='round')
         self.create_oval(cx-8,cy-8,cx+8,cy+8,fill='#d6d0c0',outline='#8f846f')
         self.create_line(cx-3,cy+3,cx+3,cy-3,fill='#6f675a',width=1.5)
-        panel_text(self,190,43,'转换',self.fonts,16,anchor='center')
+        panel_text(self,190,43,'转换',self.fonts,16,anchor='center',fill='#3a4437',dark=True)
         if depth:
             for item in self.find_all():
                 if item not in shell_items:

@@ -71,7 +71,8 @@ class Application:
         self.batch_label.set(self.film.label_number,self.film.label_date)
         self.undo_button = PhysicalKey(rail, '撤销移除', self.undo_remove, self.fonts,
                                        width=88, height=28, bg='#242b27')
-        self.card = InspectionCard(album,self.fonts,self.locate_photo,self.show_detail)
+        self.card = InspectionCard(album,self.fonts,self.locate_photo,
+                                   lambda key:self.show_detail(key,from_batch=True))
         self.film.bind('<BackSpace>', lambda e: self.remove())
         self.film.bind('<Delete>', lambda e: self.remove())
         panel = ConsolePlate(paper, height=294)
@@ -323,13 +324,14 @@ class Application:
         else:
             self.status.set('转换时将创建输出目录')
 
-    def show_detail(self, key=None):
+    def show_detail(self, key=None, *, from_batch=False):
         selected = self.film.selection()
         key = key or (selected[0] if selected else None)
         record = next((r for r in self._records() if r['key']==key),None)
         if record:
             self.card_mode = key
-            self.card.show_detail(record,self.film.label_number,self.show_batch)
+            self.detail_from_batch = from_batch
+            self.card.show_detail(record,self.film.label_number,self.show_batch if from_batch else None)
 
     def _refresh_card(self):
         if not self.card.visible:
@@ -340,7 +342,7 @@ class Application:
         if self.card_mode == 'batch':
             self.show_batch()
         else:
-            self.show_detail(self.card_mode)
+            self.show_detail(self.card_mode,from_batch=self.detail_from_batch)
         self.card.text.yview_moveto(scroll)
         if focus is not None and focus.winfo_exists():
             focus.focus_set()

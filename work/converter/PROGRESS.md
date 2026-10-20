@@ -174,3 +174,36 @@ Added a regression covering button dismissal, full underlay exposure and restore
 ## Project memory established — 2026-10-19
 
 Recorded the dismissal root cause, ineffective first repair, native-click targeting failures and verification boundaries in [the experience document](../../docs/lessons/2026-10-19-inspection-card-dismissal.md). Added the repository-level [memory index](../../MEMORY.md) and [agent entry instructions](../../AGENTS.md), and linked them from the converter README so later tasks can retrieve and maintain these lessons. Observed coordinate mismatch is distinguished from unverified tool/platform internals; source-interface mouse validation is distinguished from packaged-app checks.
+
+## 2026-10-20 — 保持布局的材质绘制精化
+
+- 参照展示页，细化木框、面板倒角与接缝、螺丝、旋钮、浅色实体按键、蚀刻文字和液晶背光；保留原有拨杆、刻度、文案、布局和交互。
+- 绘制集中在 `retro_ui.py` 与 `camera_controls.py`；未改应用装配与转换逻辑。
+- 源码窗口截图已检查；25 项桌面回归通过。材质缓存和紧凑按键位图缩放规则见 [经验记录](../../docs/lessons/2026-10-20-material-rendering.md)。
+- 本地 `.app` 与独立运行目录已重新构建，深度严格签名校验通过；通过应用包路径启动并检查最终截图。`~/Applications/Zf2Lumix.app` 仍链接到该产物。当前启动的是此次新包；Windows 未验证。
+
+### 2026-10-20 — 根据局部参考再次细化
+
+- 面板/LCD 改为方向性内阴影和下沿细亮边，去掉对称亮框；蚀刻文字增加浅切口的上下光影。
+- 液晶英文与数字改用展示页同款 VT323，字符占位、中文字体与全部文案保持不变。
+- 25 项桌面回归通过，源码实际截图检查完成；经验补充在同日材质记录中。
+- 二次调整后的新包已重建、通过深度严格签名检查，重新启动并核对最终画面；当前运行窗口为本次新包。
+
+### 2026-10-20 — 展示页同款旋钮
+
+- 颜色校准旋钮改为深绿哑光盘面、细密径向齿圈、柔和下投影和短米色指示条，去掉旧中央帽与长指针；保留原档位角度与操作。
+- 按用户追加要求，直径由约 68 增至 76 逻辑像素（约 12%），中心不动；命中半径同步改为 38，三档标签半径增至 52，焦点轮廓随之调整。
+- 放大后的最终版本 25 项桌面自动回归通过；新包重建及严格签名校验通过，已启动并核对实际画面。未执行原生鼠标点击验收。
+
+### 2026-10-20 — 冲印记录的手写填写与印签操作
+
+- 将记录中的动态值与固定表单标签区分：前者采用内置文楷与灰蓝墨色，后者保留印刷字体；标题、文案和动作不变。
+- 行内操作去掉绿色下划线，改为纸面印签样式；保留行点击回调、悬停指针与底部键盘操作。
+- 25 项桌面测试通过，临时样例记录源码截图检查完成。构建新包后保留用户当前应用进程及其导入批次，需下次启动使用更新。
+
+### 2026-10-20 — 统一纸卡与详情来源
+
+- 冲印记录和检片详情统一为印刷模板、灰蓝手写动态字段、纸面印签动作；收起与底部按钮也改为印签，行内印签左右增加普通空格留白。
+- 详情入口显式传递 `from_batch`；直接打开只显示收起，从记录打开保留返回记录/定位照片，刷新保持入口来源。
+- 增加来源切换、刷新保持、返回回调及行内留白回归；源码临时样例窗口已检查记录页及直接详情画面。
+- 最终 26 项桌面回归通过，新包重建和深度严格签名校验通过；源码预览检查了记录页、直接详情和记录来源详情。保留用户正在运行的旧包及其批次，下次启动生效。

@@ -276,6 +276,31 @@ class DesktopTests(unittest.TestCase):
         self.app.card.hide()
         self.assertFalse(hasattr(self.app,'stop_button'))
 
+    def test_detail_entry_source_survives_refresh_and_stamp_actions(self):
+        from batch_card import StampKey
+        self.app.add(self.paths[:1])
+        key=str(self.paths[0])
+        card=self.app.card
+        self.app.show_detail(key)
+        self.assertEqual(card.actions.winfo_children(),[])
+        self.app._refresh_card()
+        self.assertEqual(card.actions.winfo_children(),[])
+        self.assertTrue(card.text.tag_ranges('hand'))
+        self.assertIsInstance(card.close_button,StampKey)
+        self.app.show_batch()
+        action_range=card.text.tag_ranges('action-0-查看详情')
+        self.assertEqual(card.text.get(*action_range),'  查看详情  ')
+        detail_button=next(child for child in card.actions.winfo_children()
+                           if getattr(child,'text',None)=='查看详情')
+        detail_button.command()
+        self.assertEqual([child.text for child in card.actions.winfo_children()],['返回记录','定位照片'])
+        self.app._refresh_card()
+        self.assertEqual([child.text for child in card.actions.winfo_children()],['返回记录','定位照片'])
+        card.actions.winfo_children()[0].command()
+        self.assertEqual(self.app.card_mode,'batch')
+        self.app.show_detail(key)
+        self.assertEqual(card.actions.winfo_children(),[])
+
     def test_card_close_repaints_underlay_and_restores_strip_input(self):
         self.app.add(self.paths[:1])
         self.root.deiconify()
