@@ -71,8 +71,9 @@ class Application:
         self.batch_label.set(self.film.label_number,self.film.label_date)
         self.undo_button = PhysicalKey(rail, '撤销移除', self.undo_remove, self.fonts,
                                        width=88, height=28, bg='#242b27')
-        self.card = InspectionCard(album,self.fonts,self.locate_photo,
-                                   lambda key:self.show_detail(key,from_batch=True))
+        self.card = InspectionCard(paper,self.fonts,self.locate_photo,
+                                   lambda key:self.show_detail(key,from_batch=True),
+                                   image_lookup=lambda key:self.film.records.get(key))
         self.film.bind('<BackSpace>', lambda e: self.remove())
         self.film.bind('<Delete>', lambda e: self.remove())
         panel = ConsolePlate(paper, height=294)
@@ -337,13 +338,13 @@ class Application:
         if not self.card.visible:
             return
         # Retain reading position and keyboard focus as actual work arrives.
-        scroll = self.card.text.yview()[0]
+        scroll = self.card.scroll_position()
         focus = self.root.focus_get()
         if self.card_mode == 'batch':
             self.show_batch()
         else:
             self.show_detail(self.card_mode,from_batch=self.detail_from_batch)
-        self.card.text.yview_moveto(scroll)
+        self.card.restore_scroll(scroll)
         if focus is not None and focus.winfo_exists():
             focus.focus_set()
 
@@ -408,6 +409,8 @@ class Application:
                 kind = item[0]
                 if kind=='thumbnail':
                     self.film.set_thumbnail(item[1], item[2], item[3])
+                    if self.card.visible:
+                        self._refresh_card()
                 elif kind=='stage':
                     self.film.set_state(item[1], 'processing')
                     if self.batch_records is not None:

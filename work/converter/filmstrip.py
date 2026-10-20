@@ -130,7 +130,8 @@ class FilmStrip(tk.Canvas):
     def append(self, path, token):
         key = str(path)
         self.order.append(key)
-        self.records[key] = {'path': Path(path), 'token': token, 'photo': None, 'image': None, 'draw_height': None,
+        self.records[key] = {'path': Path(path), 'token': token, 'photo': None, 'image': None,
+                             'preview': None, 'draw_height': None,
                              'state': 'waiting', 'preview_error': False}
         self.redraw()
 
@@ -236,9 +237,11 @@ class FilmStrip(tk.Canvas):
         if record is None or record['token'] != token:
             return
         if image is None:
+            record['preview'] = None
             record['preview_error'] = True
             self.redraw()
             return
+        record['preview'] = image
         self.pending.append((key, token, image))
         if self.animation is None:
             self._next_frame()

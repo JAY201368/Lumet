@@ -43,3 +43,5 @@
 冲印记录的动态字段在 `batch_card.py` 使用内置 LXGW WenKai Mono，固定标签保持印刷字体；行内动作依旧使用 Text action 标签绑定，外观为无下划线纸面印签。更新打包应用时若用户已有导入批次，不强制退出当前进程。
 
 纸卡详情入口由 `show_detail(..., from_batch=...)` 区分，刷新须保留该标志。直接打开详情只显示收起；从记录进入显示返回/定位。纸卡按钮共用 StampKey；Tk Text 行内印签使用普通空格留白，全角空格曾造成边框整行延伸，不再使用。
+
+全窗登记页的毛玻璃 Canvas 与纸卡 Frame 是兄弟窗口；窗口叠放使用 Tk 的 `lower` 命令，不能调用 `Canvas.lower()`（它会按画布标签解析）。验收截图和 Tk 原生事件接收情况分开记录；本次 CUA 鼠标坐标落在应用外，键盘操作完成页面检查。详见 [全窗登记页经验](docs/lessons/2026-10-20-full-window-inspection-register.md)。

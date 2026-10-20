@@ -221,3 +221,12 @@ Recorded the dismissal root cause, ineffective first repair, native-click target
 - 按用户反馈将“颜色校准”改为与 LCD 左边缘对齐，并将校准屏下移 10px；屏幕高度按可见玻璃设置为 45，和上方输出目录 LCD 的实际可见区域一致。
 - 源码窗口截图确认标题和屏幕排布、完整校准文案和旋钮留白；未运行测试。
 - 最终 PyInstaller 构建成功；`codesign --verify --deep --strict` 确认包在磁盘有效且满足签名要求。旧 `.app` 进程继续运行，不强制关闭；更新在下次启动生效。Windows 未验证。
+
+### 2026-10-20 — 全窗登记页与毛玻璃背景
+
+- 冲印记录和检片详情共用的大号登记页改为覆盖应用内容区；页面展开时先截取底层界面，做高斯模糊和暖灰玻璃叠色，无法截图时显示低对比度底色。
+- 冲印记录改为三列缩略图清单，每张保留查看详情和定位照片；检片详情并排显示单张缩略图与记录内容。缩略图加载完成后，已打开的登记页同步刷新。
+- 第一轮完整测试发现 Tkinter `Canvas.lower()` 被解析为画布标签操作，展开时抛错；改用 Tk 窗口层级命令后修复。
+- macOS Python 3.12.11 下完整 40 项测试通过。源码窗口加载两张 NEF 后检查冲印记录与单张详情截图；缩略图和登记内容正常，Escape 收起后胶片与面板恢复。
+- 原生鼠标探针记录到点击落在应用窗口外（`winfo_containing` 返回空），未计为鼠标按钮验收；页面入口以键盘方式验证。
+- PyInstaller 6.22.3 重建 arm64 `.app` 成功，`codesign --verify --deep --strict` 通过；`~/Applications/Zf2Lumix.app` 仍指向 `dist/Zf2Lumix.app`。从打包程序路径启动并载入两张样片，截图确认记录/详情页面，Escape 后底层恢复。Windows 未验证。
