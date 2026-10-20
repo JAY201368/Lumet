@@ -203,8 +203,8 @@ def _material_bitmap(w, h, kind, color, pressed):
     return im.resize((w,h),Image.Resampling.LANCZOS)
 
 
-def draw_dial(canvas, angle, disabled=False):
-    """Showcase dial at the original (58, 67) center with a 38px hit radius."""
+def draw_dial(canvas, angle, disabled=False, center=(58, 67), output_size=92):
+    """Draw the detailed dial artwork at a caller-selected center and size."""
     scale = 4
     size = 82
     im = Image.new('RGBA', (size*scale, size*scale))
@@ -253,8 +253,10 @@ def draw_dial(canvas, angle, disabled=False):
     d.polygon(bar(11.5,24,1.7,0,.7),fill='#263123')
     d.polygon(bar(12,23.7,1.25),fill='#dcd3aa' if not disabled else '#9a9e86')
     d.line((bar(12,23.7,1.25)[0],bar(12,23.7,1.25)[1]),fill='#f1e7bd',width=scale//2)
-    canvas._dial_image=ImageTk.PhotoImage(im.resize((92,92),Image.Resampling.LANCZOS),master=canvas)
-    canvas.create_image(12,23.25,image=canvas._dial_image,anchor='nw',tags='dial-surface')
+    canvas._dial_image=ImageTk.PhotoImage(im.resize((output_size,output_size),Image.Resampling.LANCZOS),master=canvas)
+    cx,cy=center
+    canvas.create_image(cx-output_size*41/82,cy-output_size*39/82,
+                        image=canvas._dial_image,anchor='nw',tags='dial-surface')
 
 
 def paper_texture(master):
@@ -389,7 +391,7 @@ class PanelLabel(tk.Canvas):
         panel_text(self,2,18,text,fonts,size,fill='#bfc2ab')
 
 
-def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False):
+def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False, text_inset=14):
     """Inset glass and discrete square electrodes, confined to LCD windows."""
     x,y,r,b = bounds
     material(canvas,bounds,'lcd')
@@ -402,7 +404,7 @@ def lcd(canvas, bounds, text, fonts, size=13, anchor='w', disabled=False):
     halo_draw = ImageDraw.Draw(halo)
     halo_item = canvas.create_image(x,y,anchor='nw')
     for line in lines:
-        left=(x+r-lcd_text_width(line,size))/2 if anchor=='center' else x+14
+        left=(x+r-lcd_text_width(line,size))/2 if anchor=='center' else x+text_inset
         # Keep semantic text for introspection without smooth text over electrodes.
         canvas.create_text(left,top,text=line,state='hidden',tags='lcd-value')
         for character in line:

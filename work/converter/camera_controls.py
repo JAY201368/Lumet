@@ -8,8 +8,15 @@ IDLE_READOUT = 'At the Heart of the Image 📷'
 
 
 class DialSelector(tk.Canvas):
+    DIAL_CENTER = (80, 92)
+    DIAL_HIT_RADIUS = 56
+    LABEL_RADIUS = 68
+    DISPLAY_LEFT = 210
+    DISPLAY_TOP = 46
+    DISPLAY_HEIGHT = 45
+
     def __init__(self, master, fonts, title, values, marks):
-        super().__init__(master, width=410, height=112, bg=CARD, bd=0,
+        super().__init__(master, width=430, height=172, bg=CARD, bd=0,
                          highlightthickness=0, takefocus=True, cursor='')
         self.fonts, self.title, self.values, self.marks = fonts, title, values, marks
         self.index = 0
@@ -69,9 +76,9 @@ class DialSelector(tk.Canvas):
         self.focused = on
         self._draw()
 
-    @staticmethod
-    def _on_knob(event):
-        return (event.x-58)**2+(event.y-67)**2 <= 38**2
+    def _on_knob(self,event):
+        cx,cy=self.DIAL_CENTER
+        return (event.x-cx)**2+(event.y-cy)**2 <= self.DIAL_HIT_RADIUS**2
 
     def _pointer(self,event):
         super().configure(cursor='hand2' if self.control_state!='disabled' and self._on_knob(event) else '')
@@ -103,7 +110,7 @@ class DialSelector(tk.Canvas):
             self.choose(target)
         elif self._on_knob(event):
             # A click turns toward the side pressed; no wrap across the stop.
-            self.step(-1 if event.x < 50 else 1)
+            self.step(-1 if event.x < self.DIAL_CENTER[0] else 1)
         self._draw()
 
     def _wheel(self, event):
@@ -112,23 +119,32 @@ class DialSelector(tk.Canvas):
             return 'break'
 
     def display_bounds(self):
-        width = max(300, self.winfo_width()) if self.winfo_width()>1 else 410
-        return (132,36,132+min(440,max(280,(width-152)*.82)),91)
+        width = max(300, self.winfo_width()) if self.winfo_width()>1 else 430
+        display_width = min(205, max(186, round((width-190)*.55)))
+        return (self.DISPLAY_LEFT,self.DISPLAY_TOP,
+                self.DISPLAY_LEFT+display_width,self.DISPLAY_TOP+self.DISPLAY_HEIGHT)
 
     def _draw(self, event=None):
         self.delete('all')
         disabled = self.control_state=='disabled'
-        panel_text(self,140,16,self.title,self.fonts,fill='#bfc2ab')
-        lcd(self,self.display_bounds(),self.values[self.index],self.fonts,11,disabled=disabled)
+        bounds=self.display_bounds()
+        panel_text(self,bounds[0],bounds[1]-20,self.title,self.fonts,
+                   anchor='w',fill='#bfc2ab')
+        lcd(self,bounds,self.values[self.index],self.fonts,11,
+            disabled=disabled,text_inset=5)
         position = self.index if self.drag_position is None else self.drag_position
         angle = math.radians(-150+position*120/max(1,len(self.values)-1))
-        draw_dial(self,angle,disabled)
+        draw_dial(self,angle,disabled,center=self.DIAL_CENTER,output_size=128)
         for i, mark in enumerate(self.marks):
             r=math.radians(-150+i*120/max(1,len(self.values)-1))
-            panel_text(self,58+52*math.cos(r),69+52*math.sin(r),mark,self.fonts,10,anchor='center',
+            panel_text(self,self.DIAL_CENTER[0]+self.LABEL_RADIUS*math.cos(r),
+                       self.DIAL_CENTER[1]+self.LABEL_RADIUS*math.sin(r),mark,self.fonts,10,anchor='center',
                        fill='#cfb77d' if i==self.index and not disabled else '#a6ac97')
         if self.focused and not disabled:
-            self.create_oval(19,28,97,106,outline='#b8ab7b',width=1,tags='knob-focus')
+            cx,cy=self.DIAL_CENTER
+            radius=self.DIAL_HIT_RADIUS
+            self.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,
+                             outline='#b8ab7b',width=1,tags='knob-focus')
 
 
 class TimerButton(tk.Canvas):
