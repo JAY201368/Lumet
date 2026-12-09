@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="studio-token" content="">
+<title>Zf2Lumix Studio</title>
+<link rel="stylesheet" href="/web/styles.css"><link rel="icon" href="/web/aperture.svg">
+<script type="module" src="/web/app.js"></script>
+</head>
+<body>
+<header class="workspace-bar">
+  <div class="brand"><img src="/web/aperture.svg" alt="">Zf2Lumix</div>
+  <nav class="segments view-switch" aria-label="工作区视图"><button data-view="single" data-icon="single" aria-pressed="true">单图调色</button><button data-view="grid" data-icon="grid">网格检片</button></nav>
+  <div class="identity-wrap"><button id="identity" class="identity mono" hidden aria-haspopup="dialog"></button></div>
+  <nav class="tools" aria-label="工作区工具"><button data-pick="photo_files" data-icon="import">导入照片</button><button data-pick="photo_folder" data-icon="folder">导入文件夹</button><i></i><button data-open="library" data-icon="layers"><span id="library-title">LUT 库</span></button><button data-open="report" data-icon="report"><span id="report-title">批次报告</span></button></nav>
+</header>
+<main class="workspace">
+  <section class="viewing" aria-label="照片工作区">
+    <section id="stage" aria-label="单图调色">
+      <canvas id="stage-canvas" aria-label="RAW 实时预览"></canvas>
+      <div id="empty-state" class="stage-center">
+        <svg class="camera" viewBox="0 0 100 76" aria-hidden="true"><path d="M8 24v-9h12m60 0h12v9M8 52v9h12m60 0h12v-9"/><path d="M22 29h9l4-7h22l5 7h12a3 3 0 0 1 3 3v22H22z"/><circle cx="49" cy="40" r="11"/><circle cx="49" cy="40" r="6.5"/><path d="M66 34h4M25 24h7"/></svg>
+        <h1>拖入 Nikon Zf NEF 或 S5M2 RW2 开始调色</h1>
+        <p>在暗房中调整照片格调、曝光与 LUT，然后批量导出。</p>
+        <div class="actions"><button class="primary" data-pick="photo_files" data-icon="import">选择照片文件</button><button data-pick="photo_folder" data-icon="folder">选择文件夹</button></div>
+        <div id="readiness" class="readiness"></div>
+      </div>
+      <div id="stage-message" class="stage-center" role="status" hidden></div>
+      <div id="split-ui" hidden><span>原片基准</span><span>当前调色</span><div id="divider" tabindex="0" role="slider" aria-label="分屏位置" aria-valuemin="0" aria-valuemax="100"></div></div>
+      <div class="hud" id="hud" hidden><button id="hold" data-icon="compare">对比原图</button><button id="split" data-icon="split">分屏对比</button><i></i><button id="fit">适配</button><button id="actual">100%</button><button id="minus" aria-label="缩小" data-icon="minus"></button><output id="zoom"></output><button id="plus" aria-label="放大" data-icon="plus"></button><i></i><span class="preview-info" tabindex="0" title="曝光、白平衡、S5M2 格调与双层 33³ LUT 与导出同源；全尺寸六段降噪与锐化于导出时在 Metal GPU 执行" data-icon="info">实时色彩预览</span></div>
+    </section>
+    <section id="grid-view" aria-label="网格检片" hidden><div class="filterbar"><div class="segments" id="grid-filters"></div><div class="actions"><button data-selection="all">全选</button><button data-selection="invert">反选</button><button data-selection="none">取消选择</button></div></div><div id="grid"></div><p id="grid-empty" class="quiet" hidden>没有符合条件的照片</p></section>
+    <section id="filmstrip" aria-label="胶片队列"><header><button id="collapse" data-icon="chevron" aria-expanded="true" aria-label="收起胶片带"></button><strong id="queue-count">0 张照片</strong><button data-selection="all">全选</button><div class="spacer"></div><button id="undo-queue" hidden>撤销队列操作</button><button id="remove" hidden>移除选中</button><button id="clear" class="danger" disabled>清空</button></header><div id="frames"></div></section>
+  </section>
+  <aside id="inspector" aria-label="调色与导出">
+    <header class="scope"><h2 id="scope">尚未选择照片</h2><div class="actions"><button id="apply-selected">应用到选中</button><button id="sync">同步到全部</button><button id="undo-sync" hidden>撤销同步</button><button id="reset">重置单张</button></div></header>
+    <div class="inspector-scroll">
+      <section><div class="section-title"><h2 data-icon="preset">组合预设</h2><button id="save-preset" data-icon="plus">保存</button></div><div class="row"><select id="preset" aria-label="组合预设"></select><select id="preset-scope" aria-label="预设应用范围"><option value="look">格调 + LUT</option><option value="full">全部参数</option></select></div></section>
+      <section><h2 data-icon="aperture">照片格调 <small>S5M2</small></h2><div id="style-group" class="segments stretch"></div><div id="styles"></div><div id="style-notice" hidden></div></section>
+      <section data-lut-zone><div class="section-title"><h2 data-icon="layers">33³ 3D LUT</h2><div><button data-pick="lut_files" data-icon="plus">导入 .cube</button><button data-open="library">管理库</button></div></div><div id="slots"></div></section>
+      <section><h2 data-icon="sliders">曝光与白平衡</h2><div id="adjustments"></div></section>
+      <details id="advanced"><summary><strong data-icon="sliders">高级显影与校准</strong><span id="advanced-summary"></span></summary><div class="advanced-body"><label>Zf 颜色校准 <small>仅 NEF 生效</small></label><div class="segments stretch" id="profiles"></div><div id="detail-sliders"></div><label>同名文件</label><div id="collision" class="segments stretch"></div><label>LUMIX Lab 资源</label><div class="row"><span id="bundle-path" class="path"></span><button data-pick="lumix_bundle">更改路径</button></div></div></details>
+    </div>
+    <footer id="export-console"><div id="modes" class="segments stretch"></div><div class="output-row"><span class="secondary">输出目录</span><span id="output-path" class="path"></span><button data-pick="output_dir" data-icon="folder" title="选择输出目录" aria-label="选择输出目录"></button><button id="open-output" data-icon="external" title="打开输出目录" aria-label="打开输出目录"></button></div>
+    <div id="batch-banner" hidden></div><div id="export-progress" hidden><div class="row"><span id="progress-label"></span><output id="percent"></output></div><progress max="1" value="0"></progress><button class="danger" id="stop">停止</button></div><button id="export" class="primary" data-icon="export" disabled><span>开始导出（0 张）</span></button></footer>
+  </aside>
+</main>
+<dialog id="lut-library-overlay" class="overlay" data-lut-zone aria-labelledby="library-heading"><header><button data-back data-icon="back">返回</button><h1 id="library-heading">33³ LUT 库</h1><button data-pick="lut_files" data-icon="plus">导入 .cube 文件</button><button data-pick="lut_folder" data-icon="folder">导入文件夹</button></header><div class="overlay-tools"><input type="search" id="lut-search" aria-label="搜索 LUT" placeholder="搜索名称或文件名"><div id="lut-filters" class="segments"></div></div><div id="import-feedback" hidden></div><div id="library-list" class="overlay-list"></div></dialog>
+<dialog id="batch-report-overlay" class="overlay" aria-labelledby="report-heading"><header><button data-back data-icon="back">返回</button><h1 id="report-heading">批次导出报告</h1><button id="report-directory" data-icon="folder">打开输出目录</button></header><div id="report-summary"></div><div class="overlay-tools right"><div id="report-filters" class="segments"></div></div><div id="report-list" class="overlay-list"></div></dialog>
+<dialog id="path-dialog" aria-labelledby="path-title" class="small-dialog"><form><h2 id="path-title"></h2><label for="paths" id="path-label">本机路径，每行一项</label><textarea id="paths" rows="4" required spellcheck="false" autofocus></textarea><div class="actions"><button type="button" data-back>取消</button><button class="primary">确定</button></div></form></dialog>
+<dialog id="preset-dialog" aria-label="保存组合预设" class="small-dialog"><form><h2>保存组合预设</h2><label for="preset-name">预设名称</label><input id="preset-name" required maxlength="100" autofocus><div class="actions"><button type="button" class="danger" id="delete-preset">删除预设</button><div class="spacer"></div><button type="button" data-back>取消</button><button class="primary">保存</button></div></form></dialog>
+<dialog id="exif" aria-label="EXIF 与拍摄信息" class="small-dialog"><header><h2>EXIF &amp; 拍摄信息</h2><button data-back data-icon="close" aria-label="关闭"></button></header><dl></dl></dialog>
+<div id="context" role="menu" hidden></div><div id="toast" role="status" hidden></div>
+</body></html>

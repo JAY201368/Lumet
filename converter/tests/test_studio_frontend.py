@@ -1,0 +1,203 @@
+"""Wire contract of the zero-build frontend and its native entry point."""
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import numpy as np
+
+from converter import HOME
+from raw_developer import adjustment_gains
+from raw_developer.reference_wb import DEFAULT_S5M2_ANCHORS, pack_anchors, s5m2_wb_calc
+from studio_app import StudioNativeAPI, dropped_paths, parse_args, route_drop
+from studio_server import StudioServer, StudioSession
+from studio_store import StudioStore, default_recipe
+
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags = []
+        self.visible_text = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+
+    def handle_data(self, data):
+        self.visible_text.append(data)
+
+
+class FrontendContract(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.developer = Mock()
+        self.session = StudioSession(StudioStore(self.root/'store'), developer_factory=self.developer)
+        self.server = StudioServer(self.session)
+        self.url = self.server.start()
+        self.addCleanup(self.server.stop)
+
+    def test_local_assets_and_semantic_landmarks(self):
+        with urlopen(self.url) as response:
+            self.assertEqual(response.headers['Content-Type'], 'text/html; charset=utf-8')
+            page = Page()
+            page.feed(response.read().decode())
+        self.assertIn(('meta', dict(name='studio-token', content=self.server.token)), page.tags)
+        self.assertTrue({'main', 'nav', 'aside', 'footer', 'header'} <= {tag for tag, _ in page.tags})
+        ids = {attrs.get('id') for _, attrs in page.tags}
+        self.assertTrue({'stage-canvas', 'filmstrip', 'inspector', 'lut-library-overlay', 'batch-report-overlay',
+                         'export-console', 'grid-view', 'advanced', 'empty-state'} <= ids)
+        self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←×➕]|Lorem ipsum|TODO')
+        for name, mime in [('styles.css', 'text/css; charset=utf-8'), ('aperture.svg', 'image/svg+xml'),
+                           *((p.name, 'text/javascript; charset=utf-8') for p in (HOME/'web').glob('*.js'))]:
+            with self.subTest(name=name), urlopen(self.url+'web/'+name) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers['Content-Type'], mime)
+                self.assertTrue(response.read())
+        for _, attrs in page.tags:
+            for key in ('src', 'href'):
+                if key in attrs:
+                    self.assertTrue(attrs[key].startswith('/web/'))
+
+    def test_report_snapshots_recipe_and_normalizes_warnings(self):
+        source = self.root/'测试.NEF'
+        source.touch()
+        photo = self.session.import_paths([source])['added'][0]
+        self.session.update_recipes([photo['id']], dict(photo_style='natural', wb_temp=25))
+        self.developer.return_value.render_file.return_value = dict(output='file.rw2', warnings=['A', 'B'],
+                                                                   conversion=dict(warnings=['B', 'C']))
+        self.session.start_export(dict(output_dir=str(self.root), output_mode='rw2_only'))
+        self.session.worker.join(4)
+        item = self.session.batch_report['items'][0]
+        self.assertEqual((item['name'], item['source_kind'], item['status']), (source.name, 'nef', 'success'))
+        self.assertEqual(item['warnings'], ['A', 'B', 'C'])
+        self.assertGreaterEqual(item['elapsed_seconds'], 0)
+        summary = item['recipe_summary']
+        self.assertEqual(set(summary), default_recipe().keys() - {'lut1_id', 'lut2_id'} |
+                         {'lut1_name', 'lut2_name', 'photo_style_name'})
+        self.assertEqual((summary['photo_style_name'], summary['wb_temp']), ('自然', 25))
+        self.session.update_recipes([photo['id']], dict(wb_temp=0))
+        self.assertEqual(summary['wb_temp'], 25)
+
+    def test_output_directory_reveal_before_and_after_creation(self):
+        path = self.root/'尚未导出'
+        self.session.settings(dict(output_dir=str(path)))
+        req = Request(self.url+'api/os/reveal', data=json.dumps({'path':str(path)}).encode(),
+                      headers={'X-Studio-Token':self.server.token, 'Content-Type':'application/json'})
+        with self.assertRaises(HTTPError) as error:
+            urlopen(req)
+        self.assertEqual(error.exception.code, 404)
+        self.assertEqual(json.load(error.exception)['error'], '输出目录尚未创建，将在首次导出时自动创建')
+        path.mkdir()
+        with patch('studio_server.open_path') as opened, urlopen(req) as response:
+            self.assertEqual(response.status, 200)
+            opened.assert_called_once_with(path)
+
+
+class NativeBridgeContract(unittest.TestCase):
+    def test_arguments(self):
+        args = parse_args(['a.NEF', 'b.RW2', '--no-open', '--port', '12345', '--store-dir', '/tmp/store', '--debug'])
+        self.assertEqual(args.paths, ['a.NEF', 'b.RW2'])
+        self.assertEqual((args.no_open, args.port, args.store_dir, args.debug), (True, 12345, Path('/tmp/store'), True))
+        self.assertTrue(parse_args(['--browser']).browser)
+        self.assertEqual(parse_args([]).port, 0)
+
+    def test_native_picker_types_and_bundle(self):
+        from webview import FileDialog
+        window = Mock()
+        bridge = StudioNativeAPI(window)
+        for method, kind, multiple in [('pick_photo_files', FileDialog.OPEN, True),
+                                       ('pick_lut_files', FileDialog.OPEN, True),
+                                       ('pick_photo_folder', FileDialog.FOLDER, False),
+                                       ('pick_lut_folder', FileDialog.FOLDER, False),
+                                       ('pick_output_dir', FileDialog.FOLDER, False)]:
+            with self.subTest(method=method):
+                window.create_file_dialog.return_value = None
+                self.assertEqual(getattr(bridge, method)(), [])
+                self.assertEqual(window.create_file_dialog.call_args.args, (kind,))
+                self.assertEqual(window.create_file_dialog.call_args.kwargs['allow_multiple'], multiple)
+        with tempfile.TemporaryDirectory() as tmp:
+            outer = Path(tmp)/'LUMIX Lab.app'
+            inner = outer/'Wrapper/LUMIXLab.app'
+            inner.mkdir(parents=True)
+            window.create_file_dialog.return_value = [str(outer)]
+            self.assertEqual(bridge.pick_lumix_bundle(), [str(inner)])
+
+    def test_drop_routes_mixed_paths_and_folder_by_target(self):
+        session = Mock()
+        with tempfile.TemporaryDirectory() as folder:
+            paths = ['A.NEF', 'B.rW2', 'C.CUBE', folder]
+            files = [{'name':'unknown'}, *[{'pywebviewFullPath':p} for p in paths]]
+            result = route_drop(session, dropped_paths({'dataTransfer':{'files':files}}), lut_zone=True)
+            session.store.import_luts.assert_called_once_with(paths[2:])
+            session.import_paths.assert_called_once_with(paths[:2])
+            self.assertEqual(set(result), {'photos', 'luts'})
+            route_drop(session, [folder])
+            session.import_paths.assert_called_with([folder])
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js syntax checker unavailable')
+    def test_javascript_modules_parse(self):
+        for path in (HOME/'web').glob('*.js'):
+            with self.subTest(path=path.name):
+                subprocess.run(['node', '--check', str(path)], check=True, capture_output=True)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_wb_model_matches_calibration_and_python_gains(self):
+        path = HOME / 'raw_developer/wb-calibration.json'
+        calibration = json.loads(path.read_text())
+        custom = DEFAULT_S5M2_ANCHORS.copy()
+        custom[9] = (535/256, 414/256)
+        cases = [((588/256, 353/256), None), ((350/256, 662/256), None),
+                 ((543/256, 390/256), pack_anchors(custom))]
+        samples = []
+        expected = []
+        for wb, anchors in cases:
+            for t in (-100, -35, 0, 39, 100):
+                for d in (-100, -35, 0, 39, 100):
+                    ev = -0.7 if t or d else 0
+                    samples.append([ev, t, d, dict(asShotWb=wb, wbAnchors=anchors)])
+                    expected.append(adjustment_gains(ev, t, d, as_shot_wb=wb, wb_info=anchors))
+            samples.append([0.4, 39, -35, dict(asShotWb=wb, wbAnchors=anchors, wbKelvin=2000, wbDbb=0.05)])
+            expected.append(adjustment_gains(0.4, 39, -35, as_shot_wb=wb, wb_info=anchors,
+                                             wb_kelvin=2000, wb_dbb=0.05))
+        script = """
+            import fs from 'node:fs';
+            import * as wb from './web/wb_model.js';
+            const args = JSON.parse(fs.readFileSync(0, 'utf8'));
+            const calc = wb.s5m2WbCalc();
+            const extreme = calc.evaluate(args[0][3].asShotWb, {wbTemp: -100, wbTint: 100});
+            const gains = args.map(values => {
+                const {brightness, wbR, wbB} = wb.adjustmentGains(...values);
+                return [brightness, wbR, wbB];
+            });
+            console.log(JSON.stringify({
+                blackbody_table: wb.BLACKBODY_TABLE, mired_step: wb.MIRED_STEP,
+                srgb_primaries: wb.SRGB_PRIMARIES, srgb_white_point: wb.SRGB_WHITE_POINT,
+                s5m2_matrix: wb.S5M2_MATRIX, s5m2_anchor_targets: wb.S5M2_ANCHOR_TARGETS,
+                s5m2_default_anchors: wb.S5M2_DEFAULT_ANCHOR_LEVELS,
+                gains, clamped: [extreme.targetKelvin, extreme.targetDbb, ...calc.dbbMinMax(2000)],
+                sameCalc: wb.s5m2WbCalc(args.at(-1)[3].wbAnchors) ===
+                    wb.s5m2WbCalc([...args.at(-1)[3].wbAnchors]),
+            }));
+        """
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME,
+                             input=json.dumps(samples), capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        result = json.loads(run.stdout)
+        for key in calibration.keys() - {'source', 'scope'}:
+            self.assertEqual(result[key], calibration[key], key)
+        np.testing.assert_allclose(result['gains'], expected, atol=1e-6, rtol=0)
+        dmin, dmax = s5m2_wb_calc().dbb_min_max(2000)
+        self.assertEqual(result['clamped'], [2000, dmax, dmin, dmax])
+        self.assertIs(result['sameCalc'], True)
+
+
+if __name__ == '__main__':
+    unittest.main()

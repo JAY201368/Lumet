@@ -1,0 +1,650 @@
+"""Local Studio session and authenticated HTTP/SSE transport."""
+from copy import deepcopy
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+from pathlib import Path
+import queue as queues
+import re
+import secrets
+import sys
+import threading
+from time import monotonic
+from urllib.parse import parse_qs, unquote, urlsplit
+from uuid import uuid4
+
+from converter import HOME, STAGE_FRACTIONS, VERSION
+from platform_support import open_path, run_tool
+from raw_developer import Developer, LUTLayer, RenderOptions
+from raw_developer.backend import STYLES
+from raw_developer.preview import PreviewEngine
+from studio_store import StudioStore, default_recipe, validate_recipe, validate_settings
+
+
+JPEG_STAGES = {'读取 NEF 与拍摄信息': .05, '映射颜色与生成目标 RAW': .18, '编码 RW2': .35,
+               '验证 RAW 并更新照片预览': .50, '读取 RAW 与格调': .58, '解包 RAW': .65,
+               '显影、格调与 LUT': .80, '保存 JPG': .94, '完成': .99}
+
+
+class ConflictError(ValueError):
+    pass
+
+
+def _array(values, field, *, paths=False):
+    types = (str, Path) if paths else (str,)
+    if not isinstance(values, (list, tuple)) or any(not isinstance(v, types) or not str(v).strip() for v in values):
+        raise ValueError(f'{field} must be an array of non-empty strings')
+    return values
+
+
+def _discover_inputs(paths):
+    valid, unsupported, duplicates, seen = [], [], [], set()
+    for value in _array(paths, 'paths', paths=True):
+        path = Path(value).expanduser().resolve()
+        candidates = sorted(p for p in path.rglob('*') if p.is_file()) if path.is_dir() else [path]
+        for file in candidates:
+            file = file.resolve()
+            if file in seen:
+                if file.is_file() and file.suffix.lower() in ('.nef', '.rw2'):
+                    duplicates.append(str(file))
+                continue
+            seen.add(file)
+            if file.is_file() and file.suffix.lower() in ('.nef', '.rw2'):
+                valid.append(file)
+            else:
+                unsupported.append(str(file))
+    return valid, unsupported, duplicates
+
+
+def collect_studio_inputs(paths):
+    valid, unsupported, _ = _discover_inputs(paths)
+    return valid, unsupported
+
+
+def _timestamp():
+    return datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+
+def resolve_bundle(path):
+    chosen = Path(path).expanduser()
+    wrapped = chosen / 'Wrapper/LUMIXLab.app'
+    return str(wrapped if chosen.suffix.lower() == '.app' and wrapped.is_dir() else chosen)
+
+
+def _report_item(photo, lut_names):
+    recipe = photo['recipe'].copy()
+    recipe['photo_style_name'] = STYLES[recipe['photo_style']][1]
+    for slot in ('lut1', 'lut2'):
+        recipe[slot + '_name'] = lut_names.get(recipe.pop(slot + '_id'))
+    return dict(photo_id=photo['id'], name=photo['name'], source=photo['path'],
+                source_kind=photo['source_kind'], recipe_summary=recipe, status='pending', warnings=[])
+
+
+class StudioSession:
+    def __init__(self, store=None, preview=None, *, developer_factory=Developer):
+        self.store = store if store is not None else StudioStore()
+        self.preview = preview if preview is not None else PreviewEngine(self.store.get_settings()['lumix_bundle'])
+        self.developer_factory = developer_factory
+        self.lock = threading.RLock()
+        self.queue = []
+        self.undo_queue_snapshot = self.undo_recipe_snapshot = None
+        self.export_state = dict(running=False, stopping=False, progress=0., error=None)
+        self.batch_report = None
+        self.stop_event = threading.Event()
+        self.worker = None
+        self._subscribers = set()
+        self._closed = False
+
+    def _queue_state(self):
+        return dict(queue=deepcopy(self.queue), can_undo_queue=self.undo_queue_snapshot is not None,
+                    can_undo_recipes=self.undo_recipe_snapshot is not None)
+
+    def export_status(self):
+        with self.lock:
+            return dict(export_state=self.export_state.copy(), batch_report=deepcopy(self.batch_report))
+
+    def bootstrap(self):
+        with self.lock:
+            return dict(version=VERSION, bundle=self.preview.bundle_status(), settings=self.store.get_settings(),
+                        luts=self.store.list_luts(), presets=self.store.list_presets(),
+                        **self._queue_state(), **self.export_status())
+
+    def _idle(self):
+        if self._closed or self.export_state['running']:
+            raise ConflictError('Studio is closed or an export is in progress')
+
+    def import_paths(self, paths):
+        with self.lock:
+            self._idle()
+        valid, unsupported, skipped = _discover_inputs(paths)
+        with self.lock:
+            self._idle()
+            known = {p['path'] for p in self.queue}
+            added = []
+            for path in valid:
+                if str(path) in known:
+                    skipped.append(str(path))
+                    continue
+                added.append(dict(id=uuid4().hex, path=str(path), name=path.name, source_kind=path.suffix.lower()[1:],
+                                  recipe=default_recipe(), customized=False))
+            if added:
+                self.queue.extend(added)
+                self.undo_queue_snapshot = None
+            return dict(added=deepcopy(added), skipped_duplicates=skipped, unsupported=unsupported, **self._queue_state())
+
+    def _select(self, ids):
+        wanted = set(_array(ids, 'photo_ids'))
+        selected = [p for p in self.queue if p['id'] in wanted]
+        if len(selected) != len(wanted):
+            raise KeyError('Unknown photo ID')
+        return selected
+
+    def remove_photos(self, photo_ids):
+        with self.lock:
+            self._idle()
+            removed = {p['id'] for p in self._select(photo_ids)}
+            if removed:
+                self.undo_queue_snapshot = dict(queue=deepcopy(self.queue))
+                self.queue = [p for p in self.queue if p['id'] not in removed]
+            return dict(removed_ids=sorted(removed), **self._queue_state())
+
+    def clear_queue(self):
+        with self.lock:
+            self._idle()
+            if self.queue:
+                self.undo_queue_snapshot = dict(queue=deepcopy(self.queue))
+                self.queue.clear()
+            self.export_state['error'] = None
+            return self._queue_state()
+
+    def undo_queue(self):
+        with self.lock:
+            self._idle()
+            if self.undo_queue_snapshot is not None:
+                self.queue = self.undo_queue_snapshot['queue']
+                self.undo_queue_snapshot = None
+            return self._queue_state()
+
+    @staticmethod
+    def _set_recipe(photo, recipe):
+        photo.update(recipe=recipe, customized=recipe != default_recipe())
+
+    def update_recipes(self, photo_ids, patch, *, record_undo=False):
+        with self.lock:
+            self._idle()
+            validate_recipe(patch)
+            if type(record_undo) is not bool:
+                raise ValueError('record_undo must be boolean')
+            photos = self._select(photo_ids)
+            for slot in ('lut1_id', 'lut2_id'):
+                if patch.get(slot):
+                    self.store.lut_path(patch[slot])
+            if photos and record_undo:
+                self.undo_recipe_snapshot = {p['id']: p['recipe'].copy() for p in photos}
+            for p in photos:
+                self._set_recipe(p, {**p['recipe'], **patch})
+            return self._queue_state()
+
+    def undo_recipes(self):
+        with self.lock:
+            self._idle()
+            previous = self.undo_recipe_snapshot or {}
+            for p in self.queue:
+                if p['id'] in previous:
+                    self._set_recipe(p, previous[p['id']])
+            self.undo_recipe_snapshot = None
+            return self._queue_state()
+
+    def apply_preset(self, photo_ids, preset_id, *, scope='look'):
+        with self.lock:
+            self._idle()
+            if scope not in ('look', 'full'):
+                raise ValueError('Unknown preset scope')
+            preset = next((p for p in self.store.list_presets() if p['id'] == preset_id), None)
+            if preset is None:
+                raise KeyError(preset_id)
+            patch = {k: v for k, v in preset.items() if k in default_recipe() and
+                     (scope == 'full' or k == 'photo_style' or k.startswith('lut'))}
+            return self.update_recipes(photo_ids, patch, record_undo=True)
+
+    def delete_lut(self, lut_id):
+        with self.lock:
+            self._idle()
+            if not self.store.delete_lut(lut_id):
+                raise KeyError(lut_id)
+            def clear_refs(recipe):
+                for key in ('lut1_id', 'lut2_id'):
+                    if recipe[key] == lut_id:
+                        recipe[key] = None
+            for p in [*self.queue, *(self.undo_queue_snapshot or {}).get('queue', [])]:
+                clear_refs(p['recipe'])
+                self._set_recipe(p, p['recipe'])
+            for recipe in (self.undo_recipe_snapshot or {}).values():
+                clear_refs(recipe)
+            return dict(deleted=True, library=self.store.list_luts(), **self._queue_state())
+
+    def settings(self, patch):
+        with self.lock:
+            self._idle()
+            if isinstance(patch, dict) and isinstance(patch.get('lumix_bundle'), str) and patch['lumix_bundle'].strip():
+                patch = {**patch, 'lumix_bundle': resolve_bundle(patch['lumix_bundle'])}
+            settings = self.store.update_settings(patch)
+            if 'lumix_bundle' in patch:
+                self.preview.set_bundle(settings['lumix_bundle'])
+            return dict(settings=settings, bundle=self.preview.bundle_status())
+
+    def subscribe(self):
+        with self.lock:
+            # Reserve one slot for the terminal sentinel.
+            client = queues.Queue(maxsize=257)
+            if self._closed:
+                client.put(None)
+            else:
+                self._subscribers.add(client)
+            return client
+
+    def unsubscribe(self, client):
+        with self.lock:
+            self._subscribers.discard(client)
+
+    def _emit(self, event, data):
+        # Called under the session lock. A slow subscriber can reconnect and bootstrap.
+        for client in tuple(self._subscribers):
+            if client.qsize() >= client.maxsize - 1:
+                self._subscribers.remove(client)
+                client.put_nowait(None)
+            else:
+                client.put_nowait((event, deepcopy(data)))
+
+    def close(self):
+        with self.lock:
+            self._closed = True
+            self.stop_export()
+            for client in self._subscribers:
+                client.put_nowait(None)
+            self._subscribers.clear()
+            worker = self.worker
+        if worker:
+            worker.join()
+
+    def start_export(self, payload):
+        with self.lock:
+            self._idle()
+            if not self.queue:
+                raise ValueError('Export queue is empty')
+            if not isinstance(payload, dict) or payload.keys() - {'output_dir', 'output_mode', 'collision', 'jpeg_quality', 'photo_ids'}:
+                raise ValueError('Invalid export request')
+            patch = {k: v for k, v in payload.items() if k != 'photo_ids'}
+            validate_settings(patch)
+            settings = {**self.store.get_settings(), **patch}
+            photos = self._select(payload['photo_ids']) if 'photo_ids' in payload else self.queue
+            if not photos:
+                raise ValueError('Select at least one photo')
+            mode = settings['output_mode']
+            if mode != 'rw2_only':
+                status = self.preview.bundle_status()
+                available = {s['id'] for s in status['styles']}
+                if not status['available']:
+                    raise ValueError(status['missing_reason'])
+                missing = {p['recipe']['photo_style'] for p in photos} - available
+                if missing:
+                    raise ValueError('缺少照片格调资源：' + ', '.join(sorted(missing)))
+            jobs = []
+            for photo in photos:
+                recipe = photo['recipe']
+                layers = []
+                for slot in ('lut1', 'lut2'):
+                    lut = recipe[slot+'_id']
+                    if lut:
+                        path = self.store.lut_path(lut)
+                        with path.open('rb'):
+                            pass
+                        if recipe[slot+'_enabled']:
+                            layers.append(LUTLayer(path, recipe[slot+'_strength']))
+                options = RenderOptions(luts=tuple(layers), jpeg_quality=settings['jpeg_quality'],
+                                        **{k: recipe[k] for k in ('photo_style', 'exposure_ev', 'wb_temp', 'wb_tint',
+                                                                   'sharpness', 'noise_reduction')})
+                jobs.append((photo['path'], recipe['profile'], options))
+            out = Path(settings['output_dir']).expanduser().resolve()
+            out.mkdir(parents=True, exist_ok=True)
+            developer = self.developer_factory(bundle=self.preview.bundle)
+            self.stop_event.clear()
+            lut_names = {lut['id']: lut['name'] for lut in self.store.list_luts()}
+            self.batch_report = dict(batch_id=uuid4().hex, started_at=_timestamp(), output_dir=str(out),
+                                     output_mode=mode, collision=settings['collision'], status='running',
+                                     counts=dict(total=len(jobs), success=0, failed=0, stopped=0),
+                                     items=[_report_item(p, lut_names) for p in photos])
+            self.export_state = dict(running=True, stopping=False, progress=0., error=None, photo_id=None, stage=None)
+            self.worker = threading.Thread(target=self._run, args=(developer, jobs, out, mode, settings['collision']),
+                                           name='studio-export', daemon=True)
+            try:
+                self.worker.start()
+            except RuntimeError as exc:
+                self.export_state.update(running=False, error=str(exc))
+                self.batch_report.update(status='finished', outcome='failed', finished_at=_timestamp())
+                self.worker = None
+                raise
+            self._emit('export_started', self.export_status())
+            return self.export_status()
+
+    def _run(self, developer, jobs, out, mode, collision):
+        report = self.batch_report
+        counts = report['counts']
+        stages = STAGE_FRACTIONS if mode == 'rw2_only' else JPEG_STAGES
+        for i, (source, profile, options) in enumerate(jobs):
+            item = report['items'][i]
+            with self.lock:
+                if self.stop_event.is_set():
+                    for remaining in report['items'][i:]:
+                        remaining.update(status='stopped', elapsed_seconds=0.)
+                        counts['stopped'] += 1
+                        self._emit('photo_result', remaining)
+                    break
+                started = monotonic()
+                item['status'] = 'running'
+                self.export_state.update(photo_id=item['photo_id'], stage=None)
+            def progress(stage):
+                # convert() also sends 完成 before JPEG development starts.
+                if stage == '完成' and mode != 'rw2_only' and self.export_state['stage'] != '保存 JPG':
+                    return
+                with self.lock:
+                    fraction = (i + stages.get(stage, 0)) / len(jobs)
+                    self.export_state.update(stage=stage, progress=max(self.export_state['progress'], fraction))
+                    self._emit('photo_stage', self.export_state)
+            try:
+                result = developer.render_file(Path(source), out, options, profile=profile, progress=progress,
+                                               output_mode=mode, collision=collision)
+                if mode != 'rw2_only' and self.export_state['stage'] == '保存 JPG':
+                    progress('完成')
+                warnings = [*result.get('warnings', []), *(result.get('conversion') or {}).get('warnings', [])]
+                change = dict(status='success', result=result, warnings=list(dict.fromkeys(warnings)))
+            except Exception as exc:
+                change = dict(status='failed', error=str(exc))
+            with self.lock:
+                item.update(change, elapsed_seconds=round(monotonic() - started, 2))
+                counts[item['status']] += 1
+                self.export_state['progress'] = (i + 1) / len(jobs)
+                if item['status'] == 'failed':
+                    self.export_state['error'] = item['error']
+                self._emit('photo_result', item)
+        with self.lock:
+            outcome = 'stopped' if self.stop_event.is_set() else 'failed' if counts['failed'] else 'completed'
+            report.update(status='finished', outcome=outcome, finished_at=_timestamp())
+            self.export_state.update(running=False, stopping=False, photo_id=None, stage=None)
+            self._emit('export_finished', self.export_status())
+
+    def stop_export(self):
+        with self.lock:
+            if self.export_state['running'] and not self.stop_event.is_set():
+                self.stop_event.set()
+                self.export_state['stopping'] = True
+                self._emit('export_stopping', self.export_state)
+            return self.export_status()
+
+    def photo(self, photo_id):
+        with self.lock:
+            return deepcopy(self._select([photo_id])[0])
+
+    def reveal(self, path, select=False):
+        if not isinstance(path, str) or not path.strip() or type(select) is not bool:
+            raise ValueError('Expected path and boolean select')
+        target = Path(path).expanduser().resolve()
+        with self.lock:
+            allowed = {Path(p['path']) for p in self.queue}
+            output_dir = Path(self.store.get_settings()['output_dir']).expanduser().resolve()
+            if target == output_dir and not target.exists():
+                raise FileNotFoundError('输出目录尚未创建，将在首次导出时自动创建')
+            if self.batch_report:
+                allowed.add(Path(self.batch_report['output_dir']))
+                for item in self.batch_report['items']:
+                    result = item.get('result', {})
+                    for key in ('output', 'jpg_output', 'rw2_output'):
+                        if result.get(key):
+                            allowed.add(Path(result[key]).absolute())
+            if target not in allowed and not target.is_relative_to(output_dir):
+                raise PermissionError('Path is outside the Studio queue and outputs')
+        if not target.exists():
+            raise FileNotFoundError(target)
+        if sys.platform == 'darwin' and select:
+            run_tool(['open', '-R', str(target)], check=True)
+        else:
+            open_path(target)
+        return dict(path=str(target))
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def log_request(self, code='-', size='-'):
+        # EventSource authentication is in the URL. Never log request targets.
+        pass
+
+    def _send(self, code, body, content_type, headers=None):
+        self.send_response(code)
+        self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        for k, v in (headers or {}).items():
+            self.send_header(k, str(v))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data, status=200):
+        self._send(status, json.dumps(data, ensure_ascii=False, allow_nan=False).encode(), 'application/json; charset=utf-8')
+
+    def _body(self):
+        length = int(self.headers.get('Content-Length', '0'))
+        if not 0 <= length <= 4*1024*1024:
+            raise ValueError('Invalid request size')
+        body = json.loads(self.rfile.read(length)) if length else {}
+        if not isinstance(body, dict):
+            raise ValueError('Expected a JSON object')
+        return body
+
+    def _static(self, path):
+        if path == '/':
+            directory, name = HOME / 'web', 'index.html'
+        elif path.startswith('/web/'):
+            directory, name = HOME / 'web', path[5:]
+        elif path.startswith('/fonts/'):
+            directory, name = HOME / 'assets/fonts', path[7:]
+        else:
+            raise KeyError('Unknown endpoint')
+        file = (directory / name).resolve()
+        if not file.is_relative_to(directory.resolve()) or not file.is_file():
+            raise FileNotFoundError('Studio asset not found')
+        body = file.read_bytes()
+        if file.name == 'index.html':
+            token = self.server.studio.token
+            tag = f'<meta name="studio-token" content="{token}">'
+            html = body.decode()
+            pattern = r"""<meta\b[^>]*\bname\s*=\s*["']studio-token["'][^>]*>"""
+            html, count = re.subn(pattern, tag, html, flags=re.I)
+            if not count:
+                html, count = re.subn(r'<head\b[^>]*>', lambda m: m[0]+tag, html, count=1, flags=re.I)
+                if not count:
+                    html = tag + html
+            body = html.encode()
+        types = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+                 '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml'}
+        self._send(200, body, types.get(file.suffix) or mimetypes.guess_type(file.name)[0] or 'application/octet-stream')
+
+    def _events(self, session):
+        client = session.subscribe()
+        self.connection.settimeout(15)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(b': connected\n\n')
+            self.wfile.flush()
+            while True:
+                try:
+                    item = client.get(timeout=15)
+                except queues.Empty:
+                    frame = ': keepalive\n\n'
+                else:
+                    if item is None:
+                        break
+                    event, data = item
+                    frame = f'event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'
+                self.wfile.write(frame.encode())
+                self.wfile.flush()
+        except (ConnectionError, TimeoutError):
+            pass  # EventSource disconnected or stopped reading.
+        finally:
+            session.unsubscribe(client)
+
+    def _binary(self, meta, body, fields):
+        headers = {'X-' + name: meta[key] for name, key in fields}
+        self._send(200, body, 'application/octet-stream', headers)
+
+    def _get(self, route, query, session):
+        store = session.store
+        match route:
+            case ['bootstrap']:
+                return self._json(session.bootstrap())
+            case ['events']:
+                return self._events(session)
+            case ['luts']:
+                return self._json(store.list_luts())
+            case ['presets']:
+                return self._json(store.list_presets())
+            case ['settings']:
+                return self._json(store.get_settings())
+            case ['export', 'status']:
+                return self._json(session.export_status())
+            case ['photo', photo_id, action] if action in ('meta', 'preview'):
+                photo = session.photo(photo_id)
+                path = Path(photo['path'])
+                meta, body = session.preview.preview_base(path, profile=query.get('profile', photo['recipe']['profile']),
+                                                          size=query.get('size', 'thumb' if action == 'meta' else 'full'))
+                if action == 'meta':
+                    return self._json({**meta['exif'], **meta})
+                meta['out_w'], meta['out_h'] = meta['output_size']
+                meta['as_shot_wb_header'] = ','.join(f'{v:.10g}' for v in meta['as_shot_wb'])
+                meta['as_shot_kelvin_header'] = f"{meta['as_shot_kelvin']:.6f}"
+                meta['as_shot_dbb_header'] = f"{meta['as_shot_dbb']:.8f}"
+                meta['wb_anchors_header'] = ','.join(f'{v:.10g}' for v in meta['wb_anchors'])
+                return self._binary(meta, body, [('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
+                    ('Style-Weight', 'style_weight'), ('ISO', 'iso'), ('Source-Style', 'source_style'),
+                    ('Ctemp-Tag', 'ctemp_tag'), ('Orientation', 'orientation'), ('Output-Width', 'out_w'),
+                    ('Output-Height', 'out_h'), ('Source-Kind', 'source_kind'),
+                    ('As-Shot-Wb', 'as_shot_wb_header'), ('As-Shot-Kelvin', 'as_shot_kelvin_header'),
+                    ('As-Shot-Dbb', 'as_shot_dbb_header'), ('Wb-Anchors', 'wb_anchors_header')])
+            case ['style', style_id, 'pack']:
+                meta, body = session.preview.style_pack(style_id, iso=int(query.get('iso', 800)),
+                                                       source_style=int(query.get('source_style', 1)))
+                meta['tone_enabled'] = int(meta['tone_enabled'])
+                return self._binary(meta, body, [('Vlog-Clip', 'vlog_clip'), ('Tone-Enabled', 'tone_enabled'),
+                    ('Gamma-Floats', 'gamma_floats'), ('Cube-Size', 'cube_size'), ('Tone-Floats', 'tone_floats')])
+            case ['luts', lut_id, 'table']:
+                meta, data = store.lut_table_bytes(lut_id)
+                headers = {'X-Domain-'+k.title(): ','.join(map(str, meta['domain_'+k])) for k in ('min', 'max')}
+                return self._send(200, data, 'application/octet-stream', headers)
+            case _:
+                raise KeyError('Unknown endpoint')
+
+    def _mutate(self, route, data, session):
+        store = session.store
+        match self.command, route:
+            case 'POST', ['queue', 'import']:
+                return session.import_paths(data.get('paths'))
+            case 'POST', ['queue', 'remove']:
+                return session.remove_photos(data.get('photo_ids'))
+            case 'POST', ['queue', 'clear']:
+                return session.clear_queue()
+            case 'POST', ['queue', 'undo']:
+                return session.undo_queue()
+            case 'POST', ['queue', 'recipes']:
+                return session.update_recipes(data.get('photo_ids'), data.get('patch'),
+                                              record_undo=data.get('record_undo', False))
+            case 'POST', ['queue', 'recipes', 'undo']:
+                return session.undo_recipes()
+            case 'POST', ['queue', 'apply-preset']:
+                return session.apply_preset(data.get('photo_ids'), data.get('preset_id'), scope=data.get('scope', 'look'))
+            case 'POST', ['luts', 'import']:
+                return store.import_luts(_array(data.get('paths'), 'paths'))
+            case 'PATCH', ['luts', lut_id]:
+                if data.keys() - {'name', 'favorite'}:
+                    raise ValueError('Unknown LUT field')
+                return store.update_lut(lut_id, **data)
+            case 'DELETE', ['luts', lut_id]:
+                return session.delete_lut(lut_id)
+            case 'POST', ['presets']:
+                return store.save_preset(data)
+            case 'DELETE', ['presets', preset_id]:
+                if not store.delete_preset(preset_id):
+                    raise KeyError(preset_id)
+                return dict(deleted=True)
+            case 'PATCH', ['settings']:
+                return session.settings(data)
+            case 'POST', ['export', 'start']:
+                return session.start_export(data)
+            case 'POST', ['export', 'stop']:
+                return session.stop_export()
+            case 'POST', ['os', 'reveal']:
+                return session.reveal(data.get('path'), data.get('select', False))
+            case _:
+                raise KeyError('Unknown endpoint')
+
+    def _dispatch(self):
+        studio = self.server.studio
+        try:
+            # The public index carries the token. Bind it to the loopback origin as well.
+            if self.headers.get('Host') not in (f'127.0.0.1:{studio.port}', f'localhost:{studio.port}'):
+                raise PermissionError('Invalid Studio host')
+            url = urlsplit(self.path)
+            path = unquote(url.path)
+            if not path.startswith('/api/'):
+                if self.command != 'GET':
+                    raise KeyError('Unknown endpoint')
+                return self._static(path)
+            query = {k: v[-1] for k, v in parse_qs(url.query).items()}
+            tokens = (self.headers.get('X-Studio-Token', ''), query.get('token', ''))
+            if not any(secrets.compare_digest(t.encode(), studio.token.encode()) for t in tokens):
+                return self._json(dict(error='Unauthorized'), 401)
+            route = path[5:].split('/')
+            if self.command == 'GET':
+                return self._get(route, query, studio.session)
+            return self._json(self._mutate(route, self._body(), studio.session))
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except ConflictError as exc:
+            self._json(dict(error=str(exc)), 409)
+        except PermissionError as exc:
+            self._json(dict(error=str(exc)), 403)
+        except (KeyError, FileNotFoundError) as exc:
+            self._json(dict(error=str(exc)), 404)
+        except (ValueError, OSError, RuntimeError) as exc:
+            self._json(dict(error=str(exc)), 400)
+        except Exception as exc:
+            self._json(dict(error=str(exc)), 500)
+
+    do_GET = do_POST = do_PATCH = do_DELETE = _dispatch
+
+
+class StudioServer:
+    def __init__(self, session=None, *, port=0):
+        self.session = session if session is not None else StudioSession()
+        self.token = secrets.token_hex(16)
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', port), _Handler)
+        self.httpd.studio = self
+        self.port = self.httpd.server_port
+        self.thread = None
+
+    def start(self):
+        if self.thread is None:
+            self.thread = threading.Thread(target=self.httpd.serve_forever, kwargs={'poll_interval': .1},
+                                           name='studio-http', daemon=True)
+            self.thread.start()
+        return f'http://127.0.0.1:{self.port}/'
+
+    def stop(self):
+        self.session.close()
+        if self.thread is not None:
+            self.httpd.shutdown()
+            self.thread.join()
+        self.httpd.server_close()

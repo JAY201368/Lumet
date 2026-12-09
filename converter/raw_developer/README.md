@@ -1,0 +1,65 @@
+# 独立 RAW 显影后端
+
+入口为 `Developer.render`（RW2）和 `Developer.render_file`（NEF/RW2）。实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出。现有桌面界面尚未添加这些控件；本模块已可由 APP 后台线程调用，当前安装的应用包没有更新。
+
+## 使用
+
+从仓库根目录执行，输出目录须已存在：
+
+```sh
+PYTHONPATH=converter python3 -m raw_developer Samples/nef/daylight/iso800.nef \
+  -o /absolute/output --style natural \
+  --lut /absolute/first.cube --strength 0.37 \
+  --lut /absolute/second.cube --strength 0.63
+```
+
+省略 LUT 参数即可仅应用照片格调。浓度范围 0–1，省略所有 `--strength` 时每层默认为 1；提供浓度时须与 LUT 个数一致。`--sharpness`、`--noise-reduction` 为 0–100，默认均为 50；`--quality` 为 1–100、默认 95。进度写入 stderr，成功后的 JSON 审计写入 stdout，可重定向保存。输出为原名 `.jpg`，存在时拒绝覆盖。
+
+```python
+from pathlib import Path
+from raw_developer import Developer, RenderOptions, LUTLayer
+
+developer = Developer()
+styles = developer.styles()  # 仅返回本机资源完整的格调
+report = developer.render_file(
+    Path('/absolute/input.NEF'), Path('/absolute/output'),
+    RenderOptions(photo_style='natural', luts=(
+        LUTLayer(Path('/absolute/first.cube'), 0.37),
+        LUTLayer(Path('/absolute/second.cube'), 0.63),
+    )),
+    progress=print,
+)
+```
+
+直接 RW2 导出可使用 `developer.render(source, destination, options)` 指定 JPG 文件名。接口同步运行，不访问 GUI；调用者应使用后台线程并自行转发进度。返回审计包含原片/输出/格调数据/LUT 哈希、有效镜头策略、ISO、裁切与降噪参数。NEF 转换成功但显影失败时保留已生成的 RW2 及转换记录，不删除可用结果。
+
+## 白平衡与曝光
+
+Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZWBCalc` 校准和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个白平衡锚点，缺失或无效时使用 S5M2 默认值。零白平衡调整保留拍摄时的增益，曝光倍率为 `2 ** exposure_ev`。
+
+`RenderOptions` 支持 `exposure_ev`（−3 至 3）、`wb_temp` 和 `wb_tint`（均为 −100 至 100），也可用 `wb_kelvin`（2000 至 90000 K）和 `wb_dbb`（−0.05 至 0.05）直接指定目标。DBB 按目标色温限制到有效范围。导出审计记录拍摄及目标 Kelvin、DBB 与实际倍率。格调混合权重使用原始 `0x011c`，该标签缺失时根据拍摄色温计算。
+
+## 格调与 LUT
+
+支持 `standard`、`vivid`、`natural`、`monochrome`、`landscape`、`portrait`、`l_monochrome`、`709like`、`l_monochrome_d`、`flat`、`vlog`、`cinelike_d2`、`cinelike_v2`、`l_monochrome_s`、`l_classicneo`、`leica_monochrome`。这些格调读取对应 S5M2 数据，包含低/高色温混合及相应 ISO 处理，不以普通滤镜代替。
+
+`.cube` 要求 `LUT_3D_SIZE 33` 与完整的 35,937 行 RGB 数据，支持 `DOMAIN_MIN/MAX`，拒绝 1D、其他尺寸、非有限数和不完整表。这里的 33 指每轴网格点数。先选择 LUT 制作者要求的照片格调，再按第一层、第二层顺序应用三线性采样与浓度混合；各层范围独立。程序不猜测 LUT 适用格调。
+
+处理顺序为 RAW 解包/扣黑与增益 → 去马赛克 → 全传感器 14 位线性 RGB 镜头色差/畸变校正 → 格调/色调 → 色差降噪 → 六段降噪 → 锐化 → 两层 LUT → 8 位截断 → 裁切与方向 → JPG。JPG 为 4:4:4，嵌入 sRGB ICC，方向物理转换并记录为 1；不复制全部原始拍摄 EXIF。V-Log 保留格调编码，适合再接对应 LUT，色彩标签不代表已自动转换成普通标准格调。
+
+## 环境与镜头策略
+
+- 当前显影实现要求 macOS Metal；开发运行需要可用的 Swift 编译器，首次运行缓存独立 runner。macOS `.spec` 已加入 runner 编译及 Metal/JSON 数据打包配置，尚未执行整包构建验证。Windows 原有 NEF 转换能力不受影响，但新增显影没有 Windows 实现。
+- 默认从 `/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app` 读取格调数据。可通过 `Developer(bundle=...)` 或 `--bundle` 指定。无需启动 LUMIX Lab，不加载或执行其原厂库；低 ISO 校准读取经过 SHA-256 锁定的框架数据区，版本变化时明确报错。不能卸载原厂数据后声称本后端完全独立分发。
+- 当前接受 DC-S5M2 兼容、14 位 RGGB 的 RW2；缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
+- NEF 路径使用现有 neutral 转换，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Zf2Lumix`、`output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
+- Studio 原生 RW2 预览用完整传感器坐标，在缩放前对 Bayer 四像素合成的线性 RGB 应用畸变和横向色差校正。经哈希验证的 neutral 转换 RW2 与 NEF 沿用原有预览取样，纹理逐字节一致。预览元数据以 `lens_corrected` 标记是否应用校正。
+- 输入不修改，同名文件（含悬空链接）不覆盖；JPG 在同目录临时写入、回读校验后硬链接发布。临时 RAW 缓冲在最后一个消费者完成后回收；全尺寸处理仍需数 GB 可用临时空间，建议顺序处理。
+
+## 验证与边界（2026-11-01）
+
+针对性接口/JPEG 测试 9 项通过。真实 ISO800 NEF → RW2 → 自然 JPG 通过，RAW 全样本回读差异为 0、裁切校验通过；再打开 RW2，JPG 解码像素完全一致且无模板校正。文件哈希可能因 ICC 创建时间不同而变化。原生 ISO6400 V-Log 完成导出；ISO100 自然格调以 37%/63% 叠加两层测试 LUT，完整导出通过。三种输出均回读验证为6000×4000、方向1且带ICC。该ISO100样片的源格调不触发低ISO预曲线，因此这次整图验证没有覆盖预曲线启用分支（其已有受控运算对照）。
+
+2026-11-01 的 ISO800 标准/自然手机对照中，质量 95 JPG 的全幅 RGB 平均绝对误差分别为 2.36 和 2.33。2026-12-09 调整镜头顺序与量化后，同一 RW2 和手机参考的全幅 RGB MAE / RMSE 分别降至 1.450 / 2.083（标准）和 1.388 / 2.002（自然）。两张导出均为 6000×4000 sRGB JPEG。镜头有效矩形在其他输入上的行为，以及更多格调、ISO 和场景的手机对照仍待验证。
+
+完整证据见 [手机对照报告](../../docs/research/lumix-phone-reference-2026-11-01.md)。原厂资源与派生校准数据的来源边界见 [第三方声明](../THIRD_PARTY_NOTICES.md)。

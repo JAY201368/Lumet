@@ -1,0 +1,199 @@
+"""Launch the loopback Studio workspace in WKWebView or a development browser."""
+import argparse
+import json
+from pathlib import Path
+import signal
+import threading
+import webbrowser
+
+from studio_server import StudioServer, StudioSession, resolve_bundle
+from studio_store import StudioStore
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description='Zf2Lumix Studio')
+    parser.add_argument('paths', nargs='*')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--browser', action='store_true')
+    mode.add_argument('--no-open', action='store_true')
+    parser.add_argument('--port', type=int, default=0)
+    parser.add_argument('--store-dir', type=Path)
+    parser.add_argument('--debug', action='store_true')
+    return parser.parse_args(argv)
+
+
+class StudioNativeAPI:
+    def __init__(self, window=None):
+        self._window = window
+
+    def _pick(self, *, folder=False, multiple=False, types=()):
+        from webview import FileDialog
+        paths = self._window.create_file_dialog(FileDialog.FOLDER if folder else FileDialog.OPEN,
+                                                allow_multiple=multiple, file_types=types)
+        return list(paths or ())
+
+    def pick_photo_files(self):
+        return self._pick(multiple=True, types=('RAW (*.nef;*.rw2)',))
+
+    def pick_photo_folder(self):
+        return self._pick(folder=True)
+
+    def pick_lut_files(self):
+        return self._pick(multiple=True, types=('Cube LUT (*.cube)',))
+
+    def pick_lut_folder(self):
+        return self._pick(folder=True)
+
+    def pick_output_dir(self):
+        return self._pick(folder=True)
+
+    def pick_lumix_bundle(self):
+        return [resolve_bundle(p) for p in self._pick(types=('Application (*.app)',))]
+
+
+def route_drop(session, paths, lut_zone=False):
+    photos, luts = [], []
+    for value in paths:
+        path = Path(value)
+        if path.suffix.lower() == '.cube' or (lut_zone and path.is_dir()):
+            luts.append(str(path))
+        else:
+            photos.append(str(path))
+    payload = {}
+    if luts:
+        payload['luts'] = session.store.import_luts(luts)
+    if photos:
+        payload['photos'] = session.import_paths(photos)
+    return payload
+
+
+def dropped_paths(event):
+    return [f['pywebviewFullPath'] for f in event.get('dataTransfer', {}).get('files', [])
+            if f.get('pywebviewFullPath')]
+
+
+def _install_edit_shortcuts(window):
+    # Cocoa consumes Command-A in its Edit menu and Command-Z in WebKitHost.
+    # Let the focused DOM control handle the shortcut before native text editing.
+    from AppKit import (NSEvent, NSEventMaskKeyDown, NSEventModifierFlagCommand,
+                        NSEventModifierFlagControl, NSEventModifierFlagOption, NSEventModifierFlagShift)
+
+    modifiers = (NSEventModifierFlagCommand | NSEventModifierFlagControl |
+                 NSEventModifierFlagOption | NSEventModifierFlagShift)
+
+    def handle(event):
+        key = event.charactersIgnoringModifiers()
+        if (event.window() != window.native or key not in ('a', 'z')
+                or event.modifierFlags() & modifiers != NSEventModifierFlagCommand):
+            return event
+        view = window.native.contentView()
+        if not hasattr(view, 'evaluateJavaScript_completionHandler_'):
+            return event
+        command = 'selectAll' if key == 'a' else 'undo'
+        script = f"""
+            if (document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{
+                key:'{key}', metaKey:true, bubbles:true, cancelable:true,
+                repeat:{'true' if event.isARepeat() else 'false'}
+            }}))) document.execCommand('{command}');
+        """
+        view.evaluateJavaScript_completionHandler_(script, None)
+        return None
+
+    return NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, handle)
+
+
+def _native_window(url, session, debug, initial):
+    import webview
+    from webview.dom import DOMEventHandler
+    from PyObjCTools import AppHelper
+    from AppKit import NSEvent
+
+    bridge = StudioNativeAPI()
+    window = webview.create_window('Zf2Lumix Studio', url, js_api=bridge, width=1400, height=900,
+                                   min_size=(926, 620), background_color='#121212')
+    bridge._window = window
+
+    def deliver(payload):
+        window.evaluate_js(f'window.__studioNativeDrop({json.dumps(payload, ensure_ascii=True)})')
+
+    def on_drop(event):
+        try:
+            x, y = float(event.get('clientX', 0)), float(event.get('clientY', 0))
+            lut_zone = window.evaluate_js(
+                f'Boolean(document.elementFromPoint({x}, {y})?.closest("[data-lut-zone]"))')
+            paths = dropped_paths(event)
+            if not paths:
+                raise ValueError('未能读取拖入文件的路径，请使用导入按钮。')
+            deliver(route_drop(session, paths, lut_zone))
+        except Exception as exc:
+            deliver({'error': str(exc)})
+
+    monitor = []
+
+    def install_shortcuts():
+        if not monitor:
+            monitor.append(_install_edit_shortcuts(window))
+
+    def loaded():
+        AppHelper.callAfter(install_shortcuts)
+        window.dom.document.events.drop += DOMEventHandler(on_drop, prevent_default=True)
+        if initial:
+            deliver(initial)
+            initial.clear()
+
+    def closing():
+        with session.lock:
+            if not session.export_state['running']:
+                return True
+            session.stop_export()
+            worker = session.worker
+        if not close_pending.is_set():
+            close_pending.set()
+
+            def after_photo():
+                try:
+                    deliver({'notice': '正在完成当前照片后安全退出…'})
+                finally:
+                    worker.join()
+                    window.destroy()
+
+            threading.Thread(target=after_photo, name='studio-safe-close', daemon=True).start()
+        return False
+
+    close_pending = threading.Event()
+    window.events.loaded += loaded
+    window.events.closing += closing
+    try:
+        webview.start(gui='cocoa', debug=debug)
+    finally:
+        for entry in monitor:
+            NSEvent.removeMonitor_(entry)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    session = StudioSession(StudioStore(args.store_dir))
+    server = StudioServer(session, port=args.port)
+    try:
+        initial = route_drop(session, args.paths)
+        url = server.start()
+        if args.no_open or args.browser:
+            done = threading.Event()
+            old = {sig: signal.signal(sig, lambda *_: done.set()) for sig in (signal.SIGTERM, signal.SIGINT)}
+            try:
+                print(json.dumps(dict(url=url, token=server.token, port=server.port)), flush=True)
+                if args.browser:
+                    webbrowser.open(url)
+                done.wait()
+            finally:
+                for sig, handler in old.items():
+                    signal.signal(sig, handler)
+        else:
+            _native_window(url, session, args.debug, initial)
+    finally:
+        server.stop()
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

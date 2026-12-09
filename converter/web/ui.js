@@ -1,0 +1,95 @@
+export const $ = id => document.getElementById(id);
+export function element(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+}
+const paths = {
+    single:'M2 4h16v12H2z M5 13l3-4 3 3 2-2 3 3',grid:'M2 3h6v6H2z M12 3h6v6h-6z M2 12h6v5H2z M12 12h6v5h-6z',
+    import:'M10 2v9m-3-3 3 3 3-3 M3 10v6h14v-6',folder:'M2 5h6l2 2h8v9H2z',
+    layers:'m2 7 8-4 8 4-8 4z M2 10l8 4 8-4 M2 13l8 4 8-4',
+    report:'M5 2h7l4 4v12H5z M12 2v5h4 M8 10h5 M8 13h5',
+    compare:'M1.5 10s3-5.5 8.5-5.5 8.5 5.5 8.5 5.5-3 5.5-8.5 5.5S1.5 10 1.5 10z M12.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z',
+    split:'M2 4h16v12H2z M10 2v16',minus:'M4 10h12',plus:'M4 10h12 M10 4v12',
+    info:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0z M10 9v5 M10 6v.2',chevron:'m5 12 5-5 5 5',
+    preset:'M3 3h14v14H3z M6 7h8 M6 10h5 M6 13h7',aperture:'m10 2 7 4v8l-7 4-7-4V6z M10 2l5 9 M17 6H8 M17 14l-5-8 M10 18l-5-8 M3 14h9 M3 6l5 8',
+    sliders:'M3 5h5m3 0h6 M3 10h9m3 0h2 M3 15h2m3 0h9 M8 3v4m4 1v4m-6 1v4',
+    export:'M10 13V2m-4 4 4-4 4 4 M3 11v6h14v-6',external:'M10 3h7v7m0-7-9 9 M7 4H3v13h13v-4',
+    back:'m9 4-6 6 6 6 M3 10h14',close:'m5 5 10 10 M15 5 5 15',
+    star:'m10 2 2.3 5.1 5.7.6-4.2 3.9 1.2 5.7-5-2.8-5 2.8 1.2-5.7L2 7.7l5.7-.6z',
+    edit:'m4 12 9-9 4 4-9 9-5 1z M11 5l4 4'
+};
+export function icon(name) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg'), path = document.createElementNS(ns,'path');
+    svg.setAttribute('class','icon');
+    svg.setAttribute('viewBox','0 0 20 20');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',paths[name]);
+    svg.append(path);
+    return svg;
+}
+export function button(label, action, symbol) {
+    const b = element('button','',label);
+    b.type = 'button';
+    if (symbol) b.prepend(icon(symbol));
+    b.onclick = action;
+    return b;
+}
+export function segments(id, options, action) {
+    $(id).replaceChildren(...Object.entries(options).map(([key,label]) => {
+        const b = button(label,()=>action(key));
+        b.dataset.value = key;
+        return b;
+    }));
+}
+export function pressed(id,value) {
+    for (const b of $(id).children) b.setAttribute('aria-pressed',b.dataset.value === value);
+}
+export function optionList(select, values, selected) {
+    const signature = JSON.stringify(values);
+    if (signature !== select.dataset.options) {
+        select.replaceChildren(...values.map(([v,label])=>new Option(label,v)));
+        select.dataset.options = signature;
+    }
+    select.value = selected || '';
+}
+export function keyValues(pairs) {
+    const dl = element('dl');
+    for (const [label,value] of pairs) {
+        if (value == null || value === '') continue;
+        dl.append(element('dt','',label),element('dd','',value));
+    }
+    return dl;
+}
+let disarm;
+export function cancelConfirm() { if (disarm) disarm(); }
+export function confirmInline(b, label, action) {
+    if (b.classList.contains('armed')) { cancelConfirm(); action(); return; }
+    cancelConfirm();
+    const before = b.textContent;
+    b.textContent = label;
+    b.classList.add('armed');
+    const timer = setTimeout(cancelConfirm,3500);
+    disarm = () => {
+        clearTimeout(timer);
+        b.removeEventListener('blur',cancelConfirm);
+        b.classList.remove('armed');
+        b.textContent = before;
+        disarm = null;
+    };
+    b.addEventListener('blur',cancelConfirm);
+}
+let toastTimer;
+export function notice(message) {
+    const el = $('toast');
+    (Array.from(document.querySelectorAll('dialog[open]')).at(-1) || document.body).append(el);
+    el.textContent = message;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>el.hidden=true,5000);
+}
+export const signed = n => (n>0?'+':'')+n;
+export const frameNumber = n => String(n+1).padStart(2,'0');
+export const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
