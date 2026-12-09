@@ -10,11 +10,11 @@
 
 相关代码：
 
-- [卡片的显示、隐藏与底层重绘](../../work/converter/batch_card.py)：`InspectionCard`。
-- [界面装配](../../work/converter/app.py)：卡片与胶片同属相册容器。
-- [面板容器及自绘按钮](../../work/converter/retro_ui.py)：`ConsolePlate` 通过 Canvas window 嵌入容器，按钮为 `PhysicalKey`。
-- [胶片与滚动条](../../work/converter/filmstrip.py)：`FilmStrip`、`FilmScroll`。
-- [桌面回归测试](../../work/converter/tests/test_desktop_ui.py)：`test_card_close_repaints_underlay_and_restores_strip_input`。
+- [卡片的显示、隐藏与底层重绘](../../converter/batch_card.py)：`InspectionCard`。
+- [界面装配](../../converter/app.py)：卡片与胶片同属相册容器。
+- [面板容器及自绘按钮](../../converter/retro_ui.py)：`ConsolePlate` 通过 Canvas window 嵌入容器，按钮为 `PhysicalKey`。
+- [胶片与滚动条](../../converter/filmstrip.py)：`FilmStrip`、`FilmScroll`。
+- [桌面回归测试](../../converter/tests/test_desktop_ui.py)：`test_card_close_repaints_underlay_and_restores_strip_input`。
 
 ## 一、根因：逻辑隐藏与屏幕重绘没有同步
 
@@ -110,4 +110,4 @@
 6. 对修复执行用户要求的真实操作，确认画面与后续交互。
 7. 把自动回归、真实操作和构建产物验证的结果分别记录。
 
-后续任务从 [项目记忆索引](../../MEMORY.md) 检索此经验；过程记录见 [PROGRESS.md](../../work/converter/PROGRESS.md)。
+后续任务从 [项目记忆索引](../../MEMORY.md) 检索此经验；过程记录见 [PROGRESS.md](../../converter/PROGRESS.md)。

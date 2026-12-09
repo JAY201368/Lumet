@@ -7,4 +7,4 @@ User supplied four full-resolution sRGB Lab JPEGs in /Users/jay/Downloads/iso800
 
 
 ## Standalone converter delivered — 2026-10-16
-User explicitly accepted generalization as a working assumption and requested a complete converter. Zf2Lumix 1.0 local app/CLI built and validated. See work/converter/PROGRESS.md and outputs/Zf2Lumix/交付与验证记录.md. Do not restart broad scene analysis or refit matrices without new scope.
+User explicitly accepted generalization as a working assumption and requested a complete converter. Zf2Lumix 1.0 local app/CLI built and validated. See converter/PROGRESS.md and outputs/Zf2Lumix/交付与验证记录.md. Do not restart broad scene analysis or refit matrices without new scope.

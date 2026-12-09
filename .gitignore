@@ -31,3 +31,11 @@ windows-downloads/
 windows-wheels/
 adobe-dng/
 .new.*
+
+# Local research compatibility path and source-release staging.
+/work/converter
+.venv-*/
+*.obj
+*.exp
+*.lib
+/converter/encode_pana8

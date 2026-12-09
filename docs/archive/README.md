@@ -5,7 +5,7 @@
 - [converter 进度](converter-progress-2026-10-16-to-20.md)：转换器交付、Windows 适配、裁切、界面迭代与当次验收。
 - [mapping 进度](mapping-progress-2026-10-16-to-20.md)：校准研究、ISO800 Lab STD 验证、用户接受推广假设。
 
-2026-10-30 从 `work/converter/PROGRESS.md`、`work/mapping/PROGRESS.md` 迁入，原路径保留导航；正文保留，仅修复受影响的相对链接。标题日期覆盖本批记录 2026-10-16 至 20，不代表每个文件都有每天的记录。当前有效约束与未完成验证已提取到 MEMORY、CURRENT 和转换器 README。
+2026-10-30 从 `converter/PROGRESS.md`、`work/mapping/PROGRESS.md` 迁入，原路径保留导航；正文保留，仅修复受影响的相对链接。标题日期覆盖本批记录 2026-10-16 至 20，不代表每个文件都有每天的记录。当前有效约束与未完成验证已提取到 MEMORY、CURRENT 和转换器 README。
 
 研究脚本、JSON 证据、许可证、素材来源与本地 `outputs/` 保持原位；`outputs/` 被 Git 忽略，不保证换机后存在。`work/mapping/write_report.py` 与 `work/lab-round1/report.py` 会写入/追加旧 `work/mapping/PROGRESS.md`：它们是历史复现实验工具，运行前检查输出路径，生成结果不能自动覆盖当前状态结论。
 
