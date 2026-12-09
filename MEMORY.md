@@ -7,7 +7,7 @@
 - 公开使用与构建：[使用指南](docs/guide.md)；完整产品行为及转换约束：[转换器 README](converter/README.md)。
 - 架构导航、当前状态及未完成事项：[CURRENT.md](docs/CURRENT.md)。
 - 依赖许可和模板资产边界：[第三方声明](converter/THIRD_PARTY_NOTICES.md)。
-- 预发布文件范围：`release/manifest.json`；导出工具：`tools/stage_release.py`。正式源码在 `converter/`，`work/converter` 为本地兼容链接。只导出清单文件；当前 Git 历史、原片与研究记录不在发布范围。NEF→RW2 所需 profiles 和清理后的 16 组模板已纳入，模板导出必须匹配清单中的 SHA-256；生成脚本同样调用 template_assets 清理。原创源码及项目拟合参数采用 MIT，第三方许可不变。JPG 显影的 NR 曲线和原厂资源仍排除，详见 CURRENT。
+- 预发布文件范围：`release/manifest.json`；导出工具：`tools/stage_release.py`。正式源码在 `converter/`，`work/converter` 为本地兼容链接。只导出清单文件；当前 Git 历史、原片与研究记录不在发布范围。NEF→RW2 所需 profiles 和清理后的 16 组模板已纳入，模板导出必须匹配清单中的 SHA-256；生成脚本同样调用 template_assets 清理。原创源码及项目拟合参数采用 MIT，第三方许可不变。JPG 显影的 NR 曲线、S5M2 格调表和低 ISO 校准 JSON 随本地整包提供，均排除在公开清单之外。
 
 ## 公开发布入口
 

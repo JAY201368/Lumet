@@ -84,7 +84,7 @@ def _report_item(photo, lut_names):
 class StudioSession:
     def __init__(self, store=None, preview=None, *, developer_factory=Developer):
         self.store = store if store is not None else StudioStore()
-        self.preview = preview if preview is not None else PreviewEngine(self.store.get_settings()['lumix_bundle'])
+        self.preview = preview if preview is not None else PreviewEngine(self.store.get_settings()['lumix_bundle'] or None)
         self.developer_factory = developer_factory
         self.lock = threading.RLock()
         self.queue = []
@@ -227,11 +227,12 @@ class StudioSession:
     def settings(self, patch):
         with self.lock:
             self._idle()
-            if isinstance(patch, dict) and isinstance(patch.get('lumix_bundle'), str) and patch['lumix_bundle'].strip():
-                patch = {**patch, 'lumix_bundle': resolve_bundle(patch['lumix_bundle'])}
+            if isinstance(patch, dict) and isinstance(patch.get('lumix_bundle'), str):
+                stripped = patch['lumix_bundle'].strip()
+                patch = {**patch, 'lumix_bundle': resolve_bundle(stripped) if stripped else ''}
             settings = self.store.update_settings(patch)
             if 'lumix_bundle' in patch:
-                self.preview.set_bundle(settings['lumix_bundle'])
+                self.preview.set_bundle(settings['lumix_bundle'] or None)
             return dict(settings=settings, bundle=self.preview.bundle_status())
 
     def subscribe(self):

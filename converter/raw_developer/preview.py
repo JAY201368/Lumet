@@ -15,7 +15,8 @@ import rawpy
 import converter
 from platform_support import encoder_path, exiftool_command, run_tool
 from rw2 import root
-from .backend import (Developer, FRAMEWORK_SHA, RenderOptions, STYLES, _calibrated_tone,
+from .backend import (DEFAULT_BUNDLE, PRELUT_FILE, Developer, RenderOptions, STYLES, _BINARY,
+                      _bundle_tone_valid, _calibrated_tone_from_bundle,
                       _effective_lens_options, _sha, _style_paths, _style_tables, adjustment_gains)
 from .cube_lut import CubeLUT, apply_layers
 from .inspect_raw_metadata import inspect
@@ -30,7 +31,6 @@ STYLE_GROUPS = {
     'cinema': ('vlog', '709like', 'cinelike_d2', 'cinelike_v2', 'l_classicneo'),
     'monochrome': ('monochrome', 'l_monochrome', 'l_monochrome_d', 'l_monochrome_s', 'leica_monochrome'),
 }
-_BINARY = 'Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit'
 
 
 def _orient_array(arr, orientation):
@@ -247,8 +247,7 @@ def _nef_mosaic_numpy(mosaic, geometry, black, scale, ceiling, matrix):
 
 
 class PreviewEngine:
-    def __init__(self, bundle='/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app', *,
-                 max_full_cache=16, max_thumb_cache=256):
+    def __init__(self, bundle=None, *, max_full_cache=16, max_thumb_cache=256):
         self._raw_lock = RLock()
         self._style_lock = RLock()
         self._metadata = lru_cache(maxsize=1024)(_metadata)
@@ -261,7 +260,7 @@ class PreviewEngine:
 
     def set_bundle(self, bundle):
         with self._style_lock:
-            self.bundle = Path(bundle).expanduser()
+            self.bundle = DEFAULT_BUNDLE if bundle is None or not str(bundle).strip() else Path(bundle).expanduser()
             for cache in (self._style, self._tone, self._framework_hash):
                 cache.cache_clear()
 
@@ -270,9 +269,10 @@ class PreviewEngine:
             styles = Developer(self.bundle).styles()
             for style in styles:
                 style['group'] = next(k for k, names in STYLE_GROUPS.items() if style['id'] in names)
-            binary = self.bundle / _BINARY
-            valid = binary.is_file() and self._framework_hash(_file_key(binary)) == FRAMEWORK_SHA
-            return dict(bundle_path=str(self.bundle), available=bool(styles), styles=styles, framework_valid=valid,
+            valid = _bundle_tone_valid(self.bundle, hash_fn=lambda p: self._framework_hash(_file_key(p)))
+            bundled = self.bundle.resolve() == DEFAULT_BUNDLE.resolve()
+            return dict(bundle_path=str(self.bundle), bundled=bundled,
+                        available=bool(styles), styles=styles, framework_valid=valid,
                         missing_reason=None if styles else f'未在 {self.bundle} 找到 S5M2 照片格调资源')
 
     def _read_style(self, style_id):
@@ -286,8 +286,9 @@ class PreviewEngine:
             parts.append(values.tobytes())
         return b''.join(parts)
 
-    def _read_tone(self, binary_key, iso_name, target):
-        tone = _calibrated_tone(binary_key[0], self._framework_hash(binary_key), iso_name, target)
+    def _read_tone(self, _source_key, iso_name, target):
+        tone = _calibrated_tone_from_bundle(
+            self.bundle, iso_name, target, hash_fn=lambda p: self._framework_hash(_file_key(p)))
         return np.asarray(tone, dtype='<f4').tobytes()
 
     def style_pack(self, style_id, *, iso=800, source_style=1):
@@ -298,8 +299,12 @@ class PreviewEngine:
         enabled = bool(policy['valid_tone_correct'])
         with self._style_lock:
             tables = self._style(style_id)
-            tone = (self._tone(_file_key(self.bundle / _BINARY), policy['prelut_iso_name'], target)
-                    if enabled else np.linspace(0, 1, 2048, dtype='<f4').tobytes())
+            if enabled:
+                prelut = self.bundle / PRELUT_FILE
+                source = prelut if prelut.is_file() else self.bundle / _BINARY
+                tone = self._tone(_file_key(source), policy['prelut_iso_name'], target)
+            else:
+                tone = np.linspace(0, 1, 2048, dtype='<f4').tobytes()
         return dict(style_id=style_id, vlog_clip=policy['vlog_clip'], tone_enabled=enabled,
                     gamma_floats=2048, cube_size=33, tone_floats=2048), tables + tone
 

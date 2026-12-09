@@ -4,9 +4,9 @@
 
 ## 运行条件
 
-本模块需要 macOS Metal、Swift 编译器、本机安装的 LUMIX Lab 格调资源，以及 `raw_developer/nr-parameter-curves.json` 校准数据。NR 校准数据和原厂资源保留在本地环境，公开仓库提供实现源码。资源缺失时会报错。公开桌面版的操作入口为 NEF → RW2。
+本模块需要 macOS Metal、Swift 编译器和显影资源。本地整包随附 S5M2 格调表、低 ISO 校准 JSON 和 NR 校准数据。公开源码提供显影实现，运行该实现需另备这些资源。公开桌面版的操作入口为 NEF → RW2。
 
-默认资源位置为 `/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app`，可通过 `--bundle` 或 `Developer(bundle=...)` 指定。后端读取原厂资源及哈希锁定的校准数据区，独立执行图像处理。
+默认从 `converter/raw_developer/` 读取格调表和低 ISO 校准。可通过 `--bundle` 或 `Developer(bundle=...)` 指定外部资源目录。外部目录没有校准 JSON 时，后端读取经 SHA-256 验证的框架数据。
 
 ## 接口
 

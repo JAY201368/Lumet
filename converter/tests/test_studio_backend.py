@@ -21,13 +21,14 @@ from PIL import Image, ImageOps
 import converter
 from jpeg_export import export_jpeg
 from raw_developer import Developer, RenderOptions, adjustment_gains, backend
-from raw_developer.backend import _validate_options
+from raw_developer.backend import DEFAULT_BUNDLE, PRELUT_FILE, _validate_options
 from raw_developer.cube_lut import CubeLUT, apply_layers, read_cube
 from raw_developer.preview import (PreviewEngine, STYLE_GROUPS, _nef_mosaic, _orient_array,
                                    _rw2_lens_quad_preview, render_preview_cpu_rgb8)
 from raw_developer.reference_cnv2 import cnv2_neutral
 from raw_developer.reference_raw_state import s5m2_cnv2_brightness
 from raw_developer.reference_style import read_psl1
+from raw_developer.reference_tone import tone_curve
 from raw_developer.reference_wb import DEFAULT_S5M2_AS_SHOT_WB, s5m2_wb_calc
 from studio_server import JPEG_STAGES, StudioServer, StudioSession, collect_studio_inputs, default_recipe
 from studio_store import StudioStore
@@ -35,8 +36,7 @@ from studio_store import StudioStore
 NEF = converter.HOME / 'test-input/测试 竖幅 ISO640.NEF'
 ASSETS = converter.HOME.parent / 'outputs/raw-developer-check-2026-11-01'
 RW2 = ASSETS / 'neutral-fixed/iso800_S5M2.RW2'
-BUNDLE = Path('/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app')
-STYLES_DIR = BUNDLE / 'photoStyleLUT/S5M2'
+STYLES_DIR = DEFAULT_BUNDLE / 'photoStyleLUT/S5M2'
 NATIVE_RW2 = converter.HOME.parent / 'Samples/rw2/daylight/iso800.rw2'
 DAYLIGHT_NEF = converter.HOME.parent / 'Samples/nef/daylight/iso800.nef'
 PHONE_REFERENCE = Path('/Users/jay/Downloads/iso800标准.JPG')
@@ -241,8 +241,8 @@ class DevelopmentTests(TempCase):
         self.assertEqual(list(output_directory.iterdir()), [])
 
     @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('swiftc') and DAYLIGHT_NEF.is_file()
-                         and STYLES_DIR.is_dir() and converter.encoder_path(converter.HOME).is_file(),
-                         'local ISO800 NEF, S5M2 resources, encoder and Metal runner required')
+                         and converter.encoder_path(converter.HOME).is_file(),
+                         'local ISO800 NEF, encoder and Metal runner required')
     def test_real_nef_jpg_only_matches_rw2_and_jpg(self):
         direct_dir, rw2_dir = self.root / 'direct', self.root / 'rw2'
         direct_dir.mkdir()
@@ -317,8 +317,7 @@ class PreviewTests(TempCase):
             self.assertIs(meta['lens_corrected'], False)
         for key in ('as_shot_wb', 'as_shot_kelvin', 'as_shot_dbb', 'wb_anchors'):
             self.assertEqual(before[key], after[key])
-        if STYLES_DIR.exists():
-            self.assertFalse(engine.style_pack('standard', iso=before['iso'])[0]['tone_enabled'])
+        self.assertFalse(engine.style_pack('standard', iso=before['iso'])[0]['tone_enabled'])
 
     @unittest.skipUnless(NEF.is_file(), 'local portrait NEF required')
     def test_real_nef_timing_cache_and_metadata(self):
@@ -370,7 +369,7 @@ class PreviewTests(TempCase):
         meta, texture = engine.preview_base(NATIVE_RW2, size='full')
         self.assertIs(meta['lens_corrected'], True)
         self.assertEqual(meta['as_shot_wb'], [588/256, 353/256])
-        if PHONE_REFERENCE.is_file() and STYLES_DIR.is_dir():
+        if PHONE_REFERENCE.is_file():
             style, tables = engine.style_pack('standard', iso=meta['iso'], source_style=meta['source_style'])
             actual = render_preview_cpu_rgb8(meta, texture, style, tables)
             with Image.open(PHONE_REFERENCE) as image:
@@ -396,7 +395,7 @@ class PreviewTests(TempCase):
             neutral = _rw2_lens_quad_preview(mosaic, crop, 0, (4, 4), None, bytes(ca))
         np.testing.assert_array_equal(neutral[0, 0], [40, 40, 40])
 
-    @unittest.skipUnless(NEF.is_file() and STYLES_DIR.is_dir(), 'local NEF and LUMIX Lab required')
+    @unittest.skipUnless(NEF.is_file(), 'local NEF required')
     def test_real_texture_color_parity_two_luts(self):
         engine = PreviewEngine()
         meta, base = engine.preview_base(NEF, size='thumb')
@@ -431,29 +430,60 @@ class PreviewTests(TempCase):
                 # The scalar oracle takes uint16 sensor codes, the wire input is half float.
                 np.testing.assert_allclose(result[0].astype(int), expected, atol=1, rtol=0)
 
-    @unittest.skipUnless(STYLES_DIR.is_dir(), 'local style resources required')
-    def test_tone_requires_verified_framework_and_uses_selected_knots(self):
-        from raw_developer.reference_raw_state import PRELUT_ADDRESSES
-        from raw_developer.reference_tone import tone_curve
-
+    def test_builtin_styles_and_low_iso_tones(self):
         engine = PreviewEngine()
-        binary = Path('Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit')
-        meta, packed = engine.style_pack('standard', iso=125, source_style=18)
-        with (BUNDLE/binary).open('rb') as stream:
-            stream.seek(PRELUT_ADDRESSES[64]+196)
-            knots = struct.unpack('<98H', stream.read(196))
-        self.assertTrue(meta['tone_enabled'])
-        self.assertEqual(packed[-8192:], np.asarray(tone_curve(knots[:49], knots[49:]), '<f4').tobytes())
-        (self.root/'photoStyleLUT').symlink_to(BUNDLE/'photoStyleLUT', target_is_directory=True)
-        (self.root/binary).parent.mkdir(parents=True)
-        (self.root/binary).write_bytes(b'unrecognized framework')
-        engine.set_bundle(self.root)
+        builtin_styles = Developer().styles()
+        self.assertEqual(len(builtin_styles), 16)
+        self.assertEqual({style['id'] for style in builtin_styles}, set(backend.STYLES))
+        calibration = json.loads((DEFAULT_BUNDLE / PRELUT_FILE).read_text(encoding='utf-8'))
+        with patch.object(backend, '_calibrated_tone', side_effect=AssertionError('framework read')), \
+                patch('raw_developer.preview._sha', side_effect=AssertionError('framework hash')):
+            status = engine.bundle_status()
+            self.assertTrue(status['bundled'] and status['available'] and status['framework_valid'])
+            self.assertEqual(status['bundle_path'], str(DEFAULT_BUNDLE))
+            for iso, source_style, selected in ((50, 1, '50'), (125, 18, '64')):
+                with self.subTest(iso=iso, source_style=source_style):
+                    meta, packed = engine.style_pack('standard', iso=iso, source_style=source_style)
+                    entry = calibration['isos'][selected]['1']
+                    expected = np.asarray(tone_curve(entry['x'], entry['y']), '<f4')
+                    self.assertTrue(meta['tone_enabled'])
+                    self.assertEqual(packed[-8192:], expected.tobytes())
+
+    def test_tampered_prelut_invalidates_cached_low_iso_tone(self):
+        (self.root / 'photoStyleLUT').symlink_to(STYLES_DIR.parent, target_is_directory=True)
+        calibration = self.root / PRELUT_FILE
+        good = (DEFAULT_BUNDLE / PRELUT_FILE).read_text(encoding='utf-8')
+        calibration.write_text(good, encoding='utf-8')
+        engine = PreviewEngine(self.root)
+        self.assertTrue(engine.bundle_status()['framework_valid'])
+        self.assertTrue(engine.style_pack('standard', iso=50)[0]['tone_enabled'])
+
+        invalid = json.loads(good)
+        invalid['isos']['50']['1']['x'][0] = False
+        missing = json.loads(good)
+        del missing['isos']['50']['1']
+        for reason, content in (('hash', good.replace(backend.FRAMEWORK_SHA, 'invalid')),
+                                ('syntax', '{broken json'),
+                                ('coordinates', json.dumps(invalid)),
+                                ('missing entry', json.dumps(missing))):
+            with self.subTest(reason=reason):
+                calibration.write_text(content, encoding='utf-8')
+                self.assertFalse(engine.bundle_status()['framework_valid'])
+                with self.assertRaisesRegex(ValueError, 'calibration source changed'):
+                    engine.style_pack('standard', iso=50)
+                meta, packed = engine.style_pack('standard', iso=800)
+                self.assertFalse(meta['tone_enabled'])
+                self.assertEqual(packed[-8192:], np.linspace(0, 1, 2048, dtype='<f4').tobytes())
+
+    def test_legacy_bundle_rejects_tampered_framework(self):
+        (self.root / 'photoStyleLUT').symlink_to(STYLES_DIR.parent, target_is_directory=True)
+        binary = self.root / backend._BINARY
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b'unrecognized framework')
+        engine = PreviewEngine(self.root)
         self.assertFalse(engine.bundle_status()['framework_valid'])
         with self.assertRaisesRegex(ValueError, 'calibration source changed'):
             engine.style_pack('standard', iso=50)
-        meta, packed = engine.style_pack('standard', iso=800)
-        self.assertFalse(meta['tone_enabled'])
-        self.assertEqual(packed[-8192:], np.linspace(0, 1, 2048, dtype='<f4').tobytes())
 
     def test_missing_bundle_and_style_policy(self):
         engine = PreviewEngine(self.root)
@@ -464,16 +494,15 @@ class PreviewTests(TempCase):
             engine.style_pack('standard')
         with self.assertRaises(ValueError):
             engine.style_pack('unknown')
-        if STYLES_DIR.is_dir():
-            engine.set_bundle(BUNDLE)
-            status = engine.bundle_status()
-            self.assertTrue(status['framework_valid'])
-            for style in status['styles']:
-                self.assertIn(style['id'], STYLE_GROUPS[style['group']])
+        engine.set_bundle(None)
+        status = engine.bundle_status()
+        self.assertTrue(status['bundled'] and status['framework_valid'])
+        for style in status['styles']:
+            self.assertIn(style['id'], STYLE_GROUPS[style['group']])
+        engine.style_pack('standard')
+        engine.set_bundle(self.root)
+        with self.assertRaises(FileNotFoundError):
             engine.style_pack('standard')
-            engine.set_bundle(self.root)
-            with self.assertRaises(FileNotFoundError):
-                engine.style_pack('standard')
 
 
 class StoreTests(TempCase):
@@ -521,7 +550,8 @@ class StoreTests(TempCase):
                 self.store.save_preset({'name': 'no', 'photo_style': 'standard', **patch_data})
         old = self.store.get_settings()
         for patch_data in ({'jpeg_quality': True}, {'jpeg_quality': 101}, {'output_dir': ''}, {'collision': 'replace'},
-                           {'output_mode': 'both'}, {'lumix_bundle': 1}, {'unknown': False}):
+                           {'output_mode': 'both'}, {'lumix_bundle': 1}, {'lumix_bundle': None},
+                           {'lumix_bundle': False}, {'unknown': False}):
             with self.assertRaises(ValueError):
                 self.store.update_settings(patch_data)
         self.assertEqual(old, self.store.get_settings())
@@ -532,6 +562,17 @@ class StoreTests(TempCase):
         self.assertEqual(reopened.list_presets(), [preset])
         self.assertTrue(reopened.delete_preset(preset['id']))
         self.assertEqual(self.store.list_presets(), [])
+
+    def test_legacy_default_bundle_migrates_on_read(self):
+        path = self.store.root / 'settings.json'
+        path.write_text(json.dumps({
+            'lumix_bundle': '/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app',
+            'jpeg_quality': 88,
+        }), encoding='utf-8')
+        self.assertEqual(self.store.get_settings()['lumix_bundle'], '')
+        session = StudioSession(self.store)
+        self.assertTrue(session.preview.bundle_status()['bundled'])
+        self.assertEqual(self.store.get_settings()['jpeg_quality'], 88)
 
 
 class ServerTests(TempCase):
@@ -637,7 +678,7 @@ class ServerTests(TempCase):
                 self.assertIsNone(p['recipe']['lut2_id'])
         self.assertTrue(cube.is_file())
 
-    @unittest.skipUnless(NEF.is_file() and STYLES_DIR.is_dir(), 'local NEF and styles required')
+    @unittest.skipUnless(NEF.is_file(), 'local NEF required')
     def test_binary_streams_settings_and_missing_resources(self):
         photo = self.session.import_paths([NEF])['added'][0]
         path = '/api/photo/'+photo['id']
@@ -661,6 +702,23 @@ class ServerTests(TempCase):
         self.call('POST', '/api/export/start', dict(output_dir=str(self.root/'out')), status=400)
         self.call('GET', '/api/style/vlog/pack', status=404)
         self.assertFalse(self.session.export_state['running'])
+
+    def test_bundle_reset_restores_builtin_style_endpoint(self):
+        for reset in ('', ' \t '):
+            with self.subTest(reset=reset):
+                missing = str(self.root / 'absent')
+                response = self.call('PATCH', '/api/settings', {'lumix_bundle': f' {missing} '})
+                self.assertEqual(response['settings']['lumix_bundle'], missing)
+                self.assertFalse(response['bundle']['available'])
+                self.assertFalse(response['bundle']['bundled'])
+                response = self.call('PATCH', '/api/settings', {'lumix_bundle': reset})
+                self.assertEqual(response['settings']['lumix_bundle'], '')
+                self.assertEqual(self.call('GET', '/api/settings'), response['settings'])
+                bundle = response['bundle']
+                self.assertTrue(bundle['bundled'] and bundle['available'] and bundle['framework_valid'])
+                self.assertEqual(len(bundle['styles']), 16)
+                headers, _ = self.call('GET', '/api/style/standard/pack?iso=50')
+                self.assertEqual(headers['X-Tone-Enabled'], '1')
 
     def test_stop_after_current_photo_sse_and_reveal(self):
         ids = [p['id'] for p in self.session.import_paths(self.photos)['added']]

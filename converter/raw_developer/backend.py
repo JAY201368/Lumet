@@ -1,6 +1,6 @@
 """Local independent RAW pipeline; manufacturer data are read, never executed.
 
-Photo-style data currently require the installed LUMIX Lab S5M2 resources.
+S5M2 photo styles and low-ISO calibration are bundled with the developer.
 Phone-image equivalence is not established for all styles/scenes; see README.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -39,6 +39,10 @@ from .reference_wb import (DEFAULT_S5M2_AS_SHOT_WB, _bounded_number, s5m2_wb_cal
                            validate_wb_controls)
 
 HERE = Path(__file__).resolve().parent
+DEFAULT_BUNDLE = HERE
+PRELUT_FILE = 'low-iso-prelut.json'
+_BINARY = 'Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit'
+_CALIBRATION_SOURCE_CHANGED = 'Low-ISO calibration source changed; re-audit its layout before rendering'
 STYLES = {
     'standard': (1, '标准'), 'vivid': (2, '鲜艳'), 'natural': (3, '自然'),
     'monochrome': (4, '单色'), 'landscape': (5, '风景'), 'portrait': (6, '人像'),
@@ -114,6 +118,54 @@ def _calibrated_tone(binary, digest, iso_name, target_id):
     return tone_curve(values[:49], values[49:])
 
 
+def _read_prelut_json(path):
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except ValueError as error:
+        raise ValueError(_CALIBRATION_SOURCE_CHANGED) from error
+    if (not isinstance(data, dict) or data.get('source_sha256') != FRAMEWORK_SHA
+            or not isinstance(data.get('isos'), dict)):
+        raise ValueError(_CALIBRATION_SOURCE_CHANGED)
+    return data
+
+
+def _prelut_entry(data, iso_name, target_id):
+    try:
+        entry = data['isos'][str(iso_name)][str(target_id)]
+        x, y = entry['x'], entry['y']
+    except (KeyError, TypeError) as error:
+        raise ValueError(_CALIBRATION_SOURCE_CHANGED) from error
+    if not all(isinstance(axis, list) and len(axis) == 49
+               and all(type(value) is int and 0 <= value <= 65535 for value in axis)
+               for axis in (x, y)):
+        raise ValueError(_CALIBRATION_SOURCE_CHANGED)
+    return x, y
+
+
+def _calibrated_tone_from_bundle(bundle, iso_name, target_id, *, hash_fn=_sha):
+    prelut = Path(bundle) / PRELUT_FILE
+    if prelut.is_file():
+        x, y = _prelut_entry(_read_prelut_json(prelut), iso_name, target_id)
+        return tone_curve(x, y)
+    binary = Path(bundle) / _BINARY
+    return _calibrated_tone(binary, hash_fn(binary), iso_name, target_id)
+
+
+def _bundle_tone_valid(bundle, *, hash_fn=_sha) -> bool:
+    prelut = Path(bundle) / PRELUT_FILE
+    try:
+        if prelut.is_file():
+            data = _read_prelut_json(prelut)
+            for iso_name in PRELUT_ADDRESSES:
+                for target_id, _ in STYLES.values():
+                    _prelut_entry(data, iso_name, target_id)
+            return True
+        binary = Path(bundle) / _BINARY
+        return binary.is_file() and hash_fn(binary) == FRAMEWORK_SHA
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def _effective_lens_options(source, source_hash, options):
     """Only a content-matching converter audit may override donor lens flags."""
     sidecar = source.with_suffix('.json')
@@ -170,8 +222,8 @@ def _publish_with_rename(destination, publish):
 
 class Developer:
     """Synchronous backend API suitable for an APP's existing worker thread."""
-    def __init__(self, bundle='/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app', *, cache=None):
-        self.bundle = Path(bundle)
+    def __init__(self, bundle=None, *, cache=None):
+        self.bundle = DEFAULT_BUNDLE if bundle is None or not str(bundle).strip() else Path(bundle).expanduser()
         self.cache = Path(cache) if cache else Path.home() / 'Library/Caches/Zf2Lumix/raw-developer'
 
     def styles(self):
@@ -269,8 +321,7 @@ class Developer:
         correction = np.asarray(low.values, dtype=np.float32) * np.float32(1 - weight) + np.asarray(high.values, dtype=np.float32) * np.float32(weight)
         tone = (0., 1.)
         if policy['valid_tone_correct']:
-            binary = self.bundle / 'Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit'
-            tone = _calibrated_tone(binary, _sha(binary), policy['prelut_iso_name'], target_id)
+            tone = _calibrated_tone_from_bundle(self.bundle, policy['prelut_iso_name'], target_id)
         layers = [(read_cube(layer.path), layer.strength) for layer in options.luts]
         lut_audit = [dict(path=str(Path(layer.path).resolve()), strength=layer.strength, sha256=_sha(layer.path)) for layer in options.luts]
         user_brightness = 2.0 ** float(options.exposure_ev)

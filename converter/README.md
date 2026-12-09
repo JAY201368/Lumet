@@ -75,7 +75,7 @@ Start with the repository [long-term memory index](../MEMORY.md) and [maintenanc
 
 ## RAW development backend
 
-The new [raw_developer API and CLI](raw_developer/README.md) supports NEF/RW2 → 16 S5M2 photo styles → up to two 33³ cube LUTs with independent strengths → JPEG. It uses independent macOS Metal processing and locally installed LUMIX Lab style/calibration data. The existing desktop controls and running app have not been updated. See the linked guide for actual verification, neutral lens handling and remaining phone-rendering differences.
+The RAW developer API, CLI, and Studio support NEF/RW2 → 16 S5M2 photo styles → up to two 33³ cube LUTs with independent strengths → JPEG. The independent macOS Metal pipeline reads the S5M2 tables and low-ISO calibration bundled in the local RAW developer directory. See the [RAW developer guide](raw_developer/README.md) for verification, neutral lens handling, and phone-rendering comparisons.
 
 ## Studio backend
 

@@ -197,14 +197,12 @@ class ConverterTests(unittest.TestCase):
   try:
    from skimage.color import rgb2lab,deltaE_ciede2000
   except ImportError:self.skipTest('optional scikit-image required for chart colorimetry')
-  from raw_developer.backend import _style_paths
+  from raw_developer.backend import DEFAULT_BUNDLE,_style_paths
   from raw_developer.reference_raw_state import style_weight
   from raw_developer.reference_style import apply_style,read_psl1
-  bundle=Path('/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app')
-  if not bundle.is_dir():self.skipTest('local S5M2 photo styles required')
   samples=json.loads((HOME.parent/'work/mapping/patch_samples.json').read_text())
   for style in ('standard','natural','vivid','portrait'):
-   gamma,low,high=(np.array(read_psl1(p).values) for p in _style_paths(bundle,style))
+   gamma,low,high=(np.array(read_psl1(p).values) for p in _style_paths(DEFAULT_BUNDLE,style))
    def styled(rgb,wb):
     weight=style_weight(ctemp_tag=estimate_ctemp_position(wb))[1]
     cube=(1-weight)*low+weight*high

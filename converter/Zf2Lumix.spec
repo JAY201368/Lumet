@@ -6,6 +6,7 @@ raw_runner=p/'build/raw-developer-runner'
 raw_runner.parent.mkdir(parents=True,exist_ok=True)
 subprocess.run(['xcrun','swiftc',str(raw_package/'runner.swift'),'-O','-o',str(raw_runner)],check=True)
 raw_data=[(str(path),'raw_developer') for pattern in ('*.metal','*.json') for path in raw_package.glob(pattern)]
+raw_data += [(str(path), 'raw_developer/photoStyleLUT/S5M2') for path in raw_package.glob('photoStyleLUT/S5M2/*.bin')]
 a=Analysis([str(p/'app.py')],pathex=[str(p)],
  binaries=[(str(p/'encode_pana8'),'.'),(str(raw_runner),'raw_developer')],
  datas=[(str(p/'web'),'web'),(str(p/'assets'),'assets'),(str(p/'vendor'),'vendor'),(str(p/'licenses'),'licenses'),(str(p/'使用说明.html'),'.'),(str(p/'THIRD_PARTY_NOTICES.md'),'.')]+raw_data,

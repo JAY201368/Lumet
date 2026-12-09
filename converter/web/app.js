@@ -140,8 +140,8 @@ function paint() {
     $('library-title').textContent='LUT 库 ('+state.luts.length+')';
     const ready = state.bundle.available;
     $('readiness').replaceChildren(element('span','dot '+(ready?'success':'warning')),
-        element('span','',ready?'S5M2 格调资源已就绪（'+state.bundle.styles.length+' 种）':'尚未找到 S5M2 格调资源'));
-    if (!ready) $('readiness').append(button('定位 LUMIX Lab.app',()=>pick('lumix_bundle')));
+        element('span','',ready?(state.bundle.bundled?'内置 ':'')+'S5M2 格调资源已就绪（'+state.bundle.styles.length+' 种）':'尚未找到 S5M2 格调资源'));
+    if (!ready) $('readiness').append(button('恢复内置资源',()=>updateSettings({lumix_bundle:''})));
     preview.load(p,state.bundle);
     identity(); inspector(); cards(); exportUI();
     if ($('lut-library-overlay').open) library();
@@ -397,7 +397,7 @@ function inspector() {
     pressed('styles',r.photo_style);
     for (const b of $('styles').children) b.disabled=!!locked;
     $('style-notice').hidden=state.bundle.available;
-    if (!state.bundle.available) $('style-notice').replaceChildren(element('p','','缺少 S5M2 格调资源，当前使用中性 sRGB 预览。'),button('定位 LUMIX Lab.app',()=>pick('lumix_bundle')));
+    if (!state.bundle.available) $('style-notice').replaceChildren(element('p','','缺少 S5M2 格调资源，当前使用中性 sRGB 预览。'),button('恢复内置资源',()=>updateSettings({lumix_bundle:''})));
     for (const n of [1,2]) {
         const key='lut'+n, select=$(key+'-select');
         const options=[['','不使用 LUT'],...state.luts.map(l=>[l.id,(l.favorite?'收藏 · ':'')+l.name])];
@@ -408,7 +408,6 @@ function inspector() {
         $(key+'-clear').disabled=locked || !r[key+'_id'];
     }
     updateSliders();
-    $('bundle-path').textContent=$('bundle-path').title=state.settings.lumix_bundle;
 }
 
 function outcome(batch) {
@@ -423,7 +422,7 @@ function exportUI() {
     pressed('modes',state.settings.output_mode);
     for (const b of $('modes').children) {
         const missing=b.dataset.value!=='rw2_only' && !state.bundle.available;
-        b.disabled=busy || missing;b.title=missing?'请先定位 LUMIX Lab.app 以导出 JPG':'';
+        b.disabled=busy || missing;b.title=missing?'缺少 S5M2 格调资源，无法导出 JPG':'';
     }
     document.querySelectorAll('[data-pick]').forEach(b=>b.disabled=busy && !b.dataset.pick.startsWith('lut'));
     const path=state.settings.output_dir || '';
@@ -594,10 +593,10 @@ function report() {
 }
 
 const pickLabels={photo_files:'导入照片',photo_folder:'导入照片文件夹',lut_files:'导入 .cube 文件',lut_folder:'导入 LUT 文件夹',
-    output_dir:'选择输出目录',lumix_bundle:'定位 LUMIX Lab.app'};
+    output_dir:'选择输出目录'};
 async function picked(kind,paths) {
     if (!paths?.length) return;
-    if (kind==='output_dir' || kind==='lumix_bundle') return updateSettings({[kind]:paths[0]});
+    if (kind==='output_dir') return updateSettings({output_dir:paths[0]});
     if (kind.startsWith('lut')) {
         const result=await api('luts/import','POST',{paths});
         handleImport({luts:result});

@@ -54,6 +54,8 @@ class FrontendContract(unittest.TestCase):
         ids = {attrs.get('id') for _, attrs in page.tags}
         self.assertTrue({'stage-canvas', 'filmstrip', 'inspector', 'lut-library-overlay', 'batch-report-overlay',
                          'export-console', 'grid-view', 'advanced', 'empty-state'} <= ids)
+        self.assertNotIn('bundle-path', ids)
+        self.assertNotIn('LUMIX Lab 资源', ''.join(page.visible_text))
         self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←×➕]|Lorem ipsum|TODO')
         for name, mime in [('styles.css', 'text/css; charset=utf-8'), ('aperture.svg', 'image/svg+xml'),
                            *((p.name, 'text/javascript; charset=utf-8') for p in (HOME/'web').glob('*.js'))]:

@@ -18,6 +18,7 @@ from raw_developer.backend import _effective_lens_options
 from raw_developer import Developer, RenderOptions, LUTLayer, adjustment_gains, backend
 from raw_developer.inspect_raw_metadata import inspect
 from raw_developer.reference_cnv2 import pack_neutral_params
+from raw_developer.reference_tone import tone_curve
 from raw_developer.reference_wb import (DEFAULT_S5M2_ANCHORS, DEFAULT_S5M2_AS_SHOT_WB,
                                         pack_anchors, parse_wb_info, s5m2_wb_calc)
 from rw2 import kelvin_position
@@ -215,7 +216,7 @@ class RenderJobTests(unittest.TestCase):
         def run(argv, **kwargs):
             workspace = Path(argv[2])
             self.jobs = json.loads((workspace / 'jobs.json').read_text())
-            self.params = {name: (workspace / name).read_bytes() for name in ('ca', 'lens', 'lut_params')
+            self.params = {name: (workspace / name).read_bytes() for name in ('ca', 'lens', 'lut_params', 'tone')
                            if (workspace / name).is_file()}
             (workspace / 'lut_out').write_bytes(bytes(8*6*3*2))
             return SimpleNamespace(returncode=0, stdout='test-runner')
@@ -230,6 +231,15 @@ class RenderJobTests(unittest.TestCase):
         self.assertEqual(self.jobs[-1]['outputBytes'], 8*6*6)
         self.assertEqual(struct.unpack_from('<2f', self.params['lut_params']), (4095., 255.))
         return result
+
+    def test_low_iso_export_passes_json_tone_to_metal(self):
+        self.metadata['root_ifd']['0x0037 field']['value'] = 50
+        x = [65535 * index // 48 for index in range(49)]
+        y = [value // 2 for value in x]
+        calibration = dict(source_sha256=backend.FRAMEWORK_SHA, isos={'50': {'1': dict(x=x, y=y)}})
+        (self.root / backend.PRELUT_FILE).write_text(json.dumps(calibration), encoding='utf-8')
+        self.render(lens_correction=False)
+        self.assertEqual(self.params['tone'], np.asarray(tone_curve(x, y), dtype='<f4').tobytes())
 
     def test_lens_jobs_use_full_sensor_before_photo_style(self):
         result = self.render(lens_correction=True)

@@ -77,7 +77,7 @@ clang++ -std=c++17 -O3 encode_pana8.cpp -o encode_pana8
 
 ### RAW 显影后端
 
-`converter/raw_developer/` 保留独立的 Swift / Metal / Python 显影实现，包含照片格调、两层 LUT 与 JPEG 导出接口。运行需要另行具备原厂格调资源和未随仓库分发的 NR 校准数据。公开桌面下载包提供 NEF → RW2 功能。接口及环境说明见 [后端说明](raw-development.md)。
+`converter/raw_developer/` 保留独立的 Swift / Metal / Python 显影实现，包含照片格调、两层 LUT 与 JPEG 导出接口。运行公开源码中的显影实现需要另备格调表、低 ISO 校准和 NR 校准数据。公开桌面下载包提供 NEF → RW2 功能。接口及环境说明见 [后端说明](raw-development.md)。
 
 `Zf2Lumix.spec` 保留包含显影后端的本地整包配置，公开桌面构建使用 `Zf2Lumix-desktop.spec`。
 

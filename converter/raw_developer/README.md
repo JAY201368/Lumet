@@ -52,7 +52,7 @@ Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZW
 ## 环境与镜头策略
 
 - 当前显影实现要求 macOS Metal；开发运行需要可用的 Swift 编译器，首次运行缓存独立 runner。macOS `.spec` 已加入 runner 编译及 Metal/JSON 数据打包配置，尚未执行整包构建验证。Windows 原有 NEF 转换能力不受影响，但新增显影没有 Windows 实现。
-- 默认从 `/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app` 读取格调数据。可通过 `Developer(bundle=...)` 或 `--bundle` 指定。无需启动 LUMIX Lab，不加载或执行其原厂库；低 ISO 校准读取经过 SHA-256 锁定的框架数据区，版本变化时明确报错。不能卸载原厂数据后声称本后端完全独立分发。
+- 默认使用 `converter/raw_developer/` 内置的 16 套 S5M2 照片格调表与 `low-iso-prelut.json` 低 ISO 校准曲线。源码运行、命令行与本地 macOS 整包均可直接使用。可通过 `Developer(bundle=...)` 或 `--bundle` 指定外部资源目录。外部目录缺少校准 JSON 时，后端读取经 SHA-256 验证的框架数据，版本不匹配时会报错。
 - 当前接受 DC-S5M2 兼容、14 位 RGGB 的 RW2 及 Nikon Zf 的 NEF。缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
 - NEF 显影沿用 neutral 策略，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Zf2Lumix`、`output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
 - Studio 原生 RW2 预览用完整传感器坐标，在缩放前对 Bayer 四像素合成的线性 RGB 应用畸变和横向色差校正。经哈希验证的 neutral 转换 RW2 与 NEF 沿用原有预览取样，纹理逐字节一致。预览元数据以 `lens_corrected` 标记是否应用校正。

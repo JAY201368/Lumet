@@ -68,7 +68,7 @@ NEF → RW2 的运行数据已补齐。`template_assets.py` 保留格式签名�
 
 ## RAW 显影后端（2026-11-01）
 
-已新增可调用的 `converter/raw_developer`：NEF 经原有 neutral 转换后或直接输入 S5M2 RW2，选择16种照片格调，顺序应用至多两层33³ `.cube` 及独立浓度，导出 JPG。使用独立 Swift/Metal/Python 实现，读取本机已安装的原厂格调及校准数据，不执行原厂库。详见 [接口与使用](../converter/raw_developer/README.md)。`jpeg_export.py` 负责裁切后的方向、sRGB ICC、4:4:4编码、回读及不覆盖发布。macOS打包配置已纳入后端资源，但未执行新整包构建；现有 GUI 尚无显影控件，正在运行的 APP 未更新。
+`converter/raw_developer` 使用独立 Swift/Metal/Python 实现，可输入 NEF 或 S5M2 RW2，选择 16 种照片格调并顺序应用至多两层 33³ `.cube` 与独立浓度，导出 JPG。源码、CLI 和 Studio 默认从该目录读取 S5M2 格调表与低 ISO 校准 JSON。`Zf2Lumix.spec` 也纳入这些文件。`jpeg_export.py` 负责裁切后的方向、sRGB ICC、4:4:4 编码、回读及不覆盖发布。详见 [接口与使用](../converter/raw_developer/README.md)。
 
 真实 ISO800 NEF 全流程及生成 RW2 重新打开已通过，像素一致。新后端修正了转换模板 tag0x11b 仍启用色差的问题：NEF 流程强制关闭模板镜头校正，RW2 根据内容哈希匹配的 neutral 转换记录关闭；不修改既有转换器。缺失记录时需显式关闭镜头校正。针对性接口/JPEG测试9项通过，ISO6400 V-Log及ISO100自然格调叠加37%/63%双LUT已导出，尺寸/方向/ICC回读通过。
 

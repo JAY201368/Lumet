@@ -14,6 +14,8 @@ import numpy as np
 from raw_developer.backend import STYLES, adjustment_gains
 from raw_developer.cube_lut import read_cube
 
+LEGACY_DEFAULT_BUNDLE = '/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app'
+
 
 def default_recipe():
     return dict(profile='auto', photo_style='standard', lut1_id=None, lut1_strength=1., lut1_enabled=True,
@@ -49,15 +51,17 @@ def validate_recipe(patch):
 
 def default_settings():
     return dict(output_dir=str(Path.home() / 'Pictures/Zf2Lumix'), output_mode='jpg_only',
-                collision='rename', jpeg_quality=95, lumix_bundle='/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app')
+                collision='rename', jpeg_quality=95, lumix_bundle='')
 
 
 def validate_settings(patch):
     if not isinstance(patch, dict) or patch.keys() - default_settings().keys():
         raise ValueError('Unknown settings field or invalid patch')
     for key, value in patch.items():
-        if key in ('output_dir', 'lumix_bundle'):
+        if key == 'output_dir':
             _string(value, key)
+        elif key == 'lumix_bundle' and not isinstance(value, str):
+            raise ValueError('lumix_bundle must be a string')
         elif key == 'output_mode' and value not in ('jpg_only', 'rw2_only', 'rw2_and_jpg'):
             raise ValueError('Unknown output mode')
         elif key == 'collision' and value not in ('error', 'rename'):
@@ -233,7 +237,10 @@ class StudioStore:
 
     def get_settings(self):
         with self._lock:
-            return {**default_settings(), **self._load('settings')}
+            settings = {**default_settings(), **self._load('settings')}
+            if settings.get('lumix_bundle') == LEGACY_DEFAULT_BUNDLE:
+                settings['lumix_bundle'] = ''
+            return settings
 
     def update_settings(self, patch):
         validate_settings(patch)

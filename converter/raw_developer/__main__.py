@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from .backend import Developer, RenderOptions, LUTLayer, STYLES
+from .backend import DEFAULT_BUNDLE, Developer, RenderOptions, LUTLayer, STYLES
 
 
 def main():
@@ -23,7 +23,7 @@ def main():
     parser.add_argument('--quality', type=int, default=95)
     parser.add_argument('--profile', choices=('auto', 'daylight', 'lowlight'), default='auto', help='NEF conversion profile')
     parser.add_argument('--no-lens-correction', action='store_true')
-    parser.add_argument('--bundle', type=Path, default=Path('/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app'))
+    parser.add_argument('--bundle', default=DEFAULT_BUNDLE, help='Override the built-in S5M2 resource directory')
     args = parser.parse_args()
     if len(args.lut) > 2 or (args.strength and len(args.lut) != len(args.strength)):
         parser.error('Use at most two --lut options and one --strength per LUT')
