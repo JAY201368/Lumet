@@ -9,7 +9,6 @@ const paths = {
     single:'M2 4h16v12H2z M5 13l3-4 3 3 2-2 3 3',grid:'M2 3h6v6H2z M12 3h6v6h-6z M2 12h6v5H2z M12 12h6v5h-6z',
     import:'M10 2v9m-3-3 3 3 3-3 M3 10v6h14v-6',folder:'M2 5h6l2 2h8v9H2z',
     layers:'m2 7 8-4 8 4-8 4z M2 10l8 4 8-4 M2 13l8 4 8-4',
-    report:'M5 2h7l4 4v12H5z M12 2v5h4 M8 10h5 M8 13h5',
     compare:'M1.5 10s3-5.5 8.5-5.5 8.5 5.5 8.5 5.5-3 5.5-8.5 5.5S1.5 10 1.5 10z M12.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z',
     split:'M2 4h16v12H2z M10 2v16',minus:'M4 10h12',plus:'M4 10h12 M10 4v12',
     info:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0z M10 9v5 M10 6v.2',chevron:'m5 12 5-5 5 5',

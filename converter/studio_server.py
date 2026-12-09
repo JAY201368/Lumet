@@ -569,7 +569,7 @@ class _Handler(BaseHTTPRequestHandler):
             case 'POST', ['luts', 'import']:
                 return store.import_luts(_array(data.get('paths'), 'paths'))
             case 'PATCH', ['luts', lut_id]:
-                if data.keys() - {'name', 'favorite'}:
+                if data.keys() - {'name', 'favorite', 'default_style'}:
                     raise ValueError('Unknown LUT field')
                 return store.update_lut(lut_id, **data)
             case 'DELETE', ['luts', lut_id]:

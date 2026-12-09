@@ -30,7 +30,7 @@ export class Preview {
         this.full = new AssetCache(12);
         this.thumb = new AssetCache(64);
         this.styles = new AssetCache(16);
-        this.luts = new AssetCache(16);
+        this.luts = new AssetCache(32);
         this.sequence = 0;
         this.visible = new Set();
         this.observer = new IntersectionObserver(entries=>{
@@ -175,8 +175,18 @@ export class Preview {
             this.pending = 0;
             if (!this.renderer.scene || $('stage').hidden) return;
             this.renderer.render();
+            this.syncDivider();
             $('zoom').value = Math.round((this.renderer.zoom ?? this.renderer.fit)*100)+'%';
         });
+    }
+    syncDivider() {
+        const {minX,maxX,minY,maxY} = this.renderer.imageBounds();
+        const divider = $('divider');
+        const x = this.renderer.splitX = clamp(this.renderer.splitX,minX,maxX);
+        divider.style.left = x*100+'%';
+        divider.style.top = minY*100+'%';
+        divider.style.height = Math.max(0,maxY-minY)*100+'%';
+        divider.setAttribute('aria-valuenow',Math.round((x-minX)/Math.max(1e-6,maxX-minX)*100));
     }
     observe(canvas,photo) {
         canvas.photo = photo;
@@ -272,9 +282,9 @@ export class Preview {
         $('hold').onlostpointercapture = ()=>this.hold(false);
         window.addEventListener('blur',()=>this.hold(false));
         const splitAt = x=>{
-            r().splitX = clamp(x,0,1);
-            $('divider').style.left = r().splitX*100+'%';
-            $('divider').setAttribute('aria-valuenow',Math.round(r().splitX*100));
+            const {minX,maxX} = r().imageBounds();
+            r().splitX = clamp(x,minX,maxX);
+            this.syncDivider();
             this.frame();
         };
         $('split').onclick = ()=>{
@@ -288,7 +298,9 @@ export class Preview {
         $('divider').onpointermove = e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) move(e);};
         $('divider').onkeydown = e=>{
             if (['ArrowLeft','ArrowRight'].includes(e.key)) {
-                e.stopPropagation();e.preventDefault();splitAt(r().splitX+(e.key==='ArrowLeft'?-.01:.01));
+                const {minX,maxX} = r().imageBounds();
+                const step = Math.max(.005,(maxX-minX)*.02);
+                e.stopPropagation();e.preventDefault();splitAt(r().splitX+(e.key==='ArrowLeft'?-step:step));
             }
         };
     }

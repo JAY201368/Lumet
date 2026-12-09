@@ -1,4 +1,5 @@
 import {adjustmentGains} from './wb_model.js';
+import {clamp} from './ui.js';
 
 // All incoming image rows are already EXIF-oriented, top to bottom.
 const vertex = `#version 300 es
@@ -125,7 +126,7 @@ export class StudioGLRenderer {
             entry = kind === 'lut' ? [cube(0)] : [curve(0),cube(2048),cube(2048+n),curve(2048+2*n)];
         }
         cache.set(pack,entry);
-        if (cache.size > (kind === 'base' ? 12 : 16)) {
+        if (cache.size > (kind === 'base' ? 12 : kind === 'lut' ? 32 : 16)) {
             const first = cache.keys().next().value;
             cache.get(first).forEach(texture => gl.deleteTexture(texture));
             cache.delete(first);
@@ -135,6 +136,28 @@ export class StudioGLRenderer {
     get fit() {
         const {outW,outH} = this.scene.base;
         return Math.min(this.canvas.width/outW, this.canvas.height/outH);
+    }
+    imageGeometry(w,h,dpr) {
+        const {outW,outH} = this.scene.base;
+        const fit = Math.min(w/outW,h/outH);
+        const scale = Math.max(fit,this.zoom ?? fit);
+        const ex = outW*scale/w, ey = outH*scale/h;
+        const maxPanX = Math.max(0,(ex-1)*w)/(2*dpr);
+        const maxPanY = Math.max(0,(ey-1)*h)/(2*dpr);
+        const pan = [clamp(this.pan[0],-maxPanX,maxPanX),clamp(this.pan[1],-maxPanY,maxPanY)];
+        return {ex,ey,pan};
+    }
+    imageBounds() {
+        const canvas = this.canvas;
+        if (!this.scene || !canvas.clientWidth || !canvas.clientHeight)
+            return {minX:0,maxX:1,minY:0,maxY:1};
+        const dpr = window.devicePixelRatio || 1;
+        const w = canvas.width || Math.max(1,Math.round(canvas.clientWidth*dpr));
+        const h = canvas.height || Math.max(1,Math.round(canvas.clientHeight*dpr));
+        const {ex,ey,pan} = this.imageGeometry(w,h,dpr);
+        const x = .5+pan[0]*dpr/w, y = .5+pan[1]*dpr/h;
+        return {minX:clamp(x-ex/2,0,1),maxX:clamp(x+ex/2,0,1),
+            minY:clamp(y-ey/2,0,1),maxY:clamp(y+ey/2,0,1)};
     }
     render(width, height) {
         if (!this.scene) return;
@@ -148,12 +171,8 @@ export class StudioGLRenderer {
         gl.clearColor(18/255,18/255,18/255,1);
         gl.clear(gl.COLOR_BUFFER_BIT);
         const {base, style, baseline, lut1, lut2, recipe} = this.scene;
-        const scale = Math.max(this.fit,this.zoom ?? this.fit);
-        const ex = base.outW*scale/w, ey = base.outH*scale/h;
-        this.pan = this.pan.map((p,i) => {
-            const bound = Math.max(0,i ? (ey-1)*h : (ex-1)*w)/(2*dpr);
-            return Math.max(-bound,Math.min(bound,p));
-        });
+        const {ex,ey,pan} = this.imageGeometry(w,h,dpr);
+        this.pan = pan;
         gl.uniform2f(this.u.extent,ex,ey);
         gl.uniform2f(this.u.offset,2*this.pan[0]*dpr/w,-2*this.pan[1]*dpr/h);
         const pass = original => {
@@ -185,6 +204,8 @@ export class StudioGLRenderer {
             gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
         };
         if (this.split && !this.hold) {
+            const {minX,maxX} = this.imageBounds();
+            this.splitX = clamp(this.splitX,minX,maxX);
             const at = Math.round(w*this.splitX);
             gl.enable(gl.SCISSOR_TEST);
             gl.scissor(0,0,at,h);
