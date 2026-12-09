@@ -1,6 +1,6 @@
 # 独立 RAW 显影后端
 
-入口为 `Developer.render`（RW2）和 `Developer.render_file`（NEF/RW2）。实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出。现有桌面界面尚未添加这些控件；本模块已可由 APP 后台线程调用，当前安装的应用包没有更新。
+入口为 `Developer.render`（RW2）和 `Developer.render_file`（NEF/RW2）。实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出。Studio 的后台导出调用同一后端。
 
 ## 使用
 
@@ -31,7 +31,9 @@ report = developer.render_file(
 )
 ```
 
-直接 RW2 导出可使用 `developer.render(source, destination, options)` 指定 JPG 文件名。接口同步运行，不访问 GUI；调用者应使用后台线程并自行转发进度。返回审计包含原片/输出/格调数据/LUT 哈希、有效镜头策略、ISO、裁切与降噪参数。NEF 转换成功但显影失败时保留已生成的 RW2 及转换记录，不删除可用结果。
+直接 RW2 导出可使用 `developer.render(source, destination, options)` 指定 JPG 文件名。接口同步运行，不访问 GUI；调用者应使用后台线程并自行转发进度。返回审计包含原片/输出/格调数据/LUT 哈希、有效镜头策略、ISO、裁切与降噪参数。`rw2_and_jpg` 模式在显影失败时保留已生成的 RW2 及转换记录。
+
+从 NEF 仅导出 JPG 时，为 `render_file` 指定 `output_mode='jpg_only'`。后端通过 `encode_pana8 --map` 直接将映射后的 14 位马赛克交给共用的 Metal 管线，跳过 RW2 编码、落盘和回读。相同参数下，两种输出模式的 JPG 解码像素逐值一致。直通审计以 `conversion.direct_bypass=True` 标记此路径。
 
 ## 白平衡与曝光
 
@@ -51,10 +53,10 @@ Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZW
 
 - 当前显影实现要求 macOS Metal；开发运行需要可用的 Swift 编译器，首次运行缓存独立 runner。macOS `.spec` 已加入 runner 编译及 Metal/JSON 数据打包配置，尚未执行整包构建验证。Windows 原有 NEF 转换能力不受影响，但新增显影没有 Windows 实现。
 - 默认从 `/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app` 读取格调数据。可通过 `Developer(bundle=...)` 或 `--bundle` 指定。无需启动 LUMIX Lab，不加载或执行其原厂库；低 ISO 校准读取经过 SHA-256 锁定的框架数据区，版本变化时明确报错。不能卸载原厂数据后声称本后端完全独立分发。
-- 当前接受 DC-S5M2 兼容、14 位 RGGB 的 RW2；缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
-- NEF 路径使用现有 neutral 转换，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Zf2Lumix`、`output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
+- 当前接受 DC-S5M2 兼容、14 位 RGGB 的 RW2 及 Nikon Zf 的 NEF。缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
+- NEF 显影沿用 neutral 策略，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Zf2Lumix`、`output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
 - Studio 原生 RW2 预览用完整传感器坐标，在缩放前对 Bayer 四像素合成的线性 RGB 应用畸变和横向色差校正。经哈希验证的 neutral 转换 RW2 与 NEF 沿用原有预览取样，纹理逐字节一致。预览元数据以 `lens_corrected` 标记是否应用校正。
-- 输入不修改，同名文件（含悬空链接）不覆盖；JPG 在同目录临时写入、回读校验后硬链接发布。临时 RAW 缓冲在最后一个消费者完成后回收；全尺寸处理仍需数 GB 可用临时空间，建议顺序处理。
+- 输入不修改，同名文件（含悬空链接）不覆盖；JPG 在同目录临时写入、回读校验后硬链接发布。显影以 `runner.swift --prune-intermediates` 运行，Metal 中间缓冲留在内存中，最后一次读取完成即释放。全尺寸样片的 runner 实测峰值内存约 1.44 GiB，仅写入约 144 MB 的末级缓冲，省下约 4.53 GB 的中间输出写入。省略该参数可保留每级输出供研究检查。
 
 ## 验证与边界（2026-11-01）
 

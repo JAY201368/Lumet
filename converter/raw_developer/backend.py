@@ -3,7 +3,9 @@
 Photo-style data currently require the installed LUMIX Lab S5M2 resources.
 Phone-image equivalence is not established for all styles/scenes; see README.
 """
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from pathlib import Path
 import hashlib
 import json
@@ -14,12 +16,14 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 import numpy as np
 import rawpy
 
 from jpeg_export import export_jpeg
-from platform_support import exiftool_command, run_tool
+from platform_support import encoder_path, exiftool_command, run_tool
+from rw2 import root as rw2_root
 from .cube_lut import read_cube, metal_buffers
 from .inspect_raw_metadata import inspect
 from .reference_frontend import f32, front_end_params, pack_params
@@ -143,6 +147,27 @@ def _validate_options(options):
         read_cube(layer.path)
 
 
+@lru_cache(maxsize=16)
+def _template_render_tags(path):
+    ifd = rw2_root(zlib.decompress(path.read_bytes()))
+    digital_gains = tuple(int(ifd.get(i)) for i in (24, 25, 26))
+    maxima = tuple(int(ifd.get(i)) for i in (14, 15, 16))
+    wb_info = ifd.get(0x27) if 0x27 in ifd.tags else None
+    return digital_gains, maxima, wb_info
+
+
+def _publish_with_rename(destination, publish):
+    for i in range(1, 100000):
+        candidate = destination if i == 1 else destination.with_name(f'{destination.stem}_{i}{destination.suffix}')
+        if os.path.lexists(candidate):
+            continue
+        try:
+            return publish(candidate)
+        except FileExistsError:
+            continue
+    raise FileExistsError('同名文件过多，请选择新的输出文件夹')
+
+
 class Developer:
     """Synchronous backend API suitable for an APP's existing worker thread."""
     def __init__(self, bundle='/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app', *, cache=None):
@@ -209,14 +234,36 @@ class Developer:
         source_style = json.loads(read.stdout)[0].get('PhotoStyle')
         if not isinstance(source_style, int) or not 0 <= source_style <= 27:
             raise ValueError('Missing or unsupported source photo-style metadata')
-        iso = int(tag(0x37))
+
+        def read_input(root):
+            notify('解包 RAW')
+            with rawpy.imread(str(source)) as raw:
+                if raw.raw_pattern is None or bytes(raw.color_desc[i] for i in raw.raw_pattern.flatten()) != b'RGGB':
+                    raise ValueError('Only RGGB RAW mosaics are supported')
+                height, width = raw.raw_image.shape
+                crop = raw.sizes._asdict()
+                np.maximum(raw.raw_image.astype(np.int32) - int(tag(29)), 0).astype('<u2').tofile(root / 'input')
+            return width, height, crop
+
+        with tempfile.TemporaryDirectory(prefix='zf2lumix-render-') as temporary:
+            return self._render_pipeline(
+                Path(temporary), source, destination, options, read_input, notify=notify,
+                source_hash=metadata['sha256'], iso=int(tag(0x37)), source_style=source_style,
+                wb_levels=tuple(tag(i) for i in (36, 37, 38)), digital_gains=tuple(tag(i) for i in (24, 25, 26)),
+                wb_info=tag(0x27), ctemp=tag(0x11c), maxima=tuple(tag(i) for i in (14, 15, 16)),
+                lens_policy=lens_policy, ca=tag(0x11b), distortion=tag(0x119), orientation=tag(0x112, 1))
+
+    def _render_pipeline(self, root, source, destination, options, read_input, *, notify, source_hash,
+                         iso, source_style, wb_levels, digital_gains, wb_info, ctemp, maxima,
+                         lens_policy, orientation, ca=None, distortion=None, collision='error'):
+        """Prepare Metal jobs and publish the JPEG from the supplied mosaic and metadata."""
         target_id = STYLES[options.photo_style][0]
         policy = s5m2_style_policy(iso, source_style, target_id)
-        wr, wb, _, green_gain = s5m2_wb_outputs(iso, source_style, tuple(tag(i) for i in (36, 37, 38)), tuple(tag(i) for i in (24, 25, 26)))
-        wb_state = s5m2_wb_calc(tag(0x27)).evaluate(
+        wr, wb, _, green_gain = s5m2_wb_outputs(iso, source_style, wb_levels, digital_gains)
+        wb_state = s5m2_wb_calc(wb_info).evaluate(
             (wr, wb), wb_temp=options.wb_temp, wb_tint=options.wb_tint,
             wb_kelvin=options.wb_kelvin, wb_dbb=options.wb_dbb)
-        _, weight = style_weight(ctemp_tag=tag(0x11c), fallback_kelvin=wb_state['as_shot_kelvin'])
+        _, weight = style_weight(ctemp_tag=ctemp, fallback_kelvin=wb_state['as_shot_kelvin'])
         paths = _style_paths(self.bundle, options.photo_style)
         gamma, low, high = _style_tables(paths)
         correction = np.asarray(low.values, dtype=np.float32) * np.float32(1 - weight) + np.asarray(high.values, dtype=np.float32) * np.float32(weight)
@@ -229,106 +276,99 @@ class Developer:
         user_brightness = 2.0 ** float(options.exposure_ev)
         wb_r, wb_b = wb_state['wb_r'], wb_state['wb_b']
         effective_brightness = s5m2_cnv2_brightness(user_brightness, green_gain)
-        maxima = tuple(tag(i) for i in (14, 15, 16))
         maximum = int(maxima[1])
         if maximum != 16383:
             raise ValueError('Only the audited 14-bit S5M2 RAW scale is currently supported')
         runner = self._runner()
-        with tempfile.TemporaryDirectory(prefix='zf2lumix-render-') as temporary:
-            root = Path(temporary)
-            notify('解包 RAW')
-            with rawpy.imread(str(source)) as raw:
-                if raw.raw_pattern is None or bytes(raw.color_desc[i] for i in raw.raw_pattern.flatten()) != b'RGGB':
-                    raise ValueError('Only RGGB RAW mosaics are supported')
-                height, width = raw.raw_image.shape
-                crop = raw.sizes._asdict()
-                np.maximum(raw.raw_image.astype(np.int32) - int(tag(29)), 0).astype('<u2').tofile(root / 'input')
-            if crop['crop_width'] <= 0 or crop['crop_height'] <= 0:
-                raise ValueError('RAW has no valid output crop')
-            def put(name, data):
-                (root / name).write_bytes(data)
-            def floats(name, values):
-                np.asarray(values, dtype='<f4').tofile(root / name)
-            put('size', struct.pack('<2I', width, height))
-            put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'])))
-            put('demosaic', struct.pack('<3fI', 819., f32(math.log(819)), f32((f32(math.log(17199)) - f32(math.log(819))) / 4095), 0))
-            put('color', pack_neutral_params(pixel_max=maximum, brightness=effective_brightness, wb_r=wb_r, wb_b=wb_b, style_enabled=True,
-                                            tone_enabled=bool(policy['valid_tone_correct']), valid_ycc=True, vlog_clip=policy['vlog_clip']))
-            floats('gamma', gamma.values)
-            cube = correction.reshape(-1, 3)
-            floats('style_cube', np.column_stack((cube, np.zeros(len(cube), dtype=np.float32))))
-            floats('tone', tone)
-            put('chroma', struct.pack('<3f4i', *normal_raw_chroma_params()))
-            nr_buffers, nr_info = normal_raw_nr_buffers(iso, options.noise_reduction)
-            for name, data in nr_buffers.items():
-                put('nr_' + name, data)
-            put('sharp', struct.pack('<2f', 4095., sharpness_factor(options.sharpness)))
-            lut_params, first, second = metal_buffers(layers, input_max=4095, output_max=255)
-            for name, data in (('lut_params', lut_params), ('lut_first', first), ('lut_second', second)):
-                put(name, data)
-            jobs = []
-            previous = 'input'
-            def job(name, kernel, buffers, channels=3, output_index=1):
-                nonlocal previous
-                jobs.append(dict(name=name, kernel='recovered' + kernel, buffers=buffers,
-                                 output=name, outputBufferIndex=output_index, outputBytes=width * height * channels * 2,
-                                 pixels=width * height, gridWidth=width, gridHeight=height))
-                previous = name
-            # FrontEnd uses a linear thread index; the other kernels use uint2.
-            job('front_out', 'FrontEnd', [previous, '', 'front', 'size'], 1)
-            jobs[-1].pop('gridWidth'); jobs[-1].pop('gridHeight')
-            for name, count in (('PreProcess', 7), ('FirstProcess', 3), ('SecondProcess', 3)):
-                job(name, name, [previous, '', 'demosaic', 'size'], count)
-            lens = {}
-            if options.lens_correction:
-                ca = tag(0x11b)
-                if ca and bytes.fromhex(ca['hex'])[29] == 1:
-                    red, blue = aberration_rates(bytes.fromhex(ca['hex']), width, height)
-                    floats('ca_red', red); floats('ca_blue', blue)
-                    parameters = bytearray(pack_lens(width, height, pixel_max=maximum))
-                    struct.pack_into('<i', parameters, 44, 1); put('ca', parameters)
-                    job('ca_out', 'LensA', [previous, '', 'ca', 'size', 'ca_red', 'ca_blue'])
-                    lens['aberration'] = True
-                distortion = tag(0x119)
-                if distortion and bytes.fromhex(distortion['hex'])[14] == 1:
-                    values = struct.unpack('<16h', bytes.fromhex(distortion['hex']))
-                    floats('rates', distortion_rate([values[i] for i in (5, 8, 4, 11)]))
-                    put('lens', pack_lens(width, height, pixel_max=maximum))
-                    job('lens_out', 'LensD', [previous, '', 'lens', 'size', 'rates'])
-                    lens['distortion'] = True
-            job('styled', 'Cnv2Neutral', [previous, '', 'color', 'size', 'gamma', 'style_cube', 'tone'])
-            original = previous
-            job('chroma_h', 'ChromaH', [previous, '', 'chroma', 'size'])
-            job('chroma_v', 'ChromaV', [previous, '', 'chroma', 'size'])
-            job('chroma_out', 'ChromaFinish', [previous, original, '', 'chroma', 'size'], output_index=2)
-            for name, count in (('First', 7), ('Second', 11), ('HLPF', 10), ('Third', 10), ('Fourth', 12), ('Fifth', 3)):
-                buffers = [previous, '', 'nr_' + name.lower()]
-                if name in ('Second', 'Fifth'):
-                    buffers += ['nr_weightsL', 'nr_weightsC']
-                job('nr_out_' + name, 'NR' + name, buffers + ['size'], count)
-            if options.sharpness > 0:
-                job('sharp_pre', 'SharpPre', [previous, '', 'sharp', 'size'], 6)
-                job('sharp_out', 'Sharp', [previous, '', 'sharp', 'size'])
-            job('lut_out', 'FileLUT', [previous, '', 'lut_params', 'size', 'lut_first', 'lut_second'])
-            put('jobs.json', json.dumps(jobs).encode())
-            metal_source = '\n'.join((HERE / f'reference_{name}.metal').read_text() for name in ('frontend', 'demosaic', 'color', 'chroma', 'nr', 'sharp', 'lens', 'lut'))
-            put('pipeline.metal', metal_source.encode())
-            notify('显影、格调与 LUT')
-            run = subprocess.run([str(runner), '-', str(root), str(root / 'pipeline.metal'), '--prune-intermediates'], capture_output=True, text=True)
-            if run.returncode:
-                raise RuntimeError('RAW GPU processing failed: ' + run.stderr)
-            pixels = np.memmap(root / previous, dtype='<u2', mode='r', shape=(height, width, 3))
-            x, y = crop['crop_left_margin'], crop['crop_top_margin']
-            cw, ch = crop['crop_width'], crop['crop_height']
-            if x < 0 or y < 0 or x + cw > width or y + ch > height:
-                raise ValueError('RAW crop falls outside the decoded image')
-            if _sha(source) != metadata['sha256']:
-                raise RuntimeError('Source changed during rendering; no JPEG was published')
-            notify('保存 JPG')
-            output = export_jpeg(pixels[y:y + ch, x:x + cw, ::-1], destination, pixel_max=255,
-                                 orientation=tag(0x112, 1), quality=options.jpeg_quality)
-            del pixels
-        return dict(source=str(source), source_sha256=metadata['sha256'], output=str(output), output_sha256=_sha(output),
+        width, height, crop = read_input(root)
+        if crop['crop_width'] <= 0 or crop['crop_height'] <= 0:
+            raise ValueError('RAW has no valid output crop')
+
+        def put(name, data):
+            (root / name).write_bytes(data)
+        def floats(name, values):
+            np.asarray(values, dtype='<f4').tofile(root / name)
+        put('size', struct.pack('<2I', width, height))
+        put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'])))
+        put('demosaic', struct.pack('<3fI', 819., f32(math.log(819)), f32((f32(math.log(17199)) - f32(math.log(819))) / 4095), 0))
+        put('color', pack_neutral_params(pixel_max=maximum, brightness=effective_brightness, wb_r=wb_r, wb_b=wb_b, style_enabled=True,
+                                        tone_enabled=bool(policy['valid_tone_correct']), valid_ycc=True, vlog_clip=policy['vlog_clip']))
+        floats('gamma', gamma.values)
+        cube = correction.reshape(-1, 3)
+        floats('style_cube', np.column_stack((cube, np.zeros(len(cube), dtype=np.float32))))
+        floats('tone', tone)
+        put('chroma', struct.pack('<3f4i', *normal_raw_chroma_params()))
+        nr_buffers, nr_info = normal_raw_nr_buffers(iso, options.noise_reduction)
+        for name, data in nr_buffers.items():
+            put('nr_' + name, data)
+        put('sharp', struct.pack('<2f', 4095., sharpness_factor(options.sharpness)))
+        lut_params, first, second = metal_buffers(layers, input_max=4095, output_max=255)
+        for name, data in (('lut_params', lut_params), ('lut_first', first), ('lut_second', second)):
+            put(name, data)
+        jobs = []
+        previous = 'input'
+        def job(name, kernel, buffers, channels=3, output_index=1):
+            nonlocal previous
+            jobs.append(dict(name=name, kernel='recovered' + kernel, buffers=buffers,
+                             output=name, outputBufferIndex=output_index, outputBytes=width * height * channels * 2,
+                             pixels=width * height, gridWidth=width, gridHeight=height))
+            previous = name
+        # FrontEnd uses a linear thread index; the other kernels use uint2.
+        job('front_out', 'FrontEnd', [previous, '', 'front', 'size'], 1)
+        jobs[-1].pop('gridWidth'); jobs[-1].pop('gridHeight')
+        for name, count in (('PreProcess', 7), ('FirstProcess', 3), ('SecondProcess', 3)):
+            job(name, name, [previous, '', 'demosaic', 'size'], count)
+        lens = {}
+        if options.lens_correction:
+            if ca and bytes.fromhex(ca['hex'])[29] == 1:
+                red, blue = aberration_rates(bytes.fromhex(ca['hex']), width, height)
+                floats('ca_red', red); floats('ca_blue', blue)
+                parameters = bytearray(pack_lens(width, height, pixel_max=maximum))
+                struct.pack_into('<i', parameters, 44, 1); put('ca', parameters)
+                job('ca_out', 'LensA', [previous, '', 'ca', 'size', 'ca_red', 'ca_blue'])
+                lens['aberration'] = True
+            if distortion and bytes.fromhex(distortion['hex'])[14] == 1:
+                values = struct.unpack('<16h', bytes.fromhex(distortion['hex']))
+                floats('rates', distortion_rate([values[i] for i in (5, 8, 4, 11)]))
+                put('lens', pack_lens(width, height, pixel_max=maximum))
+                job('lens_out', 'LensD', [previous, '', 'lens', 'size', 'rates'])
+                lens['distortion'] = True
+        job('styled', 'Cnv2Neutral', [previous, '', 'color', 'size', 'gamma', 'style_cube', 'tone'])
+        original = previous
+        job('chroma_h', 'ChromaH', [previous, '', 'chroma', 'size'])
+        job('chroma_v', 'ChromaV', [previous, '', 'chroma', 'size'])
+        job('chroma_out', 'ChromaFinish', [previous, original, '', 'chroma', 'size'], output_index=2)
+        for name, count in (('First', 7), ('Second', 11), ('HLPF', 10), ('Third', 10), ('Fourth', 12), ('Fifth', 3)):
+            buffers = [previous, '', 'nr_' + name.lower()]
+            if name in ('Second', 'Fifth'):
+                buffers += ['nr_weightsL', 'nr_weightsC']
+            job('nr_out_' + name, 'NR' + name, buffers + ['size'], count)
+        if options.sharpness > 0:
+            job('sharp_pre', 'SharpPre', [previous, '', 'sharp', 'size'], 6)
+            job('sharp_out', 'Sharp', [previous, '', 'sharp', 'size'])
+        job('lut_out', 'FileLUT', [previous, '', 'lut_params', 'size', 'lut_first', 'lut_second'])
+        put('jobs.json', json.dumps(jobs).encode())
+        metal_source = '\n'.join((HERE / f'reference_{name}.metal').read_text() for name in ('frontend', 'demosaic', 'color', 'chroma', 'nr', 'sharp', 'lens', 'lut'))
+        put('pipeline.metal', metal_source.encode())
+        notify('显影、格调与 LUT')
+        run = subprocess.run([str(runner), '-', str(root), str(root / 'pipeline.metal'), '--prune-intermediates'], capture_output=True, text=True)
+        if run.returncode:
+            raise RuntimeError('RAW GPU processing failed: ' + run.stderr)
+        pixels = np.memmap(root / previous, dtype='<u2', mode='r', shape=(height, width, 3))
+        x, y = crop['crop_left_margin'], crop['crop_top_margin']
+        cw, ch = crop['crop_width'], crop['crop_height']
+        if x < 0 or y < 0 or x + cw > width or y + ch > height:
+            raise ValueError('RAW crop falls outside the decoded image')
+        if _sha(source) != source_hash:
+            raise RuntimeError('Source changed during rendering; no JPEG was published')
+        notify('保存 JPG')
+        def publish(candidate):
+            return export_jpeg(pixels[y:y + ch, x:x + cw, ::-1], candidate, pixel_max=255,
+                               orientation=orientation, quality=options.jpeg_quality)
+
+        output = publish(destination) if collision == 'error' else _publish_with_rename(destination, publish)
+        del pixels
+        return dict(source=str(source), source_sha256=source_hash, output=str(output), output_sha256=_sha(output),
                     photo_style=options.photo_style, luts=lut_audit, iso=iso, policy=policy, style_high_weight=weight, brightness=effective_brightness,
                     adjustments=dict(exposure_ev=float(options.exposure_ev), wb_temp=float(options.wb_temp),
                                      wb_tint=float(options.wb_tint), user_brightness=user_brightness, wb_r=wb_r, wb_b=wb_b,
@@ -339,10 +379,79 @@ class Developer:
                     limitations=['Phone equivalence not established across all inputs/styles', 'Low-ISO phone references not yet supplied',
                                  'Lens active-rectangle lifecycle still under verification'])
 
+    def _render_nef_direct(self, source, destination, options, *, profile, notify, collision):
+        import converter
+
+        with tempfile.TemporaryDirectory(prefix='zf2lumix-render-') as temporary:
+            root = Path(temporary)
+            notify('读取 NEF 与拍摄信息')
+            source_hash = _sha(source)
+            source_mosaic = root / 'src.u16'
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                metadata_job = pool.submit(converter.metadata, source)
+                with rawpy.imread(str(source)) as raw:
+                    black, bit_scale, src_ceiling = converter.source_levels(raw)
+                    arr = raw.raw_image_visible
+                    geometry = converter.crop_geometry(raw.sizes, arr.shape)
+                    source_wb = list(raw.camera_whitebalance)
+                    arr.tofile(source_mosaic)
+                    del arr
+                source_meta = metadata_job.result()
+
+            iso = source_meta['ISO']
+            warnings = []
+            if not 100 <= iso <= 12800:
+                warnings.append('ISO 超出 100–12800 校准范围，使用最近边界的转换参数。')
+            if iso < 100:
+                warnings.append('RAW 显影使用 ISO 100，EXIF 保留拍摄 ISO。')
+
+            notify('映射颜色与生成目标 RAW')
+            matrix, wb_levels, template_id, warm_weight, projection = converter.choose_profile(iso, source_wb, profile)
+            ctemp = converter.estimate_ctemp_position(wb_levels)
+            template = converter.HOME / 'assets/templates' / f'{template_id}.prefix.z'
+            digital_gains, maxima, wb_info = _template_render_tags(template)
+            encoder = encoder_path(converter.HOME)
+            if not encoder.is_file():
+                raise RuntimeError('RAW 编码器不存在，请先编译 encode_pana8')
+            width, height = 6008, 4008
+            dst_crop = geometry['output_crop']
+            params, mapped_path = root / 'params.txt', root / 'mapped.u16'
+            converter.write_mapping_params(params, geometry, black, bit_scale, src_ceiling, matrix,
+                                           (width, height), (dst_crop['left'], dst_crop['top']))
+            run = run_tool([encoder, '--map', source_mosaic, params, mapped_path], capture_output=True, timeout=180)
+            if run.returncode:
+                raise RuntimeError('RAW 映射失败：' + run.stderr.strip())
+            source_mosaic.unlink()
+            params.unlink()
+            mapped = np.fromfile(mapped_path, dtype='<u2')
+            np.maximum(mapped.astype(np.int32) - 512, 0).astype('<u2').tofile(root / 'input')
+            del mapped
+            mapped_path.unlink()
+
+            crop = dict(crop_left_margin=dst_crop['left'], crop_top_margin=dst_crop['top'],
+                        crop_width=dst_crop['width'], crop_height=dst_crop['height'])
+            result = self._render_pipeline(
+                root, source, destination, replace(options, lens_correction=False),
+                lambda _: (width, height, crop), notify=notify, source_hash=source_hash,
+                iso=max(100, int(iso)), source_style=1, wb_levels=tuple(int(v) for v in wb_levels),
+                digital_gains=digital_gains, wb_info=wb_info, ctemp=ctemp, maxima=maxima,
+                lens_policy='nef-direct-neutral', orientation=source_meta['Orientation'], collision=collision)
+
+        conversion = dict(
+            converter='Zf2Lumix', version=converter.VERSION, direct_bypass=True,
+            source=str(source), source_sha256=source_hash, source_metadata=source_meta,
+            profile_mode=profile, warm_light_weight=warm_weight, unclamped_wb_projection=projection,
+            ctemp_position=ctemp, profile_version=converter.PROFILES['version'],
+            template_id=template_id, lens_policy='neutral', matrix_row_rgb=matrix.tolist(),
+            source_wb=source_wb, target_wb_levels=wb_levels.tolist(), **geometry,
+            output_image_size=[dst_crop['width'], dst_crop['height']], raw_shape=[height, width], warnings=list(warnings))
+        result.update(output_mode='jpg_only', jpg_output=result['output'], rw2_output=None,
+                      nef_source=str(source), warnings=list(warnings), conversion=conversion)
+        return result
+
     def render_file(self, source, output_directory, options=None, *, profile='auto', progress=None,
                     output_mode='rw2_and_jpg', collision='error'):
         """Convert/develop a photo, atomically publishing the requested outputs."""
-        from contextlib import nullcontext
         from converter import convert
 
         source = Path(source).expanduser().resolve(strict=True)
@@ -353,10 +462,10 @@ class Developer:
             raise ValueError('Unknown output mode')
         if collision not in ('error', 'rename'):
             raise ValueError('Unknown collision policy')
+        if profile not in ('auto', 'daylight', 'lowlight'):
+            raise ValueError('Unknown conversion profile')
         if output_mode != 'rw2_only':
             _validate_options(options or RenderOptions())
-        elif profile not in ('auto', 'daylight', 'lowlight'):
-            raise ValueError('Unknown conversion profile')
         kind = source.suffix.lower()
         if kind not in ('.nef', '.rw2'):
             raise ValueError('Choose a Nikon Zf NEF or S5M2-compatible RW2')
@@ -367,34 +476,26 @@ class Developer:
         if output_mode != 'rw2_only' and collision == 'error' and os.path.lexists(destination):
             raise FileExistsError(destination)
 
-        staging = (tempfile.TemporaryDirectory(prefix='.zf2lumix-stage-', dir=output_directory)
-                   if kind == '.nef' and output_mode == 'jpg_only' else nullcontext(output_directory))
-        with staging as directory:
-            rw2, conversion = source, None
-            if kind == '.nef':
-                rw2, conversion = convert(source, Path(directory), mode=profile, lens_policy='neutral',
-                                          status=progress or (lambda stage: None), include_previews=(output_mode != 'jpg_only'))
-                if output_mode == 'rw2_only':
-                    return dict(source=str(source), nef_source=str(source), output=str(rw2), rw2_output=str(rw2),
-                                jpg_output=None, output_mode=output_mode, conversion=conversion,
-                                warnings=list(conversion.get('warnings', [])))
-                options = replace(options or RenderOptions(), lens_correction=False)
-            if collision == 'error':
-                result = self.render(rw2, destination, options, progress=progress)
-            else:
-                for i in range(1, 100000):
-                    candidate = destination if i == 1 else output_directory / f'{source.stem}_{i}.jpg'
-                    if os.path.lexists(candidate):
-                        continue
-                    try:
-                        result = self.render(rw2, candidate, options, progress=progress)
-                        break
-                    except FileExistsError:
-                        continue
-                else:
-                    raise FileExistsError('同名文件过多，请选择新的输出文件夹')
-            result.update(output_mode=output_mode, jpg_output=result['output'],
-                          rw2_output=str(rw2) if output_mode == 'rw2_and_jpg' else None)
-            if conversion is not None:
-                result.update(conversion=conversion, nef_source=str(source))
-            return result
+        notify = progress or (lambda stage: None)
+        if kind == '.nef' and output_mode == 'jpg_only':
+            return self._render_nef_direct(source, destination, options or RenderOptions(),
+                                           profile=profile, notify=notify, collision=collision)
+
+        rw2, conversion = source, None
+        if kind == '.nef':
+            rw2, conversion = convert(source, output_directory, mode=profile, lens_policy='neutral',
+                                      status=notify, include_previews=True)
+            if output_mode == 'rw2_only':
+                return dict(source=str(source), nef_source=str(source), output=str(rw2), rw2_output=str(rw2),
+                            jpg_output=None, output_mode=output_mode, conversion=conversion,
+                            warnings=list(conversion.get('warnings', [])))
+            options = replace(options or RenderOptions(), lens_correction=False)
+        if collision == 'error':
+            result = self.render(rw2, destination, options, progress=progress)
+        else:
+            result = _publish_with_rename(destination, lambda candidate: self.render(rw2, candidate, options, progress=progress))
+        result.update(output_mode=output_mode, jpg_output=result['output'],
+                      rw2_output=str(rw2) if output_mode == 'rw2_and_jpg' else None)
+        if conversion is not None:
+            result.update(conversion=conversion, nef_source=str(source))
+        return result

@@ -76,6 +76,8 @@ NEF → RW2 的运行数据已补齐。`template_assets.py` 保留格式签名�
 
 Stage 2 P2 将恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射接入 Metal 导出与 Studio CPU/WebGL2 预览。RW2 白平衡锚点来自 `0x0027`，缺失时使用 S5M2 默认值。格调混合权重沿用拍摄元数据，缺少 `0x011c` 时从拍摄色温推算。Studio 原生 RW2 预览在缩放前按全传感器坐标校正畸变和横向色差，并沿用导出的 neutral 转换记录校验。日光 ISO800 标准格调的 1536×1024 CPU 预览对比同尺寸手机 JPG，RGB MAE 从关闭校正时的 33.150 降至 4.135（RMSE 8.622）。
 
+`runner.swift --prune-intermediates` 在内存中保留 Metal 中间缓冲，仅写入末级输出。日光 ISO800 原生 RW2 实测，Metal 阶段从 7.18 秒降至 0.96 秒，输出写入量从 4.67 GB 降至 144 MB，runner 峰值内存约 1.44 GiB。两种模式的末级缓冲 SHA-256 相同，JPG 解码像素差异为 0。NEF 的 `jpg_only` 通过 `encode_pana8 --map` 送入共用显影管线。日光 ISO800 NEF 实测仅 JPG 耗时 1.98 秒，RW2 + JPG 耗时 3.21 秒，两张 6000×4000 JPG 解码像素差异为 0。
+
 ## Zf2Lumix Studio 桌面前端（2026-12-09）
 
 `converter/app.py` 默认启动全新 Studio（`converter/studio_app.py` + `converter/web/`），旧 Tk 界面保留于 `--legacy-tk`。采用“暗房中性深灰画布 + 克制复古仪器控件”架构，通过 `pywebview 6.2.1`（WKWebView）与本地 Token 鉴权 HTTP/SSE 服务运行：
