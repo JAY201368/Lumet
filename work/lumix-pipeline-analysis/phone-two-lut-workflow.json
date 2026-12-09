@@ -1,0 +1,212 @@
+{
+  "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso800.rw2",
+  "sample_sha256": "f70000961947073e90332b6c04c5f2af5ee0615b23aaea36471cc9dbd07f2c1c",
+  "crop": {
+    "raw_height": 4008,
+    "raw_width": 6008,
+    "height": 4008,
+    "width": 6008,
+    "top_margin": 0,
+    "left_margin": 0,
+    "iheight": 4008,
+    "iwidth": 6008,
+    "pixel_aspect": 1.0,
+    "flip": 0,
+    "crop_left_margin": 4,
+    "crop_top_margin": 4,
+    "crop_width": 6000,
+    "crop_height": 4000
+  },
+  "settings": {
+    "pixel_max": 16383,
+    "brightness": 1.0,
+    "wb_r": 1.0,
+    "wb_b": 1.0,
+    "style_enabled": true,
+    "valid_ycc": true
+  },
+  "black": 512,
+  "front_wb": [
+    2.296875,
+    1.37890625
+  ],
+  "clip": 0,
+  "style_table": "high",
+  "chroma_params": [
+    0.3191677927970886,
+    0.36166447401046753,
+    0.3191677927970886,
+    0,
+    192,
+    5,
+    11
+  ],
+  "omitted": [
+    "lens shading"
+  ],
+  "lut_layers": [
+    {
+      "path": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/outputs/raw-developer-check-2026-11-01/warm.cube",
+      "sha256": "34f7ca45b85561e84488319b40abb8c21aad223fc805f30ca7c1a88ca9b79ea9",
+      "strength": 0.37
+    },
+    {
+      "path": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/outputs/raw-developer-check-2026-11-01/contrast.cube",
+      "sha256": "3fe94821492e7a9ea41e3d74578f21c9206beefc222b2bd6103faab4e2fe4982",
+      "strength": 0.63
+    }
+  ],
+  "backend_output_max": 16383,
+  "noise_reduction": {
+    "ui_value": 50.0,
+    "iso": 800,
+    "settings": {
+      "luminance": 50,
+      "chroma": 0,
+      "rpf": 0,
+      "chroma_enabled": true,
+      "random_level": 0
+    },
+    "parameters": {
+      "GammaL": 2.1440000534057617,
+      "LPFSigma4L": 0.33000001311302185,
+      "NRTL": 0.004999999888241291,
+      "SizeL": 6,
+      "RetryMaxL": 1,
+      "SumFactMinL": 1.0,
+      "LPFSigma4C": 0.5699999928474426,
+      "NRTC": 0.01425000000745058,
+      "SizeC": 15,
+      "RetryMaxC": 1,
+      "SumFactMinC": 0.0,
+      "DiffLPFSigma4L": 1.5679999589920044,
+      "DiffLPFT": 0.011250000447034836,
+      "SizeAvgAbsDiffL": 4,
+      "FinalSigma4C": 0.5699999928474426
+    },
+    "rpf": {
+      "rpf_sizes": [
+        1,
+        1,
+        1
+      ],
+      "limit": 3690,
+      "over_rpf": 19,
+      "over_hlpf": 19
+    },
+    "gaussian_sides": [
+      5,
+      7
+    ],
+    "forward_gains": [
+      0.3591688871383667,
+      0.5078872442245483,
+      0.13294389843940735
+    ],
+    "inverse_gains": [
+      -0.7183377742767334,
+      -0.2658877968788147
+    ]
+  },
+  "sharpness_ui": 50.0,
+  "sharpness_factor": 0.5,
+  "lens": {
+    "coefficients": [
+      -1354,
+      -1547,
+      287,
+      -87
+    ],
+    "normalization_pixels": 3606,
+    "aberration": {
+      "radius_dimensions": [
+        6008,
+        4008
+      ],
+      "metadata_sha256": "f664e1cc5c3dfbbc9b86863a31f04aae9e7e928d36f63e2331fb9b3417d8bbf6",
+      "order": "before distortion"
+    }
+  },
+  "resources": {
+    "standard": {
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_standard.bin": "b7c8750f033b68af2b2a7ad9d8213e0358a75c8ded88af197ff18ec9ee0043c5",
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_standard_high.bin": "55c25469a982fba57f8c6346f3b4b7e7afef056c33920def7bcf476568af2de6"
+    },
+    "natural": {
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_natural.bin": "b87b836d4f5d9993523ce538c9bc780833559f1f75780f202a0792717062a90c",
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_natural_high.bin": "423a340d3ad8989a6d5bb3e4210dd3bcd6204ef981982a6074c9aa3e419d8e76"
+    }
+  },
+  "gpu": "Executed 0 original-kernel jobs and 34 independent-kernel jobs on Apple M1 Pro",
+  "comparisons": {
+    "standard": {
+      "reference": "/Users/jay/Downloads/iso800\u6807\u51c6.JPG",
+      "sha256": "70071d00fa31d938f251ed3438e0b169c006c474c2a63ff22db2cfc9a152a208",
+      "full": {
+        "mae": 5.326627731323242,
+        "rmse": 6.806171894073486,
+        "mean_bgr": [
+          -7.367894083333334,
+          -4.441842333333334,
+          -1.9532685833333334
+        ],
+        "p95": 12.0
+      },
+      "low_frequency": {
+        "mae": 4.896181583404541,
+        "rmse": 5.525027751922607,
+        "mean_bgr": [
+          -7.367934520328522,
+          -4.441869632466872,
+          -1.9532394326748848
+        ],
+        "p95": 9.843307495117188
+      },
+      "phase_shift_full_pixels": [
+        -0.006584534408375475,
+        -0.013950549780247457
+      ],
+      "phase_response": 0.9992853075078328
+    },
+    "natural": {
+      "reference": "/Users/jay/Downloads/iso800\u81ea\u7136.JPG",
+      "sha256": "9c812a876fdcb3827147d75937556e54efe335cd5700db05e552880a1b57e618",
+      "full": {
+        "mae": 5.7566304206848145,
+        "rmse": 7.1512932777404785,
+        "mean_bgr": [
+          -8.017559875,
+          -4.854484083333333,
+          -2.3185285833333333
+        ],
+        "p95": 12.0
+      },
+      "low_frequency": {
+        "mae": 5.375694274902344,
+        "rmse": 5.953114986419678,
+        "mean_bgr": [
+          -8.017601691117287,
+          -4.854515567421595,
+          -2.3185381014734903
+        ],
+        "p95": 10.018128395080566
+      },
+      "phase_shift_full_pixels": [
+        -0.006626275166127016,
+        -0.01316660973634498
+      ],
+      "phase_response": 0.9986321147155762
+    }
+  },
+  "jpeg_outputs": {
+    "standard": {
+      "path": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/outputs/raw-developer-check-2026-11-01/two-luts/standard.jpg",
+      "sha256": "bcbba6c7e104afa2af9294a2355ccb8b536aff9c45c9f5ff0fd5221a53448992"
+    },
+    "natural": {
+      "path": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/outputs/raw-developer-check-2026-11-01/two-luts/natural.jpg",
+      "sha256": "129905de49ff999ebdfc5d73df4d02d4f7840f327f492dafe6d1a6e210a4faab"
+    }
+  },
+  "original_unchanged": true
+}

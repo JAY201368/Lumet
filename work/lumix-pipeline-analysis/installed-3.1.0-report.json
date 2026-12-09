@@ -1,0 +1,326 @@
+{
+  "bundle": "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app",
+  "version": "3.1.0",
+  "build": "3.1.0.15",
+  "supported_platforms": [
+    "iPhoneOS"
+  ],
+  "application_binary": {
+    "sha256": "e1b32b1649202f030a8a3a256b3b3446d518b478acf1791b51fbea024c16066a",
+    "bytes": 28774624,
+    "build_platform_id": 2,
+    "cryptid": 1
+  },
+  "filter_binary": {
+    "sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+    "bytes": 5232432,
+    "build_platform_id": 2,
+    "cryptid": 0
+  },
+  "framework_developer_interfaces": [],
+  "selected_exported_signatures": [
+    "TECHOR_FilterKit.TECHOR_FilterMgr.cnv2Metal16(index: Swift.Int, resFact: Swift.Int, dataCount: Swift.Int, coloradr: Swift.Int, colorspace: Swift.Int32, brightness: Swift.Float, brightnessAdd: Swift.Float, kelvin: Swift.Float, dbb: Swift.Float, contrast: Swift.Float, contrast_center: Swift.Float, gamma: Swift.Float, sat: Swift.Float, noise_L: Swift.Float, noise_C: Swift.Float, noise_Seed: Swift.UInt32, shadingFact: Swift.Float, naturalSat: Swift.Float, bklevel: Swift.Float, wtlevel: Swift.Float, sharpFact: Swift.Float, nrLevel: Swift.Int32, cromaNRLevel: Swift.Int32, validCromaNR: Swift.Bool, rpfLevel: Swift.Int32, hsl_slimit: Swift.Float, bHSLBlur: Swift.Bool, fHSLBlurSigma: Swift.Float, nCCCromaNRLevel: Swift.Int32, nCCCromaNRFilterR: Swift.Int32, hsl_red: [Swift.Float], hsl_orange: [Swift.Float], hsl_yellow: [Swift.Float], hsl_green: [Swift.Float], hsl_aqua: [Swift.Float], hsl_blue: [Swift.Float], hsl_purple: [Swift.Float], hsl_magenta: [Swift.Float], splTone_shadow: [Swift.Float], splTone_middle: [Swift.Float], splTone_high: [Swift.Float], pixelMaxVal: Swift.Int32, cubeData: [Swift.Float], cubeFact: Swift.Float, cubeData2: [Swift.Float], cubeFact2: Swift.Float, cubeSize: Swift.Int32, bValidHSToneL: Swift.Bool, bValidToneL: Swift.Bool, bValidToneRGB: Swift.Bool, toneLData: [Swift.Float], toneLSize: Swift.Int32, toneRData: [Swift.Float], toneRSize: Swift.Int32, toneGData: [Swift.Float], toneGSize: Swift.Int32, toneBData: [Swift.Float], toneBSize: Swift.Int32, bValidPhotoStyle: Swift.Int32, photoStyleGammaLUT: [Swift.Float], photoStyleCorrectData: [Swift.Float], validToneCorrect: Swift.Int32, toneCorrectData: [Swift.Float], vlogClip: Swift.UInt32) async -> (cnvProcessData: Foundation.Data, dispStr: Swift.String)",
+    "TECHOR_FilterKit.TECHOR_FilterMgr.setValidRect(index: Swift.Int, resFact: Swift.Int, left: Swift.Int, top: Swift.Int, validWidth: Swift.Int, validHeight: Swift.Int) async -> Swift.Int",
+    "TECHOR_FilterKit.TECHOR_FilterMgr.freeAllImageData(index: Swift.Int) async -> ()",
+    "TECHOR_FilterKit.TECHOR_FilterMgr.getPhotoStyleLUT(index: Swift.Int, UsePanaPhotoStyle: TECHOR_FilterKit.PANA_PHOTOSTYLE, lutLowerData: [Swift.Float], lutLowerSize: Swift.Int32, lutUpperData: [Swift.Float], lutUpperSize: Swift.Int32) async -> (photoStyleCorrectData: [Swift.Float], validToneCorrect: Swift.Int32, toneCorrectData: [Swift.Float], nVlogClip: Swift.UInt32, fPhotoStyleChangeGain: Swift.Float)",
+    "TECHOR_FilterKit.TECHOR_FilterMgr.readExifAndUnpack(index: Swift.Int, binaryData: Foundation.Data) async -> (coloradr: Swift.Int32, asShot_Kelvin: Swift.Double, asShot_DBB: Swift.Double, pixelMaxVal: Swift.Int32, rawPanaPhotoStyle: TECHOR_FilterKit.PANA_PHOTOSTYLE, colorSpace: Swift.Int32, exifReadTime: Swift.Double, unpackTime: Swift.Double)",
+    "TECHOR_FilterKit.TECHOR_FilterMgr.getPhotStyleCorrectLUT(index: Swift.Int, kelvin: Swift.Float, lutLowerData: [Swift.Float], lutLowerSize: Swift.Int32, lutUpperData: [Swift.Float], lutUpperSize: Swift.Int32) async -> [Swift.Float]"
+  ],
+  "s5m2_style_resources": [
+    {
+      "name": "lut_709like.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "8eaf0f3ab3f84e6ec7473fdb86d654b8b0ecfc6c944233486caccc913c6c5bf5"
+    },
+    {
+      "name": "lut_709like_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "71649047f542761f1afab4bdde9e4c743aa613f0046d4771214b31cfa64a959a"
+    },
+    {
+      "name": "lut_709like_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "2da6c3c481567cd63409abf7e4d2a97d2a2b1cc7bbd5068d98b551b1ec6e3221"
+    },
+    {
+      "name": "lut_cinelike_d2.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "36b872364d8b83c0a0eaddaf3a4b711bb2b9727b32648eea01c09ad850b57ee1"
+    },
+    {
+      "name": "lut_cinelike_d2_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "7622ec55e36eac9bda9f5318fd5d8e4f0a2a81a6dc42fe950a0719d7677f0a98"
+    },
+    {
+      "name": "lut_cinelike_d2_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "6d6435e6e44d9f56ae6fa81b3c92d81fa58885473f228579e4429eeed28f3397"
+    },
+    {
+      "name": "lut_cinelike_v2.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "ec6871669c670043a7200c9d1409c578393c80a69dfb7ba9b3699d307b4958a3"
+    },
+    {
+      "name": "lut_cinelike_v2_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "42375ab31d667e6b5fb90d99e34c5d6adbc03902e585260d135fe4c9c572dd1b"
+    },
+    {
+      "name": "lut_cinelike_v2_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "134932c84bc600526978c50e740d57645f79b12a8ad732756ce4123369c5ae9a"
+    },
+    {
+      "name": "lut_flat.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "a0607e13fc22f4936994d8508c0fc29b5b91febe82e4237dd018fe01f6dd048c"
+    },
+    {
+      "name": "lut_flat_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "7000981651c49991331f286ce312b6e2a4ea0fe629a41a53ded0034308712f6d"
+    },
+    {
+      "name": "lut_flat_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "785f89fc8bdbeb8436e1485cd1629c7feac326a318595e9edaf8b76d583c09a6"
+    },
+    {
+      "name": "lut_l_classicneo.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "93c4bd15ccdcb9968fc107137d772a75f3fba1ef87979736a7498a8ea075d3d2"
+    },
+    {
+      "name": "lut_l_classicneo_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "b540cf51438b1790cce66f34b5b6623db900f580320db625e8663859831d9fa4"
+    },
+    {
+      "name": "lut_l_classicneo_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "cb114bf2bc64a0a3a19ca793975f0ad84549daea017e871768ed5cc46a00c9c8"
+    },
+    {
+      "name": "lut_l_monochrome.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "0224d9dfe6bea4af53723544ba91f9ba1bb12954beea0304829774bd0d7799e9"
+    },
+    {
+      "name": "lut_l_monochrome_d.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "2d6cb57ff828ef23b21574dd17b0b477da515493f76d77c81ca7260cff289b0c"
+    },
+    {
+      "name": "lut_l_monochrome_d_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "37dfbd4a13a98bbb1bcb66cff94e0f9e07481de1f353a49eba6f113688b152f4"
+    },
+    {
+      "name": "lut_l_monochrome_d_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "4bafae08853f39c5d797cd3f54297d26ec098f168c4ce1b443e1b02dbf564f92"
+    },
+    {
+      "name": "lut_l_monochrome_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "0cd117c65b4bc57b53816955568ed00e68b2372e327a8a4c65502fc8284f2f77"
+    },
+    {
+      "name": "lut_l_monochrome_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "805cce74fa5d9d6693574581f79ca546d17e41ca6a62d7d92816935edd8042d5"
+    },
+    {
+      "name": "lut_l_monochrome_s.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "66c6eb2965cb6a2853f35077db0a01ff60d0c144402157383126f5b8954ae664"
+    },
+    {
+      "name": "lut_l_monochrome_s_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "b7f1007240c3f398d16bb7de8f707e5c9d11941ac78929874087d005b336658b"
+    },
+    {
+      "name": "lut_l_monochrome_s_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "08985a870b2d9daa2541f0c876f4dbbb21f9298735a84aca06bcf6259d934cff"
+    },
+    {
+      "name": "lut_landscape.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "d2625195c43d30cd1c984772ea938746a75b5e46eebd4432e007de2db06bb610"
+    },
+    {
+      "name": "lut_landscape_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "51d60204d3227f746d9c5638be64169afe4d8f7b4844bc3a6b42619aad635edf"
+    },
+    {
+      "name": "lut_landscape_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "1dfa6bc4135dafaaf28bbd426f1234cb6bc91701dce408af52c1032795320f7b"
+    },
+    {
+      "name": "lut_leica_monochrome.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "8fe1617595ebeeffb6ed76f6a48df45e3d3c8884976b9ac48116792d0f39ea88"
+    },
+    {
+      "name": "lut_leica_monochrome_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "a98f953f37bec332a19cf4218640c2ca61ee44a59138216488ec701515ceb301"
+    },
+    {
+      "name": "lut_leica_monochrome_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "e5546b761524f7083c0d01f364060376b40fd903d3a4e913d0fdc22791eb36ab"
+    },
+    {
+      "name": "lut_monochrome.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "073196d365edc63d2d652e860807c5ebaa6294a89a72f7d36294afc65712b259"
+    },
+    {
+      "name": "lut_monochrome_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "db89d60047a9a00ba5501193d0b8a1c5a95a7a80d9552c03051e22db04e21529"
+    },
+    {
+      "name": "lut_monochrome_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "d6258e853842df14d4941736a01990e6a36d2f9eba74a6c42160ff41093d49f9"
+    },
+    {
+      "name": "lut_natural.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "b87b836d4f5d9993523ce538c9bc780833559f1f75780f202a0792717062a90c"
+    },
+    {
+      "name": "lut_natural_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "423a340d3ad8989a6d5bb3e4210dd3bcd6204ef981982a6074c9aa3e419d8e76"
+    },
+    {
+      "name": "lut_natural_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "2fd04da12f1fbf6b46cdbd7b93656b80185cc448e3e527bf2041ac09ebb7b63d"
+    },
+    {
+      "name": "lut_portrait.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "753667bcc914608e39a966e7b1f8d3e831ac8245022b96a59b9f1f31f5fc2569"
+    },
+    {
+      "name": "lut_portrait_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "03fe8328f5580c76a760702a5224a7b63629ed47d8ece9005c6fb1db9a9b12ec"
+    },
+    {
+      "name": "lut_portrait_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "713959ca78345e569515fe0819ea73de27ba3e276116f880ec2ec9437a8dc3a3"
+    },
+    {
+      "name": "lut_standard.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "b7c8750f033b68af2b2a7ad9d8213e0358a75c8ded88af197ff18ec9ee0043c5"
+    },
+    {
+      "name": "lut_standard_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "55c25469a982fba57f8c6346f3b4b7e7afef056c33920def7bcf476568af2de6"
+    },
+    {
+      "name": "lut_standard_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "7cec7a8e73b1843dcedad42c3936e2b570e51baecb3e510b704b39bfc6eb78fd"
+    },
+    {
+      "name": "lut_vivid.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "8aecf944c038f4a28aabd1c5e1703919078ce30eb4c0a10c77b5c58f7031d567"
+    },
+    {
+      "name": "lut_vivid_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "709d98d09197078be50cfabd5060522d1a302b5cfbe949e76ef7a560f2c42824"
+    },
+    {
+      "name": "lut_vivid_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "3de9de2d5888dd5fa385e0a2bfd525806ee9c152fb78759a70e8006c4347241d"
+    },
+    {
+      "name": "lut_vlog.bin",
+      "bytes": 4184,
+      "magic": "PSL1",
+      "sha256": "7cd2cdbb44e87580209e1ae66e1761416b79cb5ce635fe70ca1a370886ae4cfa"
+    },
+    {
+      "name": "lut_vlog_high.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "27f6045c83455df6d256f3e364971a812b8ef1d4ad20ecb0d0a8ac2e4b869050"
+    },
+    {
+      "name": "lut_vlog_low.bin",
+      "bytes": 215710,
+      "magic": "PSL1",
+      "sha256": "fea98cfc6f08ae1de89c591ad8500692c02b2dc4f52874d32747101c093eb8d3"
+    }
+  ],
+  "native_load_probe": {
+    "status": "failed",
+    "returncode": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/opt/homebrew/Cellar/python@3.12/3.12.11/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ctypes/__init__.py\", line 379, in __init__\n    self._handle = _dlopen(self._name, mode)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^\nOSError: dlopen(/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit, 0x0006): tried: '/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit' (mach-o file (/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit), but incompatible platform (have 'iOS', need 'macOS')), '/System/Volumes/Preboot/Cryptexes/OS/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit' (no such file), '/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit' (mach-o file (/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/Frameworks/TECHOR_FilterKit.framework/TECHOR_FilterKit), but incompatible platform (have 'iOS', need 'macOS'))"
+  },
+  "render_validation": "not_run; inventory is not an operational backend"
+}

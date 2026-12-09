@@ -1,0 +1,202 @@
+{
+  "scope": "cnv2Process neutral adjustments with explicit params; not inferred host defaults",
+  "library_sha256": "916c60283df88dcf8c0047f1db32073c8ea28995f23c12ff40253d202c40170b",
+  "tolerance_codes": 1,
+  "jobs": 38,
+  "pixels": 9728,
+  "max_code_error": 0,
+  "passed": true,
+  "cases": [
+    {
+      "case": "bypass-1-False",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "bypass-1-True",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "bypass-0.37-False",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "bypass-0.37-True",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "bypass-2.2-False",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "bypass-2.2-True",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_709like/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_709like/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_cinelike_d2/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_cinelike_d2/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_cinelike_v2/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_cinelike_v2/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_flat/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_flat/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_classicneo/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_classicneo/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_monochrome/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_monochrome/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_monochrome_d/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_monochrome_d/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_monochrome_s/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_l_monochrome_s/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_landscape/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_landscape/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_leica_monochrome/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_leica_monochrome/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_monochrome/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_monochrome/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_natural/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_natural/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_portrait/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_portrait/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_standard/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_standard/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_vivid/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_vivid/high",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_vlog/low",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "lut_vlog/high",
+      "pixels": 256,
+      "max_code_error": 0
+    }
+  ],
+  "gpu_result": "Executed 38 original-kernel jobs and 0 independent-kernel jobs on Apple M1 Pro"
+}

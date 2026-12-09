@@ -1,0 +1,171 @@
+{
+  "scope": "Original app half conversion and RGB padding, with controlled Swift storage.",
+  "application_sha256": "e1b32b1649202f030a8a3a256b3b3446d518b478acf1791b51fbea024c16066a",
+  "finite_half_cases": 63488,
+  "cube_files": 32,
+  "cube_entries": 1149984,
+  "passed": true,
+  "cases": [
+    {
+      "file": "lut_709like_high.bin",
+      "entries": 35937,
+      "sha256": "71649047f542761f1afab4bdde9e4c743aa613f0046d4771214b31cfa64a959a"
+    },
+    {
+      "file": "lut_709like_low.bin",
+      "entries": 35937,
+      "sha256": "2da6c3c481567cd63409abf7e4d2a97d2a2b1cc7bbd5068d98b551b1ec6e3221"
+    },
+    {
+      "file": "lut_cinelike_d2_high.bin",
+      "entries": 35937,
+      "sha256": "7622ec55e36eac9bda9f5318fd5d8e4f0a2a81a6dc42fe950a0719d7677f0a98"
+    },
+    {
+      "file": "lut_cinelike_d2_low.bin",
+      "entries": 35937,
+      "sha256": "6d6435e6e44d9f56ae6fa81b3c92d81fa58885473f228579e4429eeed28f3397"
+    },
+    {
+      "file": "lut_cinelike_v2_high.bin",
+      "entries": 35937,
+      "sha256": "42375ab31d667e6b5fb90d99e34c5d6adbc03902e585260d135fe4c9c572dd1b"
+    },
+    {
+      "file": "lut_cinelike_v2_low.bin",
+      "entries": 35937,
+      "sha256": "134932c84bc600526978c50e740d57645f79b12a8ad732756ce4123369c5ae9a"
+    },
+    {
+      "file": "lut_flat_high.bin",
+      "entries": 35937,
+      "sha256": "7000981651c49991331f286ce312b6e2a4ea0fe629a41a53ded0034308712f6d"
+    },
+    {
+      "file": "lut_flat_low.bin",
+      "entries": 35937,
+      "sha256": "785f89fc8bdbeb8436e1485cd1629c7feac326a318595e9edaf8b76d583c09a6"
+    },
+    {
+      "file": "lut_l_classicneo_high.bin",
+      "entries": 35937,
+      "sha256": "b540cf51438b1790cce66f34b5b6623db900f580320db625e8663859831d9fa4"
+    },
+    {
+      "file": "lut_l_classicneo_low.bin",
+      "entries": 35937,
+      "sha256": "cb114bf2bc64a0a3a19ca793975f0ad84549daea017e871768ed5cc46a00c9c8"
+    },
+    {
+      "file": "lut_l_monochrome_d_high.bin",
+      "entries": 35937,
+      "sha256": "37dfbd4a13a98bbb1bcb66cff94e0f9e07481de1f353a49eba6f113688b152f4"
+    },
+    {
+      "file": "lut_l_monochrome_d_low.bin",
+      "entries": 35937,
+      "sha256": "4bafae08853f39c5d797cd3f54297d26ec098f168c4ce1b443e1b02dbf564f92"
+    },
+    {
+      "file": "lut_l_monochrome_high.bin",
+      "entries": 35937,
+      "sha256": "0cd117c65b4bc57b53816955568ed00e68b2372e327a8a4c65502fc8284f2f77"
+    },
+    {
+      "file": "lut_l_monochrome_low.bin",
+      "entries": 35937,
+      "sha256": "805cce74fa5d9d6693574581f79ca546d17e41ca6a62d7d92816935edd8042d5"
+    },
+    {
+      "file": "lut_l_monochrome_s_high.bin",
+      "entries": 35937,
+      "sha256": "b7f1007240c3f398d16bb7de8f707e5c9d11941ac78929874087d005b336658b"
+    },
+    {
+      "file": "lut_l_monochrome_s_low.bin",
+      "entries": 35937,
+      "sha256": "08985a870b2d9daa2541f0c876f4dbbb21f9298735a84aca06bcf6259d934cff"
+    },
+    {
+      "file": "lut_landscape_high.bin",
+      "entries": 35937,
+      "sha256": "51d60204d3227f746d9c5638be64169afe4d8f7b4844bc3a6b42619aad635edf"
+    },
+    {
+      "file": "lut_landscape_low.bin",
+      "entries": 35937,
+      "sha256": "1dfa6bc4135dafaaf28bbd426f1234cb6bc91701dce408af52c1032795320f7b"
+    },
+    {
+      "file": "lut_leica_monochrome_high.bin",
+      "entries": 35937,
+      "sha256": "a98f953f37bec332a19cf4218640c2ca61ee44a59138216488ec701515ceb301"
+    },
+    {
+      "file": "lut_leica_monochrome_low.bin",
+      "entries": 35937,
+      "sha256": "e5546b761524f7083c0d01f364060376b40fd903d3a4e913d0fdc22791eb36ab"
+    },
+    {
+      "file": "lut_monochrome_high.bin",
+      "entries": 35937,
+      "sha256": "db89d60047a9a00ba5501193d0b8a1c5a95a7a80d9552c03051e22db04e21529"
+    },
+    {
+      "file": "lut_monochrome_low.bin",
+      "entries": 35937,
+      "sha256": "d6258e853842df14d4941736a01990e6a36d2f9eba74a6c42160ff41093d49f9"
+    },
+    {
+      "file": "lut_natural_high.bin",
+      "entries": 35937,
+      "sha256": "423a340d3ad8989a6d5bb3e4210dd3bcd6204ef981982a6074c9aa3e419d8e76"
+    },
+    {
+      "file": "lut_natural_low.bin",
+      "entries": 35937,
+      "sha256": "2fd04da12f1fbf6b46cdbd7b93656b80185cc448e3e527bf2041ac09ebb7b63d"
+    },
+    {
+      "file": "lut_portrait_high.bin",
+      "entries": 35937,
+      "sha256": "03fe8328f5580c76a760702a5224a7b63629ed47d8ece9005c6fb1db9a9b12ec"
+    },
+    {
+      "file": "lut_portrait_low.bin",
+      "entries": 35937,
+      "sha256": "713959ca78345e569515fe0819ea73de27ba3e276116f880ec2ec9437a8dc3a3"
+    },
+    {
+      "file": "lut_standard_high.bin",
+      "entries": 35937,
+      "sha256": "55c25469a982fba57f8c6346f3b4b7e7afef056c33920def7bcf476568af2de6"
+    },
+    {
+      "file": "lut_standard_low.bin",
+      "entries": 35937,
+      "sha256": "7cec7a8e73b1843dcedad42c3936e2b570e51baecb3e510b704b39bfc6eb78fd"
+    },
+    {
+      "file": "lut_vivid_high.bin",
+      "entries": 35937,
+      "sha256": "709d98d09197078be50cfabd5060522d1a302b5cfbe949e76ef7a560f2c42824"
+    },
+    {
+      "file": "lut_vivid_low.bin",
+      "entries": 35937,
+      "sha256": "3de9de2d5888dd5fa385e0a2bfd525806ee9c152fb78759a70e8006c4347241d"
+    },
+    {
+      "file": "lut_vlog_high.bin",
+      "entries": 35937,
+      "sha256": "27f6045c83455df6d256f3e364971a812b8ef1d4ad20ecb0d0a8ac2e4b869050"
+    },
+    {
+      "file": "lut_vlog_low.bin",
+      "entries": 35937,
+      "sha256": "fea98cfc6f08ae1de89c591ad8500692c02b2dc4f52874d32747101c093eb8d3"
+    }
+  ],
+  "excluded": "Foundation file I/O and complete Swift object lifecycle; header interpretation separately statically traced"
+}

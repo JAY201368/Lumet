@@ -1,0 +1,7 @@
+{
+  "scope": "RPF level zero: original calibration outputs and GPU threshold assembly.\n\nFull resolution only. Original C++ calculation supplies four outputs; original\nhost threshold arithmetic executes with Swift access/min and powf supplied.\n",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "cases": 24,
+  "passed": true,
+  "byte_exact": true
+}

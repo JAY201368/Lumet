@@ -1,0 +1,106 @@
+{
+  "input_kind_flag_writes": 2,
+  "relative_wb_cases": 64,
+  "scope": "Execute original cnv2 host packing slices; not full Swift defaults.",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "cases": 64,
+  "fields_per_case": 15,
+  "passed": true,
+  "excluded": [
+    "Swift defaults/caller wiring",
+    "pixelMax integer-to-float conversion helper",
+    "matrices and saturation constructor"
+  ],
+  "mappings": [
+    {
+      "source_stack": "0xb18",
+      "destination_offset": 0,
+      "type": "f",
+      "name": "brightness"
+    },
+    {
+      "source_stack": "0xb1c",
+      "destination_offset": 4,
+      "type": "f",
+      "name": "wb_r"
+    },
+    {
+      "source_stack": "0xb20",
+      "destination_offset": 8,
+      "type": "f",
+      "name": "wb_b"
+    },
+    {
+      "source_stack": "0xb28",
+      "destination_offset": 12,
+      "type": "f",
+      "name": "shading_factor"
+    },
+    {
+      "source_stack": "0xb2c",
+      "destination_offset": 16,
+      "type": "f",
+      "name": "shading_angle"
+    },
+    {
+      "source_stack": "0xb30",
+      "destination_offset": 24,
+      "type": "f",
+      "name": "natural_saturation"
+    },
+    {
+      "source_stack": "0xbac",
+      "destination_offset": 44,
+      "type": "I",
+      "name": "tone_valid"
+    },
+    {
+      "source_stack": "0xbbc",
+      "destination_offset": 48,
+      "type": "I",
+      "name": "vlog_clip"
+    },
+    {
+      "source_stack": "0xa5c",
+      "destination_offset": 52,
+      "type": "I",
+      "name": "colorspace"
+    },
+    {
+      "source_stack": "0xb94",
+      "destination_offset": 56,
+      "type": "I",
+      "name": "style_valid"
+    },
+    {
+      "source_stack": "0x8a4",
+      "destination_offset": 60,
+      "type": "f",
+      "name": "pixel_max_converted"
+    },
+    {
+      "source_stack": "0xa64",
+      "destination_offset": 160,
+      "type": "I",
+      "name": "hsl_valid"
+    },
+    {
+      "source_stack": "0xa68",
+      "destination_offset": 164,
+      "type": "I",
+      "name": "split_tone_valid"
+    },
+    {
+      "source_stack": "0xb34",
+      "destination_offset": 168,
+      "type": "f",
+      "name": "hsl_limit"
+    },
+    {
+      "source_stack": "0xa6c",
+      "destination_offset": 172,
+      "type": "I",
+      "name": "ycc_valid"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "scope": "Execute original Gaussian parameter generation and 28-byte packing.",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "cases": 288,
+  "passed": true,
+  "external_math": "system expf",
+  "excluded": "Metal submission, UI defaults and upstream setting selection"
+}

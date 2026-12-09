@@ -1,0 +1,82 @@
+{
+  "scope": "Original host green-gain output/load/multiply slices, not full RAW lifecycle.\n\nSwift Double-to-Float runtime conversion is supplied as IEEE float32 conversion.\n",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "cases": [
+    {
+      "green_gain": 0.5,
+      "exposure": 0.5,
+      "brightness": 0.25
+    },
+    {
+      "green_gain": 0.5,
+      "exposure": 1.0,
+      "brightness": 0.5
+    },
+    {
+      "green_gain": 0.5,
+      "exposure": 2.0,
+      "brightness": 1.0
+    },
+    {
+      "green_gain": 0.98,
+      "exposure": 0.5,
+      "brightness": 0.49000000953674316
+    },
+    {
+      "green_gain": 0.98,
+      "exposure": 1.0,
+      "brightness": 0.9800000190734863
+    },
+    {
+      "green_gain": 0.98,
+      "exposure": 2.0,
+      "brightness": 1.9600000381469727
+    },
+    {
+      "green_gain": 1.0,
+      "exposure": 0.5,
+      "brightness": 0.5
+    },
+    {
+      "green_gain": 1.0,
+      "exposure": 1.0,
+      "brightness": 1.0
+    },
+    {
+      "green_gain": 1.0,
+      "exposure": 2.0,
+      "brightness": 2.0
+    },
+    {
+      "green_gain": 1.7,
+      "exposure": 0.5,
+      "brightness": 0.8500000238418579
+    },
+    {
+      "green_gain": 1.7,
+      "exposure": 1.0,
+      "brightness": 1.7000000476837158
+    },
+    {
+      "green_gain": 1.7,
+      "exposure": 2.0,
+      "brightness": 3.4000000953674316
+    },
+    {
+      "green_gain": 2.0,
+      "exposure": 0.5,
+      "brightness": 1.0
+    },
+    {
+      "green_gain": 2.0,
+      "exposure": 1.0,
+      "brightness": 2.0
+    },
+    {
+      "green_gain": 2.0,
+      "exposure": 2.0,
+      "brightness": 4.0
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,4112 @@
+{
+  "scope": "Original vs independent GPU Bayer chain, synthetic and real RW2 input patches.",
+  "library_sha256": "916c60283df88dcf8c0047f1db32073c8ea28995f23c12ff40253d202c40170b",
+  "chains": 192,
+  "gpu_jobs": 1344,
+  "comparisons": 672,
+  "pixels": 412896,
+  "max_code_error": 0,
+  "passed": true,
+  "files": [
+    {
+      "path": "Samples/rw2/daylight/iso100.rw2",
+      "sha256": "bf2f33175b63fc4ebfae59bd3f53bb1483eb7770196bbeed73764ade0ad12a1e"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso12800.rw2",
+      "sha256": "75782dd8e8122fdacb38c52d0224be46323242d28ced93bf344c7691470fc85a"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso1600.rw2",
+      "sha256": "060235e261c76925243b8988d6aa4532c3168397867b875e063b87a5e8052b02"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso200.rw2",
+      "sha256": "641c9ca60532cf65e28e03f84f73e1f17904e9ead7edb3df79fbdf352786c7cb"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso3200.rw2",
+      "sha256": "ad70e523cfc37d213c2b3bf735d20ef8a9a66d29e5dfe326b3abe27306ad672b"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso400.rw2",
+      "sha256": "7b682758a8692ce5cfc5147c02fc4f6f7060a3c0c44c12f741d8c39018fef532"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso6400.rw2",
+      "sha256": "7b6dec4aa49c84b8aae7f9b27a0bc249d18c2ca8c945cd0682db954babe9d9d8"
+    },
+    {
+      "path": "Samples/rw2/daylight/iso800.rw2",
+      "sha256": "f70000961947073e90332b6c04c5f2af5ee0615b23aaea36471cc9dbd07f2c1c"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso100.rw2",
+      "sha256": "8e85dbcfc5f4fc4e5c1fba254f8ae39d12cc31b6ef0c6300c87cd70250c3c643"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso12800.rw2",
+      "sha256": "517132a730807a79c218c79e3f04474c347bd211219d2cbef898504aebc245f4"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso1600.rw2",
+      "sha256": "c1ebd8abda540bea0db95a5f82b6ce149b1d0dd8f9180f4e485fc89b9b5ba5b2"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso200.rw2",
+      "sha256": "df14820d28c1173b052443719e2654540c4486115e864a59627ca223be331137"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso3200.rw2",
+      "sha256": "9e55a007079075b653c33096221c11d3cb70a3df991c266609bad0a758714355"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso400.rw2",
+      "sha256": "e3faf5be8d06a3a4e8afc427dae205a028f3d8154b2b7a28617ad3f38772c35d"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso6400.rw2",
+      "sha256": "4bb388ce92db786e361a9151e7a86355d7f0b9afc00c3cbc194a571b6b43a47d"
+    },
+    {
+      "path": "Samples/rw2/lowlight/iso800.rw2",
+      "sha256": "e6254801242107f2c57fd83b57699301d29064d10c2706d2a1ecb4c6986fb26e"
+    }
+  ],
+  "originals_unchanged": true,
+  "cases": [
+    {
+      "case": "random-1x1-0",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-0",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-0",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-0",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-0",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-0",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-0",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-0",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-0",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-0",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-0",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-0",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-1",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-1",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-1",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-1",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-1",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-1",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-1",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-1",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-1",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-1",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-1",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-1",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-2",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-2",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-2",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-2",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-2",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-2",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-2",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-2",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-2",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-2",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-2",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-2",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-3",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-3",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x1-3",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-3",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-3",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1-3",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-3",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-3",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1-3",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-3",
+      "stage": "preProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-3",
+      "stage": "firstProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1-3",
+      "stage": "secondProcess",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-1x9-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-0",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-0",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-0",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-1",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-1",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-1",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-2",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-2",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-2",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-9x1-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-3",
+      "stage": "preProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-3",
+      "stage": "firstProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1-3",
+      "stage": "secondProcess",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-0",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-0",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-0",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-0",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-0",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-0",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-0",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-0",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-0",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-0",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-0",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-0",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-1",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-1",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-1",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-1",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-1",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-1",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-1",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-1",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-1",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-1",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-1",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-1",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-2",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-2",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-2",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-2",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-2",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-2",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-2",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-2",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-2",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-2",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-2",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-2",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-3",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-3",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-2x2-3",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-3",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-3",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2-3",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-3",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-3",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2-3",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-3",
+      "stage": "preProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-3",
+      "stage": "firstProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2-3",
+      "stage": "secondProcess",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-0",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-0",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-0",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-0",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-0",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-0",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-0",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-0",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-0",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-0",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-0",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-0",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-1",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-1",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-1",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-1",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-1",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-1",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-1",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-1",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-1",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-1",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-1",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-1",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-2",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-2",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-2",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-2",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-2",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-2",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-2",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-2",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-2",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-2",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-2",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-2",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-3",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-3",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-8x8-3",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-3",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-3",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-8x8-3",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-3",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-3",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-8x8-3",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-3",
+      "stage": "preProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-3",
+      "stage": "firstProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-8x8-3",
+      "stage": "secondProcess",
+      "pixels": 64,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-0",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-0",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-0",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-0",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-0",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-0",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-0",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-0",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-0",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-0",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-0",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-0",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-1",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-1",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-1",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-1",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-1",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-1",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-1",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-1",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-1",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-1",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-1",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-1",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-2",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-2",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-2",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-2",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-2",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-2",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-2",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-2",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-2",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-2",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-2",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-2",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-3",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-3",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "random-17x19-3",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-3",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-3",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-17x19-3",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-3",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-3",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-17x19-3",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-3",
+      "stage": "preProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-3",
+      "stage": "firstProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-17x19-3",
+      "stage": "secondProcess",
+      "pixels": 323,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso100-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso12800-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso1600-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso200-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso3200-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso400-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso6400-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "daylight-iso800-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso100-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso12800-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso1600-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso200-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso3200-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso400-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso6400-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-0-0-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-2988-1988-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-0",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-0",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-0",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-0",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-1",
+      "stage": "frontEnd",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-1",
+      "stage": "preProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-1",
+      "stage": "firstProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    },
+    {
+      "case": "lowlight-iso800-5976-3976-1",
+      "stage": "secondProcess",
+      "pixels": 1024,
+      "max_code_error": 0
+    }
+  ],
+  "gpu_result": "Executed 672 original-kernel jobs and 672 independent-kernel jobs on Apple M1 Pro"
+}

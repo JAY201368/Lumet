@@ -1,0 +1,42 @@
+{
+  "scope": "Selected app instruction slices: fresh record -> NR fields -> public ABI.\n\nExecutes initial zero fields, preserved chroma/RPF values, slider arithmetic,\nnormal edit-record assembly and cnv2Metal argument loads. Swift allocation,\nasync record copying, format bypass and all-effects reset are not emulated.\nThe normal route's enabling assignment at 0x1004a1a14 is executed explicitly.\n",
+  "application_sha256": "e1b32b1649202f030a8a3a256b3b3446d518b478acf1791b51fbea024c16066a",
+  "cases": [
+    {
+      "ui": 0.0,
+      "luminance": 0,
+      "chroma": 0,
+      "rpf": 0,
+      "chroma_enabled": true
+    },
+    {
+      "ui": 10.0,
+      "luminance": 10,
+      "chroma": 0,
+      "rpf": 0,
+      "chroma_enabled": true
+    },
+    {
+      "ui": 50.0,
+      "luminance": 50,
+      "chroma": 0,
+      "rpf": 0,
+      "chroma_enabled": true
+    },
+    {
+      "ui": 75.0,
+      "luminance": 100,
+      "chroma": 0,
+      "rpf": 0,
+      "chroma_enabled": true
+    },
+    {
+      "ui": 100.0,
+      "luminance": 150,
+      "chroma": 0,
+      "rpf": 0,
+      "chroma_enabled": true
+    }
+  ],
+  "passed": true
+}

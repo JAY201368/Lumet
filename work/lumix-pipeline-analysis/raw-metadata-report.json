@@ -1,0 +1,314 @@
+{
+  "scope": "Selected metadata only; no rendered-image validation",
+  "files": [
+    {
+      "file": "outputs/mapping/daylight_ISO800_reference.rw2",
+      "bytes": 35264512,
+      "sha256": "f70000961947073e90332b6c04c5f2af5ee0615b23aaea36471cc9dbd07f2c1c",
+      "root_ifd": {
+        "0x0001 raw_version": {
+          "type": 7,
+          "count": 4,
+          "value": {
+            "hex": "30353030"
+          }
+        },
+        "0x000a raw_bits": {
+          "type": 3,
+          "count": 1,
+          "value": 14
+        },
+        "0x000e sampling_max_r": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x000f sampling_max_g": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x0010 sampling_max_b": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x0017 analog_gain": null,
+        "0x0018 digital_gain_r": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x0019 digital_gain_g": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x001a digital_gain_b": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x001c black_r": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x001d black_g": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x001e black_b": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x0024 wb_r": {
+          "type": 3,
+          "count": 1,
+          "value": 588
+        },
+        "0x0025 wb_g": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x0026 wb_b": {
+          "type": 3,
+          "count": 1,
+          "value": 353
+        },
+        "0x0037 root_iso": {
+          "type": 4,
+          "count": 1,
+          "value": 800
+        },
+        "0x0110 model": {
+          "type": 2,
+          "count": 8,
+          "value": "DC-S5M2"
+        },
+        "0x011c ctemp_position": {
+          "type": 3,
+          "count": 1,
+          "value": 1125
+        }
+      },
+      "exif_ifd": {
+        "0x8827 iso": {
+          "type": 3,
+          "count": 1,
+          "value": 800
+        },
+        "0xa001 colorspace": null
+      }
+    },
+    {
+      "file": "outputs/mapping/daylight_ISO800_NEF_to_RW2.rw2",
+      "bytes": 34340608,
+      "sha256": "e50195ae2b92f8480bb61fb5fe6e589f476f535222c93b7f12b82e7b180bc242",
+      "root_ifd": {
+        "0x0001 raw_version": {
+          "type": 7,
+          "count": 4,
+          "value": {
+            "hex": "30353030"
+          }
+        },
+        "0x000a raw_bits": {
+          "type": 3,
+          "count": 1,
+          "value": 14
+        },
+        "0x000e sampling_max_r": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x000f sampling_max_g": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x0010 sampling_max_b": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x0017 analog_gain": null,
+        "0x0018 digital_gain_r": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x0019 digital_gain_g": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x001a digital_gain_b": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x001c black_r": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x001d black_g": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x001e black_b": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x0024 wb_r": {
+          "type": 3,
+          "count": 1,
+          "value": 588
+        },
+        "0x0025 wb_g": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x0026 wb_b": {
+          "type": 3,
+          "count": 1,
+          "value": 353
+        },
+        "0x0037 root_iso": {
+          "type": 4,
+          "count": 1,
+          "value": 800
+        },
+        "0x0110 model": {
+          "type": 2,
+          "count": 8,
+          "value": "DC-S5M2"
+        },
+        "0x011c ctemp_position": {
+          "type": 3,
+          "count": 1,
+          "value": 1125
+        }
+      },
+      "exif_ifd": {
+        "0x8827 iso": {
+          "type": 3,
+          "count": 1,
+          "value": 800
+        },
+        "0xa001 colorspace": null
+      }
+    },
+    {
+      "file": "outputs/crop-fix-validation/final/JAY_3989_S5M2.RW2",
+      "bytes": 23053328,
+      "sha256": "7cac51d71edd7f60464e0d6015d79790eb36716438d582007bdcbd1d841076db",
+      "root_ifd": {
+        "0x0001 raw_version": {
+          "type": 7,
+          "count": 4,
+          "value": {
+            "hex": "30353030"
+          }
+        },
+        "0x000a raw_bits": {
+          "type": 3,
+          "count": 1,
+          "value": 14
+        },
+        "0x000e sampling_max_r": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x000f sampling_max_g": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x0010 sampling_max_b": {
+          "type": 3,
+          "count": 1,
+          "value": 16383
+        },
+        "0x0017 analog_gain": null,
+        "0x0018 digital_gain_r": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x0019 digital_gain_g": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x001a digital_gain_b": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x001c black_r": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x001d black_g": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x001e black_b": {
+          "type": 3,
+          "count": 1,
+          "value": 512
+        },
+        "0x0024 wb_r": {
+          "type": 3,
+          "count": 1,
+          "value": 526
+        },
+        "0x0025 wb_g": {
+          "type": 3,
+          "count": 1,
+          "value": 256
+        },
+        "0x0026 wb_b": {
+          "type": 3,
+          "count": 1,
+          "value": 415
+        },
+        "0x0037 root_iso": {
+          "type": 4,
+          "count": 1,
+          "value": 100
+        },
+        "0x0110 model": {
+          "type": 2,
+          "count": 8,
+          "value": "DC-S5M2"
+        },
+        "0x011c ctemp_position": {
+          "type": 3,
+          "count": 1,
+          "value": 1125
+        }
+      },
+      "exif_ifd": {
+        "0x8827 iso": {
+          "type": 3,
+          "count": 1,
+          "value": 100
+        },
+        "0xa001 colorspace": null
+      }
+    }
+  ]
+}

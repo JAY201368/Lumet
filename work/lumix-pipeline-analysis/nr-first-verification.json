@@ -1,0 +1,1259 @@
+{
+  "scope": "NR first-stage GPU comparison with explicit parameters, not full denoising.",
+  "library_sha256": "916c60283df88dcf8c0047f1db32073c8ea28995f23c12ff40253d202c40170b",
+  "jobs": 192,
+  "pixels": 79200,
+  "max_error": 0,
+  "cases": [
+    {
+      "case": "case0",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case1",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case2",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case3",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case4",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case5",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case6",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case7",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case8",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case9",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case10",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case11",
+      "pixels": 1,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case12",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case13",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case14",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case15",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case16",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case17",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case18",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case19",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case20",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case21",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case22",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case23",
+      "pixels": 1,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case24",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case25",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case26",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case27",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case28",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case29",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case30",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case31",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case32",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case33",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case34",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case35",
+      "pixels": 6,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case36",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case37",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case38",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case39",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case40",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case41",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case42",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case43",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case44",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case45",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case46",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case47",
+      "pixels": 6,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case48",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case49",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case50",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case51",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case52",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case53",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case54",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case55",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case56",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case57",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case58",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case59",
+      "pixels": 221,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case60",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case61",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case62",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case63",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case64",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case65",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case66",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case67",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case68",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case69",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case70",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case71",
+      "pixels": 221,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case72",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case73",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case74",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case75",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case76",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case77",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case78",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case79",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case80",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case81",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case82",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case83",
+      "pixels": 3072,
+      "gains": [
+        0.114,
+        0.587,
+        0.299
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case84",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case85",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case86",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case87",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 0.5,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case88",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case89",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case90",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case91",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 1.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case92",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case93",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 0,
+      "limit": 500,
+      "max_error": 0
+    },
+    {
+      "case": "case94",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 0,
+      "max_error": 0
+    },
+    {
+      "case": "case95",
+      "pixels": 3072,
+      "gains": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "gamma": 2.0,
+      "radius": 3,
+      "limit": 500,
+      "max_error": 0
+    }
+  ],
+  "tolerance": 1,
+  "passed": true
+}

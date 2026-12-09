@@ -1,0 +1,437 @@
+{
+  "scope": "Synthetic shader-stage equivalence only; not RAW/JPEG/full Lab acceptance",
+  "metallib_sha256": "916c60283df88dcf8c0047f1db32073c8ea28995f23c12ff40253d202c40170b",
+  "original_gpu_run": "Executed 61 original-kernel jobs on Apple M1 Pro",
+  "parsed_resources": 48,
+  "tone_black_excluded": true,
+  "cases": [
+    {
+      "name": "lut_709like/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_709like/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_709like/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_cinelike_d2/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_cinelike_d2/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_cinelike_d2/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_cinelike_v2/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_cinelike_v2/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_cinelike_v2/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_flat/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_flat/weight=0.5",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_flat/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_classicneo/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_classicneo/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_classicneo/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome_d/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome_d/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome_d/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome_s/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome_s/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_l_monochrome_s/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_landscape/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_landscape/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_landscape/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_leica_monochrome/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_leica_monochrome/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_leica_monochrome/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_monochrome/weight=0.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_monochrome/weight=0.5",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_monochrome/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_natural/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_natural/weight=0.5",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_natural/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_portrait/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_portrait/weight=0.5",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_portrait/weight=1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_standard/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_standard/weight=0.5",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_standard/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_vivid/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_vivid/weight=0.5",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_vivid/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_vlog/weight=0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_vlog/weight=0.5",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "lut_vlog/weight=1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "identity/bypass-other-adjustments",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "identity/vlog-clip-2952",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "identity/colorspace-2",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "identity/tone-correction",
+      "samples": 255,
+      "max_code_error": 1,
+      "tolerance": 1,
+      "passed": true
+    },
+    {
+      "name": "dual/0.0/0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/0.0/0.37",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/0.0/1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/0.37/0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/0.37/0.37",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/0.37/1.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/1.0/0.0",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/1.0/0.37",
+      "samples": 256,
+      "max_code_error": 1,
+      "tolerance": 3,
+      "passed": true
+    },
+    {
+      "name": "dual/1.0/1.0",
+      "samples": 256,
+      "max_code_error": 0,
+      "tolerance": 3,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

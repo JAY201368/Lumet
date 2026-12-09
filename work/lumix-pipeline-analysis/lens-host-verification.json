@@ -1,0 +1,189 @@
+{
+  "scope": "Execute original radial table generation with preallocated polyline storage.",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "curves": 20,
+  "samples": 2020,
+  "passed": true,
+  "cases": [
+    {
+      "coefficients": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": "0441772f66559a1c71f4559dc4405438fc9b8383ce1229139257a7fe6d7b8de9"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -500,
+        -100,
+        0,
+        0
+      ],
+      "sha256": "a308c5d693bb1891f3fcd10b9f6a61fbda15eb0d24b69fede9a0be050adcba6a"
+    },
+    {
+      "coefficients": [
+        0,
+        200,
+        0,
+        0
+      ],
+      "sha256": "2d9d25daf9d6461d9dcd0da41bf3eda7db0c81923044ea0c0a325b6dff351c9d"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    },
+    {
+      "coefficients": [
+        -1354,
+        -1547,
+        287,
+        -87
+      ],
+      "sha256": "eab67d4652318aa9c73d76175d67fb17a6632f98a5098c9181764bd8d3f59671"
+    }
+  ]
+}

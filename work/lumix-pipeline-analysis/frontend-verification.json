@@ -1,0 +1,162 @@
+{
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "library_sha256": "916c60283df88dcf8c0047f1db32073c8ea28995f23c12ff40253d202c40170b",
+  "scope": "Original strip-placement/crop instructions and GPU frontEnd; synthetic decoded Bayer only",
+  "filter_initializer_cases": 1,
+  "host_parameter_cases": 6,
+  "host_external_call": "logf supplied by macOS libSystem; max-minus-black statically traced",
+  "black_strip_cases": 6,
+  "black_pixels": 1536,
+  "crop_cases": 24,
+  "gpu_jobs": 24,
+  "gpu_pixels": 6132,
+  "max_gpu_code_error": 0,
+  "gpu_result": "Executed 24 original-kernel jobs on Apple M1 Pro",
+  "gpu_cases": [
+    {
+      "case": "0",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "1",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "2",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "3",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "4",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "5",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "6",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "7",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "8",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "9",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "10",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "11",
+      "pixels": 256,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "12",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "13",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "14",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "15",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "16",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "17",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "18",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "19",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "20",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "21",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "22",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    },
+    {
+      "case": "23",
+      "pixels": 255,
+      "max_code_error": 0,
+      "differing_pixels": 0
+    }
+  ],
+  "passed": true
+}

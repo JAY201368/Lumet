@@ -1,0 +1,256 @@
+{
+  "scope": "Verify independent sharpening prepass against installed original Metal kernel.",
+  "library_sha256": "916c60283df88dcf8c0047f1db32073c8ea28995f23c12ff40253d202c40170b",
+  "jobs": 49,
+  "pixels": 2457,
+  "max_code_error": 0,
+  "passed": true,
+  "cases": [
+    {
+      "case": "random12-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-1x1",
+      "pixels": 1,
+      "max_code_error": 0
+    },
+    {
+      "case": "random12-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-1x9",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random12-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-9x1",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random12-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-2x2",
+      "pixels": 4,
+      "max_code_error": 0
+    },
+    {
+      "case": "random12-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-3x3",
+      "pixels": 9,
+      "max_code_error": 0
+    },
+    {
+      "case": "random12-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-7x9",
+      "pixels": 63,
+      "max_code_error": 0
+    },
+    {
+      "case": "random12-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "random16-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "black-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "white-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "ramp-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "edge-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    },
+    {
+      "case": "impulse-16x16",
+      "pixels": 256,
+      "max_code_error": 0
+    }
+  ],
+  "gpu_result": "Executed 49 original-kernel jobs and 0 independent-kernel jobs on Apple M1 Pro"
+}

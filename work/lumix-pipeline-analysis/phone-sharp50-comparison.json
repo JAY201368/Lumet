@@ -1,0 +1,123 @@
+{
+  "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso800.rw2",
+  "sample_sha256": "f70000961947073e90332b6c04c5f2af5ee0615b23aaea36471cc9dbd07f2c1c",
+  "crop": {
+    "raw_height": 4008,
+    "raw_width": 6008,
+    "height": 4008,
+    "width": 6008,
+    "top_margin": 0,
+    "left_margin": 0,
+    "iheight": 4008,
+    "iwidth": 6008,
+    "pixel_aspect": 1.0,
+    "flip": 0,
+    "crop_left_margin": 4,
+    "crop_top_margin": 4,
+    "crop_width": 6000,
+    "crop_height": 4000
+  },
+  "settings": {
+    "pixel_max": 16383,
+    "brightness": 1.0,
+    "wb_r": 1.0,
+    "wb_b": 1.0,
+    "style_enabled": true
+  },
+  "black": 512,
+  "front_wb": [
+    2.296875,
+    1.37890625
+  ],
+  "clip": 0,
+  "style_table": "high",
+  "omitted": [
+    "chroma reduction",
+    "noise reduction",
+    "chromatic aberration",
+    "lens shading"
+  ],
+  "sharpness_ui": 50.0,
+  "sharpness_factor": 0.5,
+  "lens": {
+    "coefficients": [
+      -1354,
+      -1547,
+      287,
+      -87
+    ],
+    "normalization_pixels": 3606
+  },
+  "resources": {
+    "standard": {
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_standard.bin": "b7c8750f033b68af2b2a7ad9d8213e0358a75c8ded88af197ff18ec9ee0043c5",
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_standard_high.bin": "55c25469a982fba57f8c6346f3b4b7e7afef056c33920def7bcf476568af2de6"
+    },
+    "natural": {
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_natural.bin": "b87b836d4f5d9993523ce538c9bc780833559f1f75780f202a0792717062a90c",
+      "/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app/photoStyleLUT/S5M2/lut_natural_high.bin": "423a340d3ad8989a6d5bb3e4210dd3bcd6204ef981982a6074c9aa3e419d8e76"
+    }
+  },
+  "gpu": "Executed 0 original-kernel jobs and 12 independent-kernel jobs on Apple M1 Pro",
+  "comparisons": {
+    "standard": {
+      "reference": "/Users/jay/Downloads/iso800\u6807\u51c6.JPG",
+      "sha256": "70071d00fa31d938f251ed3438e0b169c006c474c2a63ff22db2cfc9a152a208",
+      "full": {
+        "mae": 4.240449905395508,
+        "rmse": 7.069779872894287,
+        "mean_bgr": [
+          -0.166720375,
+          0.43784791666666667,
+          -0.07949091666666666
+        ],
+        "p95": 13.0
+      },
+      "low_frequency": {
+        "mae": 0.7912760376930237,
+        "rmse": 1.170927882194519,
+        "mean_bgr": [
+          -0.1667352635067304,
+          0.4378138042221069,
+          -0.07949692210388183
+        ],
+        "p95": 2.232896089553833
+      },
+      "phase_shift_full_pixels": [
+        -0.004307216253891966,
+        0.0028027930516145716
+      ],
+      "phase_response": 1.0002995285949707
+    },
+    "natural": {
+      "reference": "/Users/jay/Downloads/iso800\u81ea\u7136.JPG",
+      "sha256": "9c812a876fdcb3827147d75937556e54efe335cd5700db05e552880a1b57e618",
+      "full": {
+        "mae": 4.010176181793213,
+        "rmse": 6.673095703125,
+        "mean_bgr": [
+          -0.15008120833333333,
+          0.403730625,
+          -0.23071154166666666
+        ],
+        "p95": 12.0
+      },
+      "low_frequency": {
+        "mae": 0.7906403541564941,
+        "rmse": 1.1634739637374878,
+        "mean_bgr": [
+          -0.15010442632102966,
+          0.4036950391022364,
+          -0.23074745567099253
+        ],
+        "p95": 2.1569838523864746
+      },
+      "phase_shift_full_pixels": [
+        -0.00466784248874319,
+        -0.0030452880907887447
+      ],
+      "phase_response": 1.0003319955724082
+    }
+  },
+  "original_unchanged": true
+}

@@ -1,0 +1,254 @@
+{
+  "scope": "Original CA table arithmetic against independent metadata implementation.\n\nSupplied active rectangle; TIFF reading and camera-specific rectangle excluded.\nOriginal polyline routines execute; storage allocation uses bounded buffers.\n",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "cases": [
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso100.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso100.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso100.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso12800.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso12800.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso12800.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso1600.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso1600.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso1600.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso200.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso200.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso200.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso3200.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso3200.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso3200.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso400.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso400.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso400.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso6400.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso6400.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso6400.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso800.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso800.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/daylight/iso800.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso100.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso100.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso100.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso12800.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso12800.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso12800.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso1600.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso1600.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso1600.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso200.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso200.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso200.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso3200.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso3200.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso3200.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso400.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso400.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso400.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso6400.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso6400.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso6400.rw2",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso800.rw2",
+      "width": 6000,
+      "height": 4000
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso800.rw2",
+      "width": 6008,
+      "height": 4008
+    },
+    {
+      "sample": "/Users/jay/Desktop/SE/\u8bfe\u9898/zf2lumix/Samples/rw2/lowlight/iso800.rw2",
+      "width": 0,
+      "height": 0
+    }
+  ],
+  "s5m2_camera_id": 100,
+  "invalid_active_fallback": [
+    6008,
+    4008
+  ],
+  "tables": 96,
+  "values": 98304,
+  "passed": true
+}

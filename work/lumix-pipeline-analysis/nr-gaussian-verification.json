@@ -1,0 +1,8 @@
+{
+  "scope": "Verify positive-sigma NR Gaussian size, weight and normalization arithmetic.\n\nExecute original size helper and original per-element arithmetic slices; supply\nSwift scalar conversions and system pow only. Swift array iteration/allocation\nis replaced with explicit row-major iteration; no Metal or UI routing covered.\n",
+  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
+  "cases": 13,
+  "weights": 5693,
+  "byte_exact": true,
+  "passed": true
+}
