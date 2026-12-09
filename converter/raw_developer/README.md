@@ -64,4 +64,4 @@ Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZW
 
 2026-11-01 的 ISO800 标准/自然手机对照中，质量 95 JPG 的全幅 RGB 平均绝对误差分别为 2.36 和 2.33。2026-12-09 调整镜头顺序与量化后，同一 RW2 和手机参考的全幅 RGB MAE / RMSE 分别降至 1.450 / 2.083（标准）和 1.388 / 2.002（自然）。两张导出均为 6000×4000 sRGB JPEG。镜头有效矩形在其他输入上的行为，以及更多格调、ISO 和场景的手机对照仍待验证。
 
-完整证据见 [手机对照报告](../../docs/research/lumix-phone-reference-2026-11-01.md)。原厂资源与派生校准数据的来源边界见 [第三方声明](../THIRD_PARTY_NOTICES.md)。
+原厂资源与派生校准数据的来源边界见 [第三方声明](../THIRD_PARTY_NOTICES.md)。

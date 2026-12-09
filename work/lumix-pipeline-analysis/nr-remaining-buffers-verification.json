@@ -1,8 +1,0 @@
-{
-  "scope": "Verify second/fifth host buffer assembly for explicit upstream parameters.\n\nOriginal Gaussian generation is separately verified. Skip allocation and Metal;\nexecute packing plus second-stage caller-maximum overwrite. UI routing, gain\nmatrix construction, RPF and absMax calculation are outside this check.\n",
-  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
-  "cases": 36,
-  "buffers_per_case": 2,
-  "byte_exact": true,
-  "passed": true
-}

@@ -186,43 +186,6 @@ class ConverterTests(unittest.TestCase):
   encoded=np.rint(255*np.where(linear<=.0031308,12.92*linear,1.055*linear**(1/2.4)-.055))
   np.testing.assert_allclose(np.asarray(browsing_preview(a,crop,wb)),encoded,atol=1,rtol=0)
 
- @unittest.skipUnless((HOME.parent/'work/mapping/patch_samples.json').is_file(),'local measured charts required')
- def test_measured_profiles_and_colorchecker_accuracy(self):
-  from prepare_assets import build_profiles
-  self.assertEqual(PROFILES,build_profiles())
-  for scene,expected in [('daylight',[2.035,1,1.103]),('lowlight',[1.040,1,2.375])]:
-   wb=np.array([item['source_wb'] for item in PROFILES['scenes'][scene].values()])
-   np.testing.assert_allclose(np.median(wb,axis=0),expected,rtol=.01)
-   self.assertLess(np.abs(wb/np.median(wb,axis=0)-1).max(),.01)
-  try:
-   from skimage.color import rgb2lab,deltaE_ciede2000
-  except ImportError:self.skipTest('optional scikit-image required for chart colorimetry')
-  from raw_developer.backend import DEFAULT_BUNDLE,_style_paths
-  from raw_developer.reference_raw_state import style_weight
-  from raw_developer.reference_style import apply_style,read_psl1
-  samples=json.loads((HOME.parent/'work/mapping/patch_samples.json').read_text())
-  for style in ('standard','natural','vivid','portrait'):
-   gamma,low,high=(np.array(read_psl1(p).values) for p in _style_paths(DEFAULT_BUNDLE,style))
-   def styled(rgb,wb):
-    weight=style_weight(ctemp_tag=estimate_ctemp_position(wb))[1]
-    cube=(1-weight)*low+weight*high
-    return rgb2lab(np.array([apply_style(row,gamma,cube) for row in rgb*wb/wb[1]]))
-   for scene,isos in [('daylight',(100,200,400,800,1600)),('lowlight',(100,400,800))]:
-    for iso in isos:
-     with self.subTest(style=style,scene=scene,iso=iso):
-      item=PROFILES['scenes'][scene][str(iso)]
-      x,y=(np.array([v['mean'] for v in samples[f'{k}_{scene}_{iso}']['chart']]) for k in ('nef','rw2'))
-      matrix,wb,*_=choose_profile(iso,item['source_wb'])
-      # Patch means use /16384. Match the measured exposure removed from the matrix.
-      prediction=apply_highlight_rolloff(x*16384,matrix)/16383
-      reference=y*(16384/16383)/item['measured_green_gain']
-      errors=deltaE_ciede2000(styled(prediction,wb),styled(reference,np.array(item['target_wb'])))
-      self.assertLess(np.median(errors),.4)
-      white=apply_highlight_rolloff(np.full((1,3),15375),matrix).clip(0,15871)
-      for exposure in (1.,.5):
-       self.assertLess(deltaE_ciede2000(styled(white*exposure/16383,wb),
-                       styled(np.full((1,3),15871*exposure/16383),wb)).item(),.5)
-
  @unittest.skipUnless(encoder_path(HOME).exists(),'compile the native encoder first')
  def test_legacy_bitstream_and_lookahead(self):
   with tempfile.TemporaryDirectory() as directory:

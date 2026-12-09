@@ -30,20 +30,17 @@ NEF → RW2 的运行数据已补齐。`template_assets.py` 保留格式签名�
 
 | 责任 | 当前代码 |
 | --- | --- |
-| 桌面入口（默认启动 Studio；`--legacy-tk` 保留旧 Tk 界面、`--cli` 与 `--self-test`） | `converter/app.py` |
+| 桌面入口（启动 Studio，`--cli` 与 `--self-test`） | `converter/app.py` |
 | Studio 原生 macOS 壳（`pywebview` WKWebView、原生对话框/拖放、安全退出） | `converter/studio_app.py` |
 | Studio 暗房 WebGL2 前端（单图调色/分屏/网格检片/LUT 库/批次报告） | `converter/web/` |
 | Studio 本地 HTTP/SSE、队列撤销、逐张导出与停止 | `converter/studio_server.py` |
 | Studio 格调包、线性预览纹理与 CPU 颜色对照 | `converter/raw_developer/preview.py` |
 | Studio 托管 LUT、预设与设置 | `converter/studio_store.py` |
-| 胶片选中/滚动、缩略图、单步撤销移除 | `converter/filmstrip.py` |
-| 记录/详情共用页面、纸面动作、玻璃背景与底层重绘 | `converter/batch_card.py` |
-| 材质、LCD、旋钮、实体键与原生窗口装饰 | `retro_ui.py`、`camera_controls.py`、`window_chrome.py`（均在 `converter/`） |
 | 校准/白平衡、裁切、编码调度、回读、原片哈希和安全发布 | `converter/converter.py` |
 | RW2 元数据、裁切字段、预览与文件组装 | `converter/rw2.py`、`encode_pana8.cpp` |
 | 系统工具和路径差异、诊断、平台打包 | `platform_support.py`、`diagnostics.py`、两个 `.spec`、`windows/`（均在 `converter/`） |
 
-离线运行使用随附的 profiles/templates；`prepare_assets.py` 是依赖原始实验目录的一次性来源脚本，不是日常构建前置条件。校准研究脚本和数据仍留在 `work/mapping/`、`work/lab-round1/` 及 `work/`，因为脚本间和资产来源仍引用这些路径；不因归档文档移动它们。
+离线运行使用随附的 profiles/templates；`prepare_assets.py` 是依赖原始色卡拟合数据的一次性来源脚本，不是日常构建前置条件。本地历史研究脚本与过程文档已于 2026-12-10 清理（保留 Git 历史与 `work/venv/` 运行环境）。
 
 2026-12-09 源码验证使用 profiles 2.0.0。M1 Pro 上，指定的五张全幅 NEF 转换、回读和发布耗时 1.11–1.20 秒，方片为 0.82 秒。六份输出各回读 24,080,064 个样本，差异为零；Studio 从原片与对应 RW2 生成的缩略预览纹理逐字节相同。JPEG-only 路径生成了 6000×4000 成片。
 
@@ -51,8 +48,8 @@ NEF → RW2 的运行数据已补齐。`template_assets.py` 保留格式签名�
 
 ## 关键决策与证据边界
 
-- 采用既有颜色映射可推广的工作假设，不要求重新采样才使用工具，也不把假设写成实测结论。2026-10-16 的 Lab 结果仅覆盖四张 ISO800 STD 导出、相同显影设置；不能推广为所有 Photo Style、新光源或新元数据路径均通过。依据：[mapping 历史进度](archive/mapping-progress-2026-10-16-to-20.md)。
-- RAW 裁切使用 1:1 原生像素和偶数 Bayer 对齐，保留 6008×4008 编码外壳；Sensor*Border、Crop*、MakerNote 尺寸、JPEG 预览须一致。不能用伸缩方形图片来替代裁切。依据：`converter.crop_geometry`、`rw2.prepare_metadata` 与 [裁切历史记录](archive/converter-progress-2026-10-16-to-20.md)。
+- 采用既有颜色映射可推广的工作假设，不要求重新采样才使用工具，也不把假设写成实测结论。2026-10-16 的 Lab 结果仅覆盖四张 ISO800 STD 导出、相同显影设置；不能推广为所有 Photo Style、新光源或新元数据路径均通过。
+- RAW 裁切使用 1:1 原生像素和偶数 Bayer 对齐，保留 6008×4008 编码外壳；Sensor*Border、Crop*、MakerNote 尺寸、JPEG 预览须一致。不能用伸缩方形图片来替代裁切。依据：`converter.crop_geometry`、`rw2.prepare_metadata`。
 - 原片不修改；输出不覆盖同名文件，使用同文件系统临时文件和硬链接发布，校验原片哈希并对最终组装文件执行一次全样本、白平衡及裁切回读。不支持硬链接的输出盘不能满足当前发布方式。
 - 公开文件以 `release/manifest.json` 为准：只纳入清理且固定哈希的兼容模板，不发布原始供体数据或原厂软件资源；第三方组件保留原许可。来源与范围见 [声明与 licenses](../converter/THIRD_PARTY_NOTICES.md)。
 
@@ -61,7 +58,7 @@ NEF → RW2 的运行数据已补齐。`template_assets.py` 保留格式签名�
 | 事项 | 现有证据及解除条件 |
 | --- | --- |
 | Windows x64 成品 | 现存源码、构建与验证脚本；仓库记录未证明 EXE 实机完成。需在 Windows 构建、启动并带真实 NEF 运行验证。详见 [WINDOWS.md](../converter/WINDOWS.md) |
-| 新裁切在 LUMIX Lab 的渲染 | 历史 LibRaw/Adobe 裁切与像素校验记录在 `converter/crop-validation.json`、`adobe_verification.json`；当时 Lab 因认证错误无法启动。需 Lab 恢复后实际导入/渲染裁切输出 |
+| 新裁切在 LUMIX Lab 的渲染 | 历史 LibRaw/Adobe 裁切与像素校验已通过，但当时 Lab 因认证错误无法启动。需 Lab 恢复后实际导入/渲染裁切输出 |
 | 新 WB 推断、自动光源插值、元数据/默认镜头路径的 Lab 效果 | 本地检查不替代 Lab 验收；需对应路径实测后才能扩大兼容性声明。更多 Photo Style、新光源、细节/噪声仍属证据缺口，不自动启动新拟合工作 |
 | 最新全窗登记页的原生鼠标验收 | 2026-10-20 记录有源码/包截图及键盘操作，但鼠标落在窗口外，未计按钮验收；2026-10-19 的真实收起点击仅覆盖当时版本。需交互验收时核对实际接收控件和画面 |
 | 构建与正在运行的版本 | 2026-11-16 公开下载包的构建与检查见上方发布记录；本轮截图来自单独启动的源码进程，其他历史安装包与进程版本继续独立核实 |
@@ -80,7 +77,7 @@ Stage 2 P2 将恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射接入
 
 ## Zf2Lumix Studio 桌面前端（2026-12-09）
 
-`converter/app.py` 默认启动全新 Studio（`converter/studio_app.py` + `converter/web/`），旧 Tk 界面保留于 `--legacy-tk`。采用“暗房中性深灰画布 + 克制复古仪器控件”架构，通过 `pywebview 6.2.1`（WKWebView）与本地 Token 鉴权 HTTP/SSE 服务运行：
+`converter/app.py` 启动 Studio（`converter/studio_app.py` + `converter/web/`；旧版 Tk 界面及 `--legacy-tk` 已于 2026-12-10 移除）。采用“暗房中性深灰画布 + 克制复古仪器控件”架构，通过 `pywebview 6.2.1`（WKWebView）与本地 Token 鉴权 HTTP/SSE 服务运行：
 - 支持导入 NEF 与 S5M2 RW2（文件、文件夹、原生 Finder 拖放），提供单图调色与网格检片视图（网格视图下自动收起底部重复胶片缩略图带，仅保留状态与操作栏）。
 - WebGL2 基于 `RGBA16F` 线性 RAW 预览与 `1089×33` `RGBA32F` 手动三线性查找实现 60fps 实时预览：16 种 S5M2 格调、0–2 层 33³ `.cube` LUT 及独立浓度、曝光（±3 EV）、白平衡（色温/色调）、按住对比原图与拖拽分屏对比；全尺寸六段降噪与锐化于导出时在 Metal GPU 执行。
 - 支持本地持久化 33³ LUT 库（单文件/文件夹导入、严格校验逐条报错、收藏、重命名、移除）与组合预设（格调+LUT 或全参数），支持单张微调、应用到选中/同步到全部及撤销同步，清空与导出中安全停止均采用警告色阳刻转阴刻原地二次确认（3.5s / Esc 自动复位）。
@@ -88,8 +85,8 @@ Stage 2 P2 将恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射接入
 - 本轮验证：98 项全套测试通过；`impeccable detect` 对 `converter/web/` 0 告警；真实 `1400×900` 浏览器验收通过单图分屏、双 LUT 实时渲染、同步到全部、清空确认/Esc 复位、网格视图与毛玻璃 LUT 库；真实 24MP 竖幅 NEF 经 `StudioSession` 端到端导出 `自然 + 双 LUT + EV/WB` 4000×6000 sRGB JPG 通过（9.89s，临时 RW2 自动清理）。
 - 2026-12-09 整包重建与验收：已使用 `work/venv`（PyInstaller 6.22.3）按 `converter/Zf2Lumix.spec` 重建 `converter/dist/Zf2Lumix.app`（arm64，222 MB，内置最新 `encode_pana8`、`raw-developer-runner`、`wb-calibration.json`、全部 Metal 着色器与 `web/` 前端），`/Users/jay/Applications/Zf2Lumix.app` 软链指向该构建。成品独立通过 `codesign --verify --deep --strict`、`--self-test`、无 `PYTHONPATH` 启动 Studio HTTP 服务、NEF/RW2 预览及真实 `jpg_only` Metal 导出（6000×4000 sRGB ICC，2.86s，无中间 RW2 落盘）；已清理 `converter/build`、`converter/dist/Zf2Lumix`、`work/windows-wheels` 及 `outputs/` 下旧构建/历史验证目录（保留原片、模板备份、`outputs/github-release`、历史对照报告与测试夹具 `iso800_S5M2.RW2`），清理后 74 项测试与 `stage_release.py` 371 文件校验全部通过。源码运行入口仍为 `PYTHONPATH=converter work/venv/bin/python converter/app.py`；桌面窗口交互点击验收仍待实机打开 `.app` 复核。
 
-证据入口：[手机参考及后端对照](research/lumix-phone-reference-2026-11-01.md)、[独立 GPU 与资源装载](research/lumix-independent-gpu-2026-10-31.md)。此前的逐阶段研究记录描述对应时间点，当前实现以上述后端源码与说明为准。
+当前实现以上述后端源码与 [RAW 显影说明](../converter/raw_developer/README.md) 为准。
 
 ## 读取与维护
 
-默认从根入口、MEMORY、本文件及相关源码开始；按需读产品说明和经验。历史不批量载入。具体定位见 [归档说明](archive/README.md)。后续直接更新当前知识与开放事项；普通成功日志无需追加永久进度。此处未配置工具级全局搜索排除，检索时应显式限定当前文档与 `converter/` 源码，并排除其中的 `PROGRESS.md`、vendor、licenses、build、dist。
+默认从根入口、MEMORY、本文件及相关源码开始；按需读产品说明。后续直接更新当前知识与开放事项；普通成功日志无需追加永久进度。检索时显式限定当前文档与 `converter/` 源码，并排除其中的 vendor、licenses、build、dist。

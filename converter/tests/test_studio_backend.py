@@ -14,9 +14,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import cv2
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
 
 import converter
 from jpeg_export import export_jpeg
@@ -33,13 +32,9 @@ from raw_developer.reference_wb import DEFAULT_S5M2_AS_SHOT_WB, s5m2_wb_calc
 from studio_server import JPEG_STAGES, StudioServer, StudioSession, collect_studio_inputs, default_recipe
 from studio_store import StudioStore, resolve_lut_name
 
-NEF = converter.HOME / 'test-input/测试 竖幅 ISO640.NEF'
-ASSETS = converter.HOME.parent / 'outputs/raw-developer-check-2026-11-01'
-RW2 = ASSETS / 'neutral-fixed/iso800_S5M2.RW2'
 STYLES_DIR = DEFAULT_BUNDLE / 'photoStyleLUT/S5M2'
 NATIVE_RW2 = converter.HOME.parent / 'Samples/rw2/daylight/iso800.rw2'
 DAYLIGHT_NEF = converter.HOME.parent / 'Samples/nef/daylight/iso800.nef'
-PHONE_REFERENCE = Path('/Users/jay/Downloads/iso800标准.JPG')
 
 
 def make_cube(path, title='交换通道'):
@@ -319,44 +314,46 @@ class PreviewTests(TempCase):
             self.assertEqual(before[key], after[key])
         self.assertFalse(engine.style_pack('standard', iso=before['iso'])[0]['tone_enabled'])
 
-    @unittest.skipUnless(NEF.is_file(), 'local portrait NEF required')
+    @unittest.skipUnless(DAYLIGHT_NEF.is_file(), 'local daylight NEF sample required')
     def test_real_nef_timing_cache_and_metadata(self):
         engine = PreviewEngine(max_full_cache=1, max_thumb_cache=1)
+        invalid = self.root / 'invalid.NEF'
+        invalid.write_bytes(b'not a valid nef file')
         with patch('converter.metadata', wraps=converter.metadata) as metadata:
             start = time.perf_counter()
-            summary = engine.inspect_photo_meta(NEF)
-            meta, full = engine.preview_base(NEF)
+            summary = engine.inspect_photo_meta(DAYLIGHT_NEF)
+            meta, full = engine.preview_base(DAYLIGHT_NEF)
             elapsed = time.perf_counter()-start
             with ThreadPoolExecutor(4) as pool:
-                hits = list(pool.map(lambda _: engine.preview_base(NEF), range(4)))
+                hits = list(pool.map(lambda _: engine.preview_base(DAYLIGHT_NEF), range(4)))
             self.assertTrue(all(hit[1] is full for hit in hits))
             self.assertEqual(summary, meta['exif'])
             meta['exif']['iso'] = -1
-            self.assertEqual(engine.inspect_photo_meta(NEF)['iso'], 640)
-            thumb, small = engine.preview_base(NEF, size='thumb')
+            self.assertEqual(engine.inspect_photo_meta(DAYLIGHT_NEF)['iso'], 800)
+            thumb, small = engine.preview_base(DAYLIGHT_NEF, size='thumb')
             self.assertEqual(metadata.call_count, 1)
-        self.assertEqual((meta['width'], meta['height'], meta['orientation']), (1024, 1536, 6))
-        self.assertEqual(meta['output_size'], [4000, 6000])
-        self.assertEqual(thumb['height'], 340)
-        self.assertEqual(len(small), thumb['width']*340*8)
-        rgba = np.frombuffer(full, '<f2').reshape(1536, 1024, 4)
+        self.assertEqual((meta['width'], meta['height'], meta['orientation']), (1536, 1024, 1))
+        self.assertEqual(meta['output_size'], [6000, 4000])
+        self.assertEqual(thumb['width'], 340)
+        self.assertEqual(len(small), 340*thumb['height']*8)
+        rgba = np.frombuffer(full, '<f2').reshape(1024, 1536, 4)
         self.assertTrue(np.isfinite(rgba).all())
         self.assertTrue((rgba[..., 3] == 1).all())
-        self.assertGreater(rgba[..., :3].max(), 1)
-        print(f'\nPortrait RAW metadata + full preview: {elapsed:.3f}s, cache reused the original texture.')
+        self.assertGreater(rgba[..., :3].max(), 0.5)
+        print(f'\nDaylight RAW metadata + full preview: {elapsed:.3f}s, cache reused the original texture.')
         for args in ({'profile': 'bad'}, {'size': 'tiny'}):
             with self.assertRaises(ValueError):
-                engine.preview_base(NEF, **args)
+                engine.preview_base(DAYLIGHT_NEF, **args)
         with self.assertRaises(ValueError):
-            engine.preview_base(NEF.parent/'invalid.NEF')
+            engine.preview_base(invalid)
 
-    @unittest.skipUnless(RW2.is_file(), 'local S5M2 RW2 fixture required')
+    @unittest.skipUnless(NATIVE_RW2.is_file(), 'local native S5M2 RW2 sample required')
     def test_real_rw2(self):
         engine = PreviewEngine()
         with patch('raw_developer.preview.inspect', wraps=__import__(
                 'raw_developer.inspect_raw_metadata', fromlist=['inspect']).inspect) as inspect_raw:
-            exif = engine.inspect_photo_meta(RW2)
-            meta, texture = engine.preview_base(RW2, size='thumb')
+            exif = engine.inspect_photo_meta(NATIVE_RW2)
+            meta, texture = engine.preview_base(NATIVE_RW2, size='thumb')
             self.assertEqual(inspect_raw.call_count, 1)
         self.assertEqual(exif['camera'], 'DC-S5M2')
         self.assertEqual(meta['source_style'], 1)
@@ -369,14 +366,6 @@ class PreviewTests(TempCase):
         meta, texture = engine.preview_base(NATIVE_RW2, size='full')
         self.assertIs(meta['lens_corrected'], True)
         self.assertEqual(meta['as_shot_wb'], [588/256, 353/256])
-        if PHONE_REFERENCE.is_file():
-            style, tables = engine.style_pack('standard', iso=meta['iso'], source_style=meta['source_style'])
-            actual = render_preview_cpu_rgb8(meta, texture, style, tables)
-            with Image.open(PHONE_REFERENCE) as image:
-                ref = np.asarray(ImageOps.exif_transpose(image).convert('RGB'))
-            ref = cv2.resize(ref, (meta['width'], meta['height']), interpolation=cv2.INTER_AREA)
-            mae = np.abs(actual.astype(np.int16) - ref).mean()
-            self.assertLess(mae, 6.0)
 
     def test_lateral_ca_resamples_red_and_blue_around_the_green_grid(self):
         mosaic = np.broadcast_to(np.arange(16, dtype=np.uint16) * 16, (16, 16))
@@ -395,10 +384,10 @@ class PreviewTests(TempCase):
             neutral = _rw2_lens_quad_preview(mosaic, crop, 0, (4, 4), None, bytes(ca))
         np.testing.assert_array_equal(neutral[0, 0], [40, 40, 40])
 
-    @unittest.skipUnless(NEF.is_file(), 'local NEF required')
+    @unittest.skipUnless(DAYLIGHT_NEF.is_file(), 'local daylight NEF sample required')
     def test_real_texture_color_parity_two_luts(self):
         engine = PreviewEngine()
-        meta, base = engine.preview_base(NEF, size='thumb')
+        meta, base = engine.preview_base(DAYLIGHT_NEF, size='thumb')
         # Select actual texture samples across the frame for the scalar oracle.
         samples = np.frombuffer(base, '<f2').reshape(-1, 4)[::1171][:48]
         meta.update(width=len(samples), height=1)
@@ -741,16 +730,16 @@ class ServerTests(TempCase):
                 self.assertIsNone(p['recipe']['lut2_id'])
         self.assertTrue(cube.is_file())
 
-    @unittest.skipUnless(NEF.is_file(), 'local NEF required')
+    @unittest.skipUnless(DAYLIGHT_NEF.is_file(), 'local daylight NEF sample required')
     def test_binary_streams_settings_and_missing_resources(self):
-        photo = self.session.import_paths([NEF])['added'][0]
+        photo = self.session.import_paths([DAYLIGHT_NEF])['added'][0]
         path = '/api/photo/'+photo['id']
         headers, data = self.call('GET', path+'/preview?profile=daylight&size=thumb')
         self.assertEqual(len(data), int(headers['X-Width'])*int(headers['X-Height'])*8)
         self.assertEqual(headers['X-Source-Kind'], 'nef')
-        self.assertEqual(headers['X-Output-Height'], '6000')
+        self.assertEqual(headers['X-Output-Height'], '4000')
         meta = self.call('GET', path+'/meta?profile=daylight')
-        self.assertEqual(meta['exif']['iso'], 640)
+        self.assertEqual(meta['exif']['iso'], 800)
         self.assertEqual(headers['X-As-Shot-Wb'], ','.join(f'{v:.10g}' for v in meta['as_shot_wb']))
         self.assertEqual(headers['X-As-Shot-Kelvin'], f"{meta['as_shot_kelvin']:.6f}")
         self.assertEqual(headers['X-As-Shot-Dbb'], f"{meta['as_shot_dbb']:.8f}")

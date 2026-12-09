@@ -1,9 +1,0 @@
-{
-  "scope": "Verify fixed forward gains and host luminance/absMax threshold arithmetic.\n\nRuns original gain construction, threshold helper and final threshold assembly.\nInverse matrix, RPF and UI routing remain outside this check.\n",
-  "framework_sha256": "73eacb857a1c722226a1e1ff8c7c6af5b6535e4e64d0e363a1a6236a081fadc6",
-  "gain_cases": 3,
-  "luminance_cases": 32,
-  "threshold_cases": 24,
-  "byte_exact": true,
-  "passed": true
-}
