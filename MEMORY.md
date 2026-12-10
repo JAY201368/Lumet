@@ -17,5 +17,5 @@
 - 用户已接受“颜色映射可推广”为工作假设，不代表已有跨场景实测证据；没有新需求或输入，不重启拟合。2026-12-09 起使用 v2 实测 ISO 800 矩阵，历史 400/1600 插值记录仅适用于 v1 校准。
 - 桌面版固定 neutral 镜头策略，不套用模板畸变和暗角；命令行仍有 template 选项。
 - 2026-12-09 起 `converter/app.py` 启动新版 Studio（`pywebview` + 暗房 WebGL2 前端，支持 NEF/RW2 文件/文件夹/拖放导入、16 种 S5M2 格调、双层 33³ LUT 实时预览与持久化库、曝光/白平衡微调、单张与批量同步、三种输出形态、清空/停止原地二次确认与完成当前张后安全停止）；2026-12-10 已移除旧红木胶片 Tk 界面（`--legacy-tk`）及其源码与测试。
-- 2026-12-10 已将跨品牌 RAW 转换与松下原厂管线显影彻底解耦为仓内三层架构：`lumix_raw_contract.py`（纯数据契约 `LumixRawFrame` 与共用纯函数）、`raw_converter/`（来源相机适配器 × 目标松下规格/RW2 容器 × 插件化色彩映射策略，零依赖显影层）、`raw_developer/`（多松下机型注册表 + 纯松下 RW2/帧显影与预览，零依赖转换层）及 `workflow.py`（唯一组合编排层与 Studio 后端/前端接入点）；`converter.py` / `rw2.py` 保留薄兼容门面。
+- 2026-12-10 已将跨品牌 RAW 转换与松下原厂管线显影彻底解耦为仓内三层架构：`lumix_raw_contract.py`（纯数据契约 `LumixRawFrame` 与共用纯函数）、`raw_converter/`（来源相机适配器 × 目标松下规格/RW2 容器/`Rw2TemplateProvider` 模板接口 × 插件化色彩映射策略，零依赖显影层；S5M2 目标规格与 16 组模板归属至 `converter/assets/targets/DC-S5M2/`）、`raw_developer/`（多松下机型注册表 + 纯松下 RW2/帧显影与预览，零依赖转换层）及 `workflow.py`（唯一组合编排层与 Studio 后端/前端接入点）；`converter.py` / `rw2.py` 保留薄兼容门面。
 - 源码、磁盘上的构建产物、正在运行的进程分别核实；历史的 `~/Applications` 链接与启动状态不能当作当前事实。用户已有导入批次时，不为更新包强制退出。

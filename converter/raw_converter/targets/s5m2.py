@@ -1,5 +1,5 @@
-from functools import lru_cache
-import zlib
+import json
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -7,10 +7,11 @@ from PIL import Image
 import rawpy
 
 from lumix_raw_contract import SensorCrop, kelvin_position
-from ..assets_loader import HOME, load_profile
-from ..models import TemplateRenderTags, CodecParameters
+from ..assets_loader import HOME
+from ..models import CodecParameters
 from . import rw2_container as container
 from .base import TargetLumixSpec, TargetLumixWriter
+from .templates import Rw2TemplateProvider, S5M2TemplateProvider, S5M2_ASSETS
 
 XYZ_TO_SRGB = np.array([[3.2404542, -1.5371385, -.4985314], [-.969266, 1.8760108, .041556],
                         [.0556434, -.2040259, 1.0572252]])
@@ -41,10 +42,17 @@ def verify_crop(size, crop):
 
 
 class S5M2Rw2Writer(TargetLumixWriter):
-    def __init__(self, profile_path=HOME/'assets/profiles.json'):
-        xyz = np.asarray(load_profile(profile_path)['s5m2_xyz_to_cam'])
-        self.spec = TargetLumixSpec('DC-S5M2', 'S5M2', 'S5M2', (6008, 4008), (6000, 4000),
-                                    (4, 4), 'RGGB', 14, 512, 16383, 15871, xyz)
+    def __init__(self, *, spec_path: Path | None = None, template_provider: Rw2TemplateProvider | None = None,
+                 home: Path | None = None):
+        path = spec_path or Path(home or HOME)/S5M2_ASSETS/'spec.json'
+        fields = json.loads(path.read_text(encoding='utf-8'))
+        iso_anchors = tuple(fields.pop('iso_anchors'))
+        for key in ('coded_size', 'active_max_size', 'active_inset'):
+            fields[key] = tuple(fields[key])
+        xyz = fields['xyz_to_cam'] = np.asarray(fields['xyz_to_cam'])
+        self.spec = TargetLumixSpec(**fields)
+        self.template_provider = (template_provider if template_provider is not None
+                                  else S5M2TemplateProvider(home=home, iso_anchors=iso_anchors))
         self.cam_to_xyz = np.linalg.inv(xyz)
         self.cam_to_srgb = XYZ_TO_SRGB @ self.cam_to_xyz
         self.cam_to_srgb /= self.cam_to_srgb.sum(axis=1, keepdims=True)
@@ -72,18 +80,6 @@ class S5M2Rw2Writer(TargetLumixWriter):
         linear = self.cam_to_srgb*(np.asarray(wb)/wb[1])*(4095./self.spec.target_ceiling)
         affine = np.column_stack((linear, -self.spec.pedestal*linear.sum(axis=1))).astype(np.float32)
         return Image.fromarray(cv2.LUT(cv2.transform(rgb, affine), SRGB_LUT))
-
-    def load_template(self, template_id, template_dir):
-        return tuple(bytearray(zlib.decompress((template_dir/f'{template_id}.{part}.z').read_bytes()))
-                     for part in ('prefix', 'exif'))
-
-    @staticmethod
-    @lru_cache(maxsize=32)
-    def read_render_tags(template_id, template_dir):
-        tags = container.root(zlib.decompress((template_dir/f'{template_id}.prefix.z').read_bytes()))
-        return TemplateRenderTags(tuple(tags.get(i) for i in (24, 25, 26)),
-                                  tuple(tags.get(i) for i in (14, 15, 16)),
-                                  tags.get(0x27) if 0x27 in tags.tags else None)
 
     def prepare_metadata(self, prefix, app, exif, wb, lens_policy, crop, ctemp_position, *, default_lens_name):
         container.prepare_metadata(prefix, app, exif, wb, lens_policy, crop, ctemp_position,

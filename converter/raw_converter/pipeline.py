@@ -21,6 +21,7 @@ from .models import (CONVERTER_NAME, VERSION, ConversionOptions, ConversionPairS
 from .registry import default_registry
 from .sources.base import SourceCameraAdapter
 from .targets.base import TargetLumixWriter
+from .targets.templates import TemplateContext
 from .mappers.base import ColorMapperStrategy
 
 
@@ -70,6 +71,7 @@ class _Conversion:
     info: SourceRawInfo
     geometry: CropGeometry
     plan: MappingPlan
+    template_id: str
 
     def audit(self, options, mapped):
         crop = self.geometry.output_crop
@@ -78,7 +80,7 @@ class _Conversion:
                     source_camera=self.adapter.source_id, target_model=self.writer.spec.model_id,
                     pair_id=self.pair.pair_id, strategy=self.pair.strategy_id, source_metadata=self.exif,
                     profile_mode=options.mode, ctemp_position=self.plan.ctemp_position,
-                    template_id=self.plan.template_id, lens_policy=options.lens_policy,
+                    template_id=self.template_id, lens_policy=options.lens_policy,
                     source_wb=self.info.camera_whitebalance, target_wb_levels=self.plan.target_wb_levels.tolist(),
                     **self.geometry.to_report_dict(), output_image_size=[crop.width, crop.height],
                     raw_shape=list(mapped.mosaic.shape), warnings=list(self.plan.warnings),
@@ -122,7 +124,11 @@ def _prepare(source, options, registry, home, status, output_dir=None):
     pair, mapper = selection or _select_mapping(registry, adapter, options)
     status('映射颜色与生成目标 RAW')
     plan = mapper.resolve_plan(exif, info, pair, writer, options.mode)
-    return _Conversion(source, source_hash, adapter, exif, summary, writer, pair, mapper, mosaic, info, geometry, plan)
+    template_id = writer.select_template(TemplateContext(
+        iso=exif['ISO'], ctemp_position=plan.ctemp_position, warm_light_weight=plan.warm_light_weight,
+        preferred_template_id=plan.preferred_template_id))
+    return _Conversion(source, source_hash, adapter, exif, summary, writer, pair, mapper, mosaic, info, geometry, plan,
+                       template_id)
 
 
 def _check_mapping(mapped, geometry, target, region):
@@ -146,7 +152,7 @@ def convert_to_frame(source, options=None, *, region='full_shell', registry=None
         mapped = c.mapper.map_mosaic(c.mosaic, c.info, c.geometry, target, plan, region=region,
                                      work_dir=Path(directory), home=home)
     _check_mapping(mapped, c.geometry, target, region)
-    tags = c.writer.read_render_tags(plan.template_id, c.pair.template_dir)
+    tags = c.writer.read_render_tags(c.template_id)
     neutral = options.lens_policy == 'neutral'
     height, width = mapped.mosaic.shape
     metadata = LumixRawMetadata(camera_model=target.model_id, width=width, height=height,
@@ -203,7 +209,8 @@ def convert_to_rw2(source, output_dir, options=None, *, registry=None, status=la
     wb = plan.target_wb_levels
     with tempfile.TemporaryDirectory(prefix='.zf2lumix-', dir=outdir) as directory:
         work_dir = Path(directory)
-        prefix, app = writer.load_template(plan.template_id, c.pair.template_dir)
+        shell = writer.load_template(c.template_id)
+        prefix, app = shell.prefix, shell.exif_app
         writer.prepare_metadata(prefix, app, c.exif, wb, options.lens_policy, crop, plan.ctemp_position,
                                 default_lens_name=c.adapter.default_lens_name)
         status('编码 RW2')

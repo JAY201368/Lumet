@@ -3,6 +3,7 @@ from contextlib import nullcontext
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -125,14 +126,22 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual((self.root/'photo.jpg').read_bytes(),b'concurrent')
         self.assertEqual({p.name for p in self.root.iterdir()},{'photo.NEF','photo.jpg','photo_2.jpg'})
 
-    def test_second_brand_and_target(self):
+    def test_second_brand_and_single_shell_target(self):
         class S9(S5M2CameraProfile):
             model_id = 'DC-S9-MOCK'
             display_name = 'Mock S9'
         cameras = default_model_registry()
         cameras.register(S9())
         reg = rc.default_registry()
-        writer, mapper, source = S5M2Rw2Writer(), GainMapper(), MockSony()
+        templates = self.root/'templates'
+        templates.mkdir()
+        for part in ('prefix', 'exif'):
+            source_shell = rc.HOME/'assets/targets/DC-S5M2/templates'/f'daylight_800.{part}.z'
+            shutil.copyfile(source_shell, templates/f'studio.{part}.z')
+        provider = rc.SingleShellTemplateProvider(templates)
+        self.assertEqual(provider.available_template_ids(), ('studio',))
+        self.assertEqual(provider.select_template_id(rc.TemplateContext(12800, 0, 1., 'missing')), 'studio')
+        writer, mapper, source = S5M2Rw2Writer(template_provider=provider), GainMapper(), MockSony()
         writer.spec = replace(writer.spec,model_id=S9.model_id,short_name='S9',display_name=S9.display_name,
                               coded_size=(32,32), active_max_size=(24,24))
         reg.register_source(source)
@@ -160,6 +169,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(exported['camera_model'],S9.model_id)
         self.assertFalse(exported['lens_correction_enabled'])
         self.assertEqual(exported['conversion']['pair_id'],'mock')
+        self.assertEqual(exported['conversion']['template_id'], 'studio')
         with Image.open(exported['output']) as image:
             self.assertEqual(image.size,(16,16))
 

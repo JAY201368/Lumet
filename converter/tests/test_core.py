@@ -28,8 +28,8 @@ class ConverterTests(unittest.TestCase):
   for iso in [50,640,102400]:
    m,wb,*_=choose_profile(iso,a);self.assertTrue(np.isfinite(m).all())
  def test_orientation_exposure_and_maker_wb(self):
-  p=bytearray(zlib.decompress((HOME/'assets/templates/daylight_800.prefix.z').read_bytes()))
-  a=bytearray(zlib.decompress((HOME/'assets/templates/daylight_800.exif.z').read_bytes()))
+  p=bytearray(zlib.decompress((HOME/'assets/targets/DC-S5M2/templates/daylight_800.prefix.z').read_bytes()))
+  a=bytearray(zlib.decompress((HOME/'assets/targets/DC-S5M2/templates/daylight_800.exif.z').read_bytes()))
   meta={'ISO':102400,'Orientation':6,'ExposureTime':.025,'DateTimeOriginal':'2026:10:16 12:34:56'}
   prepare_metadata(p,a,meta,[700,256,420],'neutral')
   d=root(p);self.assertEqual(d.get(0x112),6);self.assertEqual(d.get(0x37),102400)
@@ -89,8 +89,8 @@ class ConverterTests(unittest.TestCase):
    for item in scene.values():
     key=item['template']
     with self.subTest(template=key):
-     p=bytearray(zlib.decompress((HOME/f'assets/templates/{key}.prefix.z').read_bytes()))
-     a=bytearray(zlib.decompress((HOME/f'assets/templates/{key}.exif.z').read_bytes()))
+     p=bytearray(zlib.decompress((HOME/f'assets/targets/DC-S5M2/templates/{key}.prefix.z').read_bytes()))
+     a=bytearray(zlib.decompress((HOME/f'assets/targets/DC-S5M2/templates/{key}.exif.z').read_bytes()))
      prepare_metadata(p,a,{'ISO':100,'Orientation':6},[526,256,415],'neutral',crop)
      self.assertEqual([root(p).get(t) for t in [0x2f,0x30,0x31,0x32]],[4,1004,4004,5004])
      self.assertEqual([root(p).get(t) for t in [0x4,0x5,0x6,0x7]],[4,1004,4004,5004])
@@ -137,8 +137,8 @@ class ConverterTests(unittest.TestCase):
 
  def test_low_iso_lens_checksums_and_ctemp(self):
   for policy in ('neutral','template'):
-   p=bytearray(zlib.decompress((HOME/'assets/templates/daylight_800.prefix.z').read_bytes()))
-   a=bytearray(zlib.decompress((HOME/'assets/templates/daylight_800.exif.z').read_bytes()))
+   p=bytearray(zlib.decompress((HOME/'assets/targets/DC-S5M2/templates/daylight_800.prefix.z').read_bytes()))
+   a=bytearray(zlib.decompress((HOME/'assets/targets/DC-S5M2/templates/daylight_800.exif.z').read_bytes()))
    original=root(p).get(0x11b)
    prepare_metadata(p,a,{'ISO':64},[455,256,485],policy,ctemp_position=429)
    d=root(p);self.assertEqual(d.get(0x11c),429);self.assertEqual(d.get(0x37),100)
@@ -164,7 +164,7 @@ class ConverterTests(unittest.TestCase):
  def test_thumbnail_slot_under_noise_and_reduced_budget(self):
   pixels=np.random.default_rng(43).integers(0,256,(120,160,3),dtype=np.uint8)
   for limit in (8216,1600,700):
-   app=bytearray(zlib.decompress((HOME/'assets/templates/daylight_800.exif.z').read_bytes()))
+   app=bytearray(zlib.decompress((HOME/'assets/targets/DC-S5M2/templates/daylight_800.exif.z').read_bytes()))
    t=IFD(app,6+root(app,6).next,6)
    self.assertGreaterEqual(t.get(0x202),limit)
    t.set(0x202,limit)

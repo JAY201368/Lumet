@@ -6,12 +6,14 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import zlib
 
 import numpy as np
 import rawpy
@@ -20,12 +22,13 @@ import lumix_raw_contract as contract
 from platform_support import encoder_path, run_tool
 import raw_converter as rc
 from raw_converter import native_engine
-from raw_converter.mappers.dual_illuminant_matrix import DualIlluminantMatrixMapper
+from raw_converter.mappers.dual_illuminant_matrix import DualIlluminantMatrixMapper, choose_profile
 from raw_converter.sources.nikon_zf import NikonZfAdapter
 from raw_converter.targets.s5m2 import S5M2Rw2Writer
 from raw_converter.targets import rw2_container
 
 HOME = rc.HOME
+TARGET_ASSETS = HOME/'assets/targets/DC-S5M2'
 SAMPLE = HOME.parent/'Samples/nef/daylight/iso800.nef'
 DIGEST = 'd4442a2bf65655d2227624d129c7e9426181cddb500376b6291f04084d478a64'
 
@@ -126,7 +129,7 @@ class NativeTests(unittest.TestCase):
         matrix = np.array([[.75, .0625, -.125], [.25, .875, .25], [-.0625, .125, .75]], np.float32)
         writer = S5M2Rw2Writer()
         mapper = DualIlluminantMatrixMapper()
-        plan = rc.MappingPlan(np.full(3, 256), 512, '', (), dict(matrix=matrix), {})
+        plan = rc.MappingPlan(np.full(3, 256), 512, (), dict(matrix=matrix), {})
         for src_phase, source in enumerate(contract.BAYER_PHASE_XOR):
             for dst_phase, dest in enumerate(contract.BAYER_PHASE_XOR):
                 with self.subTest(source=source, dest=dest):
@@ -214,7 +217,7 @@ class GainMapper(rc.ColorMapperStrategy):
     supported_modes = (rc.ModeOption('double', 'Double gain'),)
 
     def resolve_plan(self, exif, info, pair, writer, mode):
-        return rc.MappingPlan(np.full(3, 256), 512, 'daylight_800', ('mock calibration',),
+        return rc.MappingPlan(np.full(3, 256), 512, ('mock calibration',),
                               dict(gain=2), dict(calibration='test'))
 
     def map_mosaic(self, mosaic, info, geometry, target, plan, *, region, work_dir, home):
@@ -230,12 +233,105 @@ class GainMapper(rc.ColorMapperStrategy):
         return rc.MappedMosaic(output, crop)
 
 
+class TemplateProviderTests(unittest.TestCase):
+    def test_s5m2_selection_matches_legacy_profiles(self):
+        profile = json.loads((HOME/'assets/profiles.json').read_text())
+        provider = rc.S5M2TemplateProvider()
+        anchors = profile['iso_anchors']
+        self.assertEqual(provider.available_template_ids(), tuple(sorted(
+            item['template'] for scene in profile['scenes'].values() for item in scene.values())))
+        for scene, ctemp, opposite_ctemp in (('daylight', 455, 454), ('lowlight', 454, 455)):
+            # The legacy function clips out-of-range ISOs before interpolation.
+            wb = profile['scenes'][scene]['800']['source_wb']
+            choices = [choose_profile(iso, wb, scene, profile)[2:4] for iso in range(anchors[0], anchors[-1]+1)]
+            for iso in range(50, 102401):
+                clipped = min(max(iso, anchors[0]), anchors[-1])
+                expected, weight = choices[clipped - anchors[0]]
+                ctx = rc.TemplateContext(iso, opposite_ctemp, warm_light_weight=weight)
+                self.assertEqual(provider.select_template_id(ctx), expected, (scene, iso))
+                self.assertEqual(provider.select_template_id(rc.TemplateContext(iso, ctemp)), expected, (scene, iso))
+        self.assertEqual(provider.select_template_id(rc.TemplateContext(800, 455, .5)), 'lowlight_800')
+        self.assertEqual(provider.select_template_id(rc.TemplateContext(800, 0, .5, 'daylight_100')), 'daylight_100')
+        self.assertEqual(provider.select_template_id(rc.TemplateContext(800, 455, None, 'missing')), 'daylight_800')
+
+    def test_s5m2_assets_work_without_pair_profile(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        assets = home/'assets/targets/DC-S5M2'
+        shutil.copytree(TARGET_ASSETS, assets)
+        self.assertFalse((home/'assets/profiles.json').exists())
+        writer = S5M2Rw2Writer(home=home)
+        self.assertEqual(writer.template_provider.template_dir, (assets/'templates').resolve())
+        profile = json.loads((HOME/'assets/profiles.json').read_text())
+        np.testing.assert_array_equal(writer.spec.xyz_to_cam, profile['s5m2_xyz_to_cam'])
+        template_id = writer.select_template(rc.TemplateContext(800, 455))
+        first, second = (writer.load_template(template_id) for _ in range(2))
+        self.assertEqual(first, second)
+        self.assertEqual(first.template_id, 'daylight_800')
+        first.prefix.clear()
+        first.exif_app.clear()
+        self.assertTrue(second.prefix and second.exif_app)
+        tags = writer.read_render_tags(template_id)
+        other = rc.S5M2TemplateProvider(home=home)
+        self.assertIs(tags, other.read_render_tags(template_id))
+        self.assertIsInstance(tags.wb_info, bytes)
+        (assets/'templates/daylight_800.exif.z').unlink()
+        self.assertNotIn(template_id, other.available_template_ids())
+        with self.assertRaisesRegex(FileNotFoundError, r'daylight_800\.exif\.z'):
+            writer.select_template(rc.TemplateContext(800, 455))
+
+    def test_mapper_uses_calibration_without_template_keys(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        profile = json.loads((HOME/'assets/profiles.json').read_text())
+        iso, mode = 1132, 'auto'
+        wb = profile['scenes']['lowlight']['800']['source_wb']
+        matrix, levels, expected_id, weight, projection = choose_profile(iso, wb, mode, profile)
+        for scene in profile['scenes'].values():
+            for entry in scene.values():
+                entry.pop('template')
+        path = home/'calibration.json'
+        path.write_text(json.dumps(profile))
+        pair = rc.ConversionPairSpec('test', 'nikon_zf', 'DC-S5M2', 'dual_illuminant_matrix', path, profile['version'])
+        writer = S5M2Rw2Writer()
+        plan = DualIlluminantMatrixMapper().resolve_plan({'ISO': iso}, SimpleNamespace(camera_whitebalance=wb),
+                                                         pair, writer, mode)
+        np.testing.assert_array_equal(plan.strategy_data['matrix'], matrix)
+        np.testing.assert_array_equal(plan.target_wb_levels, levels)
+        self.assertEqual(plan.warm_light_weight, weight)
+        self.assertEqual(plan.audit_fields['unclamped_wb_projection'], projection)
+        self.assertIsNone(plan.preferred_template_id)
+        self.assertEqual(writer.select_template(rc.TemplateContext(iso, plan.ctemp_position, plan.warm_light_weight)),
+                         expected_id)
+
+
 class RegistryTests(unittest.TestCase):
-    def test_custom_pair_frame_and_rw2(self):
+    def test_in_memory_provider_frame_and_rw2(self):
+        class MemoryProvider(rc.Rw2TemplateProvider):
+            def __init__(self):
+                # Hold a sanitized shell purely in memory (no template files on the test home).
+                templates = TARGET_ASSETS/'templates'
+                self.prefix = zlib.decompress((templates/'daylight_800.prefix.z').read_bytes())
+                self.exif = zlib.decompress((templates/'daylight_800.exif.z').read_bytes())
+                self.contexts = []
+
+            def available_template_ids(self):
+                return ('memory',)
+
+            def select_template_id(self, ctx):
+                self.contexts.append(ctx)
+                return 'memory'
+
+            def load_shell(self, template_id):
+                return rc.Rw2TemplateShell(template_id, bytearray(self.prefix), bytearray(self.exif))
+
+            def read_render_tags(self, template_id):
+                tags = rw2_container.root(self.prefix)
+                return rc.TemplateRenderTags(tuple(tags.get(i) for i in (24, 25, 26)),
+                                             tuple(tags.get(i) for i in (14, 15, 16)), tags.get(0x27))
+
         registry = rc.default_registry()
         source = MockSony()
-        # The mock body uses a real LibRaw-readable container to exercise publication and verification.
-        writer = S5M2Rw2Writer()
+        provider = MemoryProvider()
+        writer = S5M2Rw2Writer(template_provider=provider)
         writer.spec = replace(writer.spec, model_id='DC-S9-MOCK', short_name='S9', display_name='Mock S9')
         mapper = GainMapper()
         pair = replace(registry.list_pairs()[0], pair_id='mock_pair', source_id=source.source_id,
@@ -254,6 +350,7 @@ class RegistryTests(unittest.TestCase):
             root = Path(directory).resolve()
             path = root/'fixture.ARW'
             path.touch()
+            shutil.copy2(encoder_path(HOME), encoder_path(root))
             options = rc.ConversionOptions(target_model='DC-S9-MOCK', mode='double', include_previews=False)
             self.assertEqual(rc.collect_sources([root, path], registry=registry), [path])
             with patch.object(rawpy, 'imread', side_effect=AssertionError('probe decoded RAW pixels')):
@@ -267,7 +364,7 @@ class RegistryTests(unittest.TestCase):
                     return nullcontext(SimpleNamespace(raw_image_visible=mosaic, sizes=None))
                 return original_read(filename)
             with patch.object(rawpy, 'imread', side_effect=open_raw):
-                frame = rc.convert_to_frame(path, options, registry=registry, region='active_crop')
+                frame = rc.convert_to_frame(path, options, registry=registry, region='active_crop', home=root)
                 self.assertIsInstance(frame, contract.LumixRawFrame)
                 expected = np.empty_like(mosaic)
                 for y in range(2):
@@ -280,8 +377,13 @@ class RegistryTests(unittest.TestCase):
                 self.assertEqual(frame.metadata.orientation, 6)
                 self.assertFalse(frame.metadata.lens.correction_allowed)
                 self.assertEqual(frame.warnings, ('mock calibration',))
-                out, audit = rc.convert_to_rw2(path, root, options, registry=registry)
+                out, audit = rc.convert_to_rw2(path, root, options, registry=registry, home=root)
             self.assertEqual(out.name, 'fixture_S9.RW2')
+            self.assertEqual(provider.contexts, [rc.TemplateContext(50, 512)]*2)
+            self.assertEqual(frame.provenance['template_id'], 'memory')
+            self.assertEqual(audit['template_id'], 'memory')
+            self.assertEqual(frame.metadata.digital_gains, provider.read_render_tags('memory').digital_gains)
+            self.assertFalse(list(root.rglob('*.z')))
             self.assertEqual(audit['pair_id'], pair.pair_id)
             self.assertEqual(audit['strategy'], mapper.strategy_id)
             self.assertEqual(audit['source_camera'], source.source_id)
@@ -293,7 +395,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_container_target_bounds_iso_and_codec(self):
         writer = S5M2Rw2Writer()
-        prefix, app = writer.load_template('daylight_800', HOME/'assets/templates')
+        shell = writer.load_template('daylight_800')
+        prefix, app = shell.prefix, shell.exif_app
         params = dict(coded_size=(8000, 5000), active_inset=(2, 6), min_processing_iso=200,
                       default_lens_name='Mock lens')
         crop = contract.SensorCrop(2, 6, 7996, 4988)
@@ -331,6 +434,9 @@ class RegistryTests(unittest.TestCase):
             base = home/'assets/pairs/future'
             base.mkdir(parents=True)
             (home/'assets/profiles.json').write_bytes((HOME/'assets/profiles.json').read_bytes())
+            assets = home/'assets/targets/DC-S5M2'
+            assets.mkdir(parents=True)
+            shutil.copyfile(TARGET_ASSETS/'spec.json', assets/'spec.json')
             fields = dict(pair_id='future', source_id='another', target_model_id='DC-S5M2',
                           strategy_id='dual_illuminant_matrix', version='2', profile_path='camera.json',
                           template_dir='templates')
@@ -338,7 +444,7 @@ class RegistryTests(unittest.TestCase):
             registry = rc.default_registry(home)
             pair = registry.get_pair('another', 'DC-S5M2')
             self.assertEqual(pair.profile_path, (base/'camera.json').resolve())
-            self.assertEqual(pair.template_dir, (base/'templates').resolve())
+            self.assertFalse(hasattr(pair, 'template_dir'))
             self.assertEqual(len(registry.list_pairs()), 2)
 
 
@@ -358,6 +464,7 @@ class RealParityTests(unittest.TestCase):
                 np.testing.assert_array_equal(active.mosaic, pixels[crop.top:crop.top+crop.height,
                                                                    crop.left:crop.left+crop.width])
             self.assertEqual(frame.metadata.source_sha256, report['source_sha256'])
+            self.assertEqual(frame.provenance['template_id'], report['template_id'])
             self.assertEqual(frame.metadata.wb_levels, tuple(report['target_wb_levels']))
             self.assertEqual(frame.metadata.ctemp_tag, report['ctemp_position'])
             self.assertEqual(active.metadata.crop, contract.SensorCrop(0, 0, crop.width, crop.height))

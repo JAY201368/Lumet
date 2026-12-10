@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..models import TemplateRenderTags, CodecParameters
+from .templates import Rw2TemplateProvider, Rw2TemplateShell, TemplateContext
 
 
 @dataclass(frozen=True)
@@ -25,12 +26,16 @@ class TargetLumixSpec:
 
 class TargetLumixWriter(ABC):
     spec: TargetLumixSpec
+    template_provider: Rw2TemplateProvider
 
-    @abstractmethod
-    def load_template(self, template_id, template_dir): ...
+    def select_template(self, ctx: TemplateContext) -> str:
+        return self.template_provider.select_template_id(ctx)
 
-    @abstractmethod
-    def read_render_tags(self, template_id, template_dir) -> TemplateRenderTags: ...
+    def load_template(self, template_id: str) -> Rw2TemplateShell:
+        return self.template_provider.load_shell(template_id)
+
+    def read_render_tags(self, template_id: str) -> TemplateRenderTags:
+        return self.template_provider.read_render_tags(template_id)
 
     @abstractmethod
     def prepare_metadata(self, prefix, app, exif, wb, lens_policy, crop, ctemp_position,

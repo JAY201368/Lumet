@@ -26,7 +26,8 @@ def self_test(report_path):
             result['checks']['studio_server'] = True
         finally:
             server.stop()
-        for asset in ['assets/profiles.json', 'assets/templates/daylight_800.prefix.z', 'web/index.html', '使用说明.html']:
+        for asset in ['assets/profiles.json', 'assets/targets/DC-S5M2/spec.json',
+                      'assets/targets/DC-S5M2/templates/daylight_800.prefix.z', 'web/index.html', '使用说明.html']:
             if not (HOME / asset).is_file():
                 raise FileNotFoundError(asset)
         result['checks']['assets'] = True

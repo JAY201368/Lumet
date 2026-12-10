@@ -20,24 +20,31 @@ def anchors(iso, profile):
     return int(lo), int(hi), float(np.log2(x/lo)/np.log2(hi/lo))
 
 
-def scene_profile(scene, iso, profile):
-    lo, hi, t = anchors(iso, profile)
+def _interpolate_scene(scene, bracket, profile):
+    lo, hi, t = bracket
     a, b = (profile['scenes'][scene][str(i)] for i in (lo, hi))
     result = {'matrix': (1-t)*np.array(a['matrix']) + t*np.array(b['matrix'])}
     for field in ('source_wb', 'target_wb'):
         x, y = np.array(a[field]), np.array(b[field])
         x, y = x/x[1], y/y[1]
         result[field] = np.exp((1-t)*np.log(x) + t*np.log(y))
-    result['template'] = a['template'] if t < .5 else b['template']
     return result
 
 
-def choose_profile(iso, wb, mode, profile):
+def scene_profile(scene, iso, profile):
+    bracket = anchors(iso, profile)
+    lo, hi, t = bracket
+    result = _interpolate_scene(scene, bracket, profile)
+    result['template'] = profile['scenes'][scene][str(lo if t < .5 else hi)]['template']
+    return result
+
+
+def _choose_mapping(bracket, wb, mode, profile):
     wb = np.asarray(wb[:3], float)
     if wb.shape != (3,) or not np.isfinite(wb).all() or np.any(wb <= 0):
         raise ValueError('NEF 拍摄白平衡无效')
     wb = wb/wb[1]
-    day, warm = (scene_profile(scene, iso, profile) for scene in ('daylight', 'lowlight'))
+    day, warm = (_interpolate_scene(scene, bracket, profile) for scene in ('daylight', 'lowlight'))
     a, b = (np.log(data['source_wb'][[0, 2]]) for data in (day, warm))
     projection = float(np.dot(np.log(wb[[0, 2]])-a, b-a)/np.dot(b-a, b-a))
     t = float(np.clip(projection, 0, 1)) if mode == 'auto' else {'daylight': 0., 'lowlight': 1.}[mode]
@@ -54,7 +61,16 @@ def choose_profile(iso, wb, mode, profile):
     levels = np.rint(target*256).astype(int)
     if np.any(levels < 1) or np.any(levels > 65535):
         raise ValueError('目标白平衡系数超出 RW2 范围')
-    return matrix, levels, day['template'] if t < .5 else warm['template'], t, projection
+    return matrix, levels, t, projection
+
+
+def choose_profile(iso, wb, mode, profile):
+    bracket = anchors(iso, profile)
+    matrix, levels, t, projection = _choose_mapping(bracket, wb, mode, profile)
+    lo, hi, iso_weight = bracket
+    scene = 'daylight' if t < .5 else 'lowlight'
+    template = profile['scenes'][scene][str(lo if iso_weight < .5 else hi)]['template']
+    return matrix, levels, template, t, projection
 
 
 def apply_highlight_rolloff(rgb, matrix, src_ceiling=15375.0, dst_ceiling=15871.0):
@@ -127,7 +143,7 @@ class DualIlluminantMatrixMapper(ColorMapperStrategy):
     def resolve_plan(self, exif, info, pair, writer, mode):
         profile = load_profile(pair.profile_path)
         iso = exif['ISO']
-        matrix, wb, template, t, projection = choose_profile(iso, info.camera_whitebalance, mode, profile)
+        matrix, wb, t, projection = _choose_mapping(anchors(iso, profile), info.camera_whitebalance, mode, profile)
         warnings = []
         lo, hi = profile['iso_anchors'][0], profile['iso_anchors'][-1]
         if not lo <= iso <= hi:
@@ -136,8 +152,8 @@ class DualIlluminantMatrixMapper(ColorMapperStrategy):
             warnings.append(f'RAW 显影使用 ISO {writer.spec.min_processing_iso}，EXIF 保留拍摄 ISO。')
         audit = dict(warm_light_weight=t, unclamped_wb_projection=projection,
                      profile_version=profile['version'], matrix_row_rgb=matrix.tolist())
-        return MappingPlan(wb, writer.estimate_ctemp_position(wb), template, tuple(warnings),
-                           {'matrix': matrix}, audit)
+        return MappingPlan(wb, writer.estimate_ctemp_position(wb), tuple(warnings),
+                           {'matrix': matrix}, audit, warm_light_weight=t)
 
     @staticmethod
     def _signal(info, target):

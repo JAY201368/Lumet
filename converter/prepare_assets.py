@@ -76,7 +76,7 @@ def generate_templates(directory):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--templates', type=Path, metavar='DIRECTORY',
-                        help='also extract sanitized templates into this directory')
+                        help='also extract sanitized templates into DIRECTORY, e.g. assets/targets/DC-S5M2/templates')
     args = parser.parse_args()
     (HERE / 'assets/profiles.json').write_text(json.dumps(build_profiles(), indent=2) + '\n', encoding='utf-8')
     if args.templates is not None:

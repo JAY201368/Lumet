@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rw2 import IFD, codec_parameters, root
 from template_assets import MAKER_PRIVATE, STANDARD_PRIVATE, sanitize_templates
 
-ASSETS = Path(__file__).resolve().parents[1] / 'assets/templates'
+ASSETS = Path(__file__).resolve().parents[1] / 'assets/targets/DC-S5M2/templates'
 
 
 class TemplatePrivacyTests(unittest.TestCase):

@@ -4,7 +4,7 @@
 
 The project's original source code is licensed under the MIT License in the repository-root `LICENSE` (copyright notice: Zf2Lumix contributors). Third-party code, fonts and other third-party components retain their own licenses and notices below; the project MIT License does not replace them.
 
-The source selection includes `assets/profiles.json`, the project's sample-fitted color matrices and numeric white-balance references, as project calibration data under MIT. It also includes sanitized RW2 compatibility templates in `assets/templates/`, as described below. This does not grant a license to manufacturer software or other third-party works.
+The source selection includes `assets/profiles.json`, the project's sample-fitted color matrices and numeric white-balance references, as project calibration data under MIT. S5M2 target metadata is in `assets/targets/DC-S5M2/spec.json`. The sanitized RW2 compatibility templates described below are in `assets/targets/DC-S5M2/templates/`. Manufacturer software and other third-party works retain their own licenses.
 
 The source release does not include `raw_developer/nr-parameter-curves.json`, original photographs, or manufacturer photo-style/framework resources. These excluded assets are not newly licensed under MIT by the project. Their current local-use provenance and runtime roles remain described below. Third-party license obligations apply to their respective components.
 
@@ -23,7 +23,7 @@ The macOS bundle includes Python, NumPy, Pillow, OpenCV (headless), rawpy/LibRaw
 - LXGW WenKai Mono Regular 1.530 by LXGW: https://github.com/lxgw/LxgwWenKai (SIL Open Font License 1.1; `licenses/fonts/LXGWWenKai-OFL.txt`). Bundled unchanged, loaded only in the application process.
 - VT323 by Peter Hull: https://github.com/google/fonts/tree/main/ofl/vt323 (SIL Open Font License 1.1; `licenses/fonts/VT323-OFL.txt`). Bundled unchanged for the display title.
 
-S5M2 structural templates were derived from the supplied RW2 samples for format compatibility. The release templates contain no donor RAW, preview or thumbnail pixels. They have been reconstructed from referenced metadata spans with donor serial numbers, timestamps, free-text fields, XMP, opaque DataDump and face/location containers removed; unused allocation bytes are zeroed. Generic camera/lens names, format structure, numeric calibration and encoder parameters remain. `template_assets.py` applies this cleaning during private asset preparation. The release manifest pins the cleaned compressed-file hashes so regenerating or changing a template requires reviewing and approving its new hash before export. No manufacturer firmware, photo-style table or executable is included in these templates, and no new license over third-party software is asserted.
+S5M2 structural templates were derived from the supplied RW2 samples for format compatibility. The release templates contain no donor RAW, preview or thumbnail pixels. They have been reconstructed from referenced metadata spans with donor serial numbers, timestamps, free-text fields, XMP, opaque DataDump and face/location containers removed; unused allocation bytes are zeroed. Generic camera/lens names, format structure, numeric calibration and encoder parameters remain. `template_assets.py` applies this cleaning during private asset preparation. No manufacturer firmware, photo-style table or executable is included in these templates, and no new license over third-party software is asserted.
 
 No Nikon or Panasonic affiliation or endorsement is implied.
 

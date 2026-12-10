@@ -72,7 +72,6 @@ class ConversionPairSpec:
     target_model_id: str
     strategy_id: str
     profile_path: Path
-    template_dir: Path
     version: str
 
 
@@ -80,10 +79,11 @@ class ConversionPairSpec:
 class MappingPlan:
     target_wb_levels: np.ndarray
     ctemp_position: int
-    template_id: str
     warnings: tuple[str, ...]
     strategy_data: dict[str, Any]
     audit_fields: dict[str, Any]
+    warm_light_weight: float | None = None
+    preferred_template_id: str | None = None
 
 
 @dataclass

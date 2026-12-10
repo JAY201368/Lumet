@@ -77,14 +77,13 @@ def default_registry(home=None):
     profile = assets/'profiles.json'
     registry = ConverterRegistry()
     registry.register_source(NikonZfAdapter())
-    registry.register_target(S5M2Rw2Writer(profile))
+    registry.register_target(S5M2Rw2Writer(home=home))
     registry.register_mapper(DualIlluminantMatrixMapper())
     registry.register_pair(ConversionPairSpec('nikon_zf_to_s5m2', 'nikon_zf', 'DC-S5M2',
-                                             'dual_illuminant_matrix', profile, assets/'templates',
-                                             load_profile(profile)['version']))
+                                             'dual_illuminant_matrix', profile, load_profile(profile)['version']))
     for path in sorted(assets.glob('pairs/*/pair.json')):
         fields = json.loads(path.read_text(encoding='utf-8'))
-        for key in ('profile_path', 'template_dir'):
-            fields[key] = (path.parent/fields[key]).resolve()
+        fields['profile_path'] = (path.parent/fields['profile_path']).resolve()
+        fields.pop('template_dir', None)
         registry.register_pair(ConversionPairSpec(**fields))
     return registry
