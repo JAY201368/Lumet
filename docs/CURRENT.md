@@ -102,6 +102,7 @@ Stage 2 P2 将恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射接入
 - PCS 优先读取适配器或 writer 提供的校准，其次读取 `assets/sources/<source_id>/pcs.json` 和 `assets/targets/<model_id>/pcs.json`，最后回退至 LibRaw 与目标规格矩阵。文件支持日光、可选暖光、ISO 锚点和独立标定的双向矩阵。转换审计记录 `pcs_measured`、`pcs_hybrid` 或 `pcs_libraw_fallback` 及两侧来源，回退会提示色彩精度限制。
 - 121 项源码测试通过。新增覆盖包括矩阵方向和全局缩放不变性、ISO 与白平衡插值、三种校准等级与策略覆盖、无机型对文件的来源相机完成预览和 JPG 导出，以及真实 ISO 800 NEF 的 PCS 帧与 RW2 逐样本一致性（24,080,064 个样本，零差异）。
 - 7 项 24 MP 黄金基线的像素校验和及元数据逐比特一致，默认 Zf → S5M2 的 `jpg_only` 与 `rw2_and_jpg` 导出得到相同的 JPG 解码像素。
+- 2026-12-10 整包重建（含 `Rw2TemplateProvider` 模板迁移与三级 PCS 映射）：`Zf2Lumix.spec` / `Zf2Lumix-windows.spec` 改为仅在存在时打包旧 `使用说明.html`，`diagnostics.py` 同步移除该文件强制校验。已使用 `work/venv` 重建 `converter/dist/Zf2Lumix.app`（arm64，218 MB，`/Users/jay/Applications/Zf2Lumix.app` 软链指向该成品，本机当时无运行中 `Zf2Lumix` 进程）。无 `PYTHONPATH` 下独立通过 `codesign --verify --deep --strict`、包内 `assets/targets/DC-S5M2/` 检查（无旧 `assets/templates/`）、`--self-test`、`--cli` 默认直转（24,080,064 样本 SHA-256 逐比特匹配基线）、`--cli --strategy pcs_matrix`（零误差回读）、`--develop --output-mode jpg_only`（6000×4000 无中间 RW2）及 `--no-open` Studio `/api/bootstrap`（`tier=direct_pair`、16 种格调）；桌面窗口实机交互点击验收仍待打开 `.app` 复核。
 
 当前实现以上述后端源码与 [RAW 显影说明](../converter/raw_developer/README.md) 为准。
 

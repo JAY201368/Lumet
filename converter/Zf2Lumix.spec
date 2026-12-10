@@ -47,7 +47,7 @@ a = Analysis(
         (str(p / 'assets'), 'assets'),
         (str(p / 'vendor'), 'vendor'),
         (str(p / 'licenses'), 'licenses'),
-        (str(p / '使用说明.html'), '.'),
+        *([(str(p / '使用说明.html'), '.')] if (p / '使用说明.html').is_file() else []),
         (str(p / 'THIRD_PARTY_NOTICES.md'), '.'),
     ] + raw_data,
     hiddenimports=hiddenimports,

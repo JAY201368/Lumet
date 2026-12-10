@@ -39,7 +39,7 @@ a = Analysis(
         (str(p / 'vendor/exiftool.exe'), 'vendor'),
         (str(p / 'vendor/exiftool_files'), 'vendor/exiftool_files'),
         (str(p / 'licenses'), 'licenses'),
-        (str(p / '使用说明.html'), '.'),
+        *([(str(p / '使用说明.html'), '.')] if (p / '使用说明.html').is_file() else []),
         (str(p / 'THIRD_PARTY_NOTICES.md'), '.'),
     ],
     hiddenimports=hiddenimports,
