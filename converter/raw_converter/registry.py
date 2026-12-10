@@ -10,14 +10,16 @@ from .targets.base import TargetLumixWriter
 from .targets.s5m2 import S5M2Rw2Writer
 from .mappers.base import ColorMapperStrategy
 from .mappers.dual_illuminant_matrix import DualIlluminantMatrixMapper
+from .mappers.pcs_matrix import PCS_VERSION, PcsMatrixMapper
 
 
 class ConverterRegistry:
-    def __init__(self):
+    def __init__(self, *, pcs_strategy_id: str | None = 'pcs_matrix'):
         self.sources: dict[str, SourceCameraAdapter] = {}
         self.targets: dict[str, TargetLumixWriter] = {}
         self.mappers: dict[str, ColorMapperStrategy] = {}
         self.pairs: dict[tuple[str, str], ConversionPairSpec] = {}
+        self.pcs_strategy_id = pcs_strategy_id
 
     def register_source(self, adapter):
         self.sources[adapter.source_id] = adapter
@@ -51,13 +53,40 @@ class ConverterRegistry:
             raise ValueError(f'Unknown target model {model_id!r}') from exc
 
     def get_pair(self, source_id, target_model_id):
-        try:
-            return self.pairs[source_id, target_model_id]
-        except KeyError as exc:
-            raise ValueError(f'No conversion pair for {source_id} → {target_model_id}') from exc
+        return self.resolve_pair(source_id, target_model_id)
+
+    def resolve_pair(self, source_id: str, target_model_id: str, *,
+                     strategy_id: str | None = None) -> ConversionPairSpec:
+        if strategy_id is not None and strategy_id not in self.mappers:
+            raise ValueError(f'Unknown mapping strategy {strategy_id!r}')
+
+        direct = self.pairs.get((source_id, target_model_id))
+        if direct is not None and strategy_id in (None, direct.strategy_id):
+            return direct
+
+        writer = self.targets.get(target_model_id)
+        if writer is not None and writer.spec.sensor_family:
+            for pair in self.pairs.values():
+                peer = self.targets.get(pair.target_model_id)
+                if (pair.source_id == source_id and strategy_id in (None, pair.strategy_id) and
+                        peer is not None and peer.spec.sensor_family == writer.spec.sensor_family):
+                    return ConversionPairSpec(f'{source_id}_to_{target_model_id}_via_{pair.pair_id}',
+                                              source_id, target_model_id, pair.strategy_id, pair.profile_path,
+                                              pair.version, tier='sensor_family_pair')
+
+        source = self.sources.get(source_id)
+        pcs = self.pcs_strategy_id
+        if (source is not None and writer is not None and source.supports_pcs and
+                pcs and pcs in self.mappers and strategy_id in (None, pcs)):
+            return ConversionPairSpec(f'{source_id}_to_{target_model_id}_pcs', source_id, target_model_id,
+                                      pcs, version=PCS_VERSION, tier='pcs')
+
+        if strategy_id:
+            raise ValueError(f'No {strategy_id!r} conversion pair for {source_id} → {target_model_id}')
+        raise ValueError(f'No conversion pair for {source_id} → {target_model_id}')
 
     def pairs_for_source(self, source_id):
-        return [p for p in self.pairs.values() if p.source_id == source_id]
+        return [p for p in self.list_pairs() if p.source_id == source_id]
 
     def list_sources(self):
         return list(self.sources.values())
@@ -65,8 +94,21 @@ class ConverterRegistry:
     def list_targets(self):
         return list(self.targets.values())
 
-    def list_pairs(self):
+    def list_explicit_pairs(self) -> list[ConversionPairSpec]:
         return list(self.pairs.values())
+
+    def list_pairs(self) -> list[ConversionPairSpec]:
+        pairs = self.list_explicit_pairs()
+        for source_id in self.sources:
+            for target_model_id in self.targets:
+                if (source_id, target_model_id) in self.pairs:
+                    continue
+                try:
+                    pair = self.resolve_pair(source_id, target_model_id)
+                except ValueError:
+                    continue
+                pairs.append(pair)
+        return pairs
 
     def default_target_model(self):
         return 'DC-S5M2'
@@ -79,11 +121,14 @@ def default_registry(home=None):
     registry.register_source(NikonZfAdapter())
     registry.register_target(S5M2Rw2Writer(home=home))
     registry.register_mapper(DualIlluminantMatrixMapper())
+    registry.register_mapper(PcsMatrixMapper(home=home))
     registry.register_pair(ConversionPairSpec('nikon_zf_to_s5m2', 'nikon_zf', 'DC-S5M2',
-                                             'dual_illuminant_matrix', profile, load_profile(profile)['version']))
+                                             'dual_illuminant_matrix', profile, load_profile(profile)['version'],
+                                             tier='direct_pair'))
     for path in sorted(assets.glob('pairs/*/pair.json')):
         fields = json.loads(path.read_text(encoding='utf-8'))
-        fields['profile_path'] = (path.parent/fields['profile_path']).resolve()
+        if fields.get('profile_path') is not None:
+            fields['profile_path'] = (path.parent/fields['profile_path']).resolve()
         fields.pop('template_dir', None)
         registry.register_pair(ConversionPairSpec(**fields))
     return registry

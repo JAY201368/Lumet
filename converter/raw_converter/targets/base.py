@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
 
 from ..models import TemplateRenderTags, CodecParameters
@@ -22,11 +24,13 @@ class TargetLumixSpec:
     xyz_to_cam: np.ndarray
     min_processing_iso: int = 100
     default_source_style: int = 1
+    sensor_family: str | None = None
 
 
 class TargetLumixWriter(ABC):
     spec: TargetLumixSpec
     template_provider: Rw2TemplateProvider
+    pcs_calibration: Any = None
 
     def select_template(self, ctx: TemplateContext) -> str:
         return self.template_provider.select_template_id(ctx)

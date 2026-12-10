@@ -96,6 +96,13 @@ Stage 2 P2 将恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射接入
 - 2026-12-10 打包配置清理与整包重建：按用户要求移除 `release/manifest.json`、`tools/stage_release.py`、`tools/tests/test_stage_release.py` 与旧 `converter/Zf2Lumix-desktop.spec`；更新 `converter/Zf2Lumix.spec`、`converter/Zf2Lumix-windows.spec`（自动收集 `raw_converter` / `raw_developer` 子模块、`photoStyleLUT` 资源与 `lumix_raw_contract` / `workflow`）并新增 `converter/hook-workflow.py` 覆盖第三方同名 PyInstaller hook。已使用 `work/venv` 重建 `converter/dist/Zf2Lumix.app`（arm64，218 MB，清理中间 `build/` 与 `dist/Zf2Lumix/`）并将 `/Users/jay/Applications/Zf2Lumix.app` 软链更新指向该成品。无 `PYTHONPATH` 下成品独立通过 `codesign --verify --deep --strict`、`--self-test`、`--cli` 真实 NEF 转 RW2（24,080,064 样本 SHA-256 与基线一致）、`--develop --output-mode jpg_only` 真实 6000×4000 sRGB Metal 导出（无中间 RW2 落盘）以及 `--no-open` Studio `/api/bootstrap` 能力与 16 种格调校验；桌面窗口实机交互点击验收仍待打开 `.app` 复核。
 - 2026-12-10 目标机型模板接口化与资产归属迁移：新增 `converter/raw_converter/targets/templates.py`（`Rw2TemplateProvider`、`TemplateContext`、`Rw2TemplateShell` 及内置 `DirectoryRw2TemplateProvider` / `SingleShellTemplateProvider` / `DualIlluminantIsoTemplateProvider` / `S5M2TemplateProvider`），将模板所有权与机身 `xyz_to_cam` 收敛至 `TargetLumixWriter`（`S5M2Rw2Writer` 读取 `converter/assets/targets/DC-S5M2/spec.json`，不再依赖 `assets/profiles.json`），`ConversionPairSpec` 移除 `template_dir`，`MappingPlan` 改为提供可选 `warm_light_weight` / `preferred_template_id` 提示；32 个 S5M2 模板文件已全部迁至 `converter/assets/targets/DC-S5M2/templates/`。本轮源码验证通过 102 项全套单元测试及全部 7 项 24MP 黄金基线逐比特一致性复核；磁盘上已有 `converter/dist/Zf2Lumix.app` 仍为模板迁移前构建，如需同步打包需重跑 `Zf2Lumix.spec`。
 
+### 三级色彩映射
+
+- `ConverterRegistry` 依次解析显式 `direct_pair`、同源且同传感器族的 `sensor_family_pair` 和 `pcs_matrix`。S5M2 的传感器族为 `lumix_imx410_24mp`。来源适配器可用 `supports_pcs = False` 停用 PCS 合成。转换 API 的 `ConversionOptions.strategy` 和 `python -m raw_converter --strategy pcs_matrix` 可指定策略。
+- PCS 优先读取适配器或 writer 提供的校准，其次读取 `assets/sources/<source_id>/pcs.json` 和 `assets/targets/<model_id>/pcs.json`，最后回退至 LibRaw 与目标规格矩阵。文件支持日光、可选暖光、ISO 锚点和独立标定的双向矩阵。转换审计记录 `pcs_measured`、`pcs_hybrid` 或 `pcs_libraw_fallback` 及两侧来源，回退会提示色彩精度限制。
+- 121 项源码测试通过。新增覆盖包括矩阵方向和全局缩放不变性、ISO 与白平衡插值、三种校准等级与策略覆盖、无机型对文件的来源相机完成预览和 JPG 导出，以及真实 ISO 800 NEF 的 PCS 帧与 RW2 逐样本一致性（24,080,064 个样本，零差异）。
+- 7 项 24 MP 黄金基线的像素校验和及元数据逐比特一致，默认 Zf → S5M2 的 `jpg_only` 与 `rw2_and_jpg` 导出得到相同的 JPG 解码像素。
+
 当前实现以上述后端源码与 [RAW 显影说明](../converter/raw_developer/README.md) 为准。
 
 ## 读取与维护

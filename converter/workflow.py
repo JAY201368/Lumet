@@ -71,7 +71,7 @@ class PhotoWorkflow:
                                         coded_size=list(t.spec.coded_size), active_max_size=list(t.spec.active_max_size))
                                    for t in reg.list_targets()],
                     conversion_pairs=[dict(pair_id=p.pair_id, source_id=p.source_id, target_model_id=p.target_model_id,
-                                           strategy_id=p.strategy_id, modes=[dict(id=m.id, label=m.label)
+                                           strategy_id=p.strategy_id, tier=p.tier, modes=[dict(id=m.id, label=m.label)
                                            for m in reg.mappers[p.strategy_id].supported_modes]) for p in reg.list_pairs()],
                     developer_models={p.model_id: dict(self.bundle_status(p.model_id), wb_calibration=p.wb_calibration_data())
                                       for p in self.developer_registry.list_models()})

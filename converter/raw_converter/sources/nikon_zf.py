@@ -5,7 +5,7 @@ import numpy as np
 from lumix_raw_contract import PhotoExifSummary, SensorCrop, normalize_bayer_pattern
 from platform_support import exiftool_command, run_tool
 from ..models import CropGeometry, SourceRawInfo
-from .base import SourceCameraAdapter
+from .base import SourceCameraAdapter, extract_libraw_xyz_to_cam
 
 
 class NikonZfAdapter(SourceCameraAdapter):
@@ -53,7 +53,8 @@ class NikonZfAdapter(SourceCameraAdapter):
     def read_raw_info(self, raw):
         black, scale, ceiling = self.source_levels(raw)
         return SourceRawInfo(black, raw.white_level, scale, ceiling, 'RGGB',
-                             raw.raw_image_visible.shape, list(raw.camera_whitebalance))
+                             raw.raw_image_visible.shape, list(raw.camera_whitebalance),
+                             xyz_to_cam=extract_libraw_xyz_to_cam(raw))
 
     def compute_crop_geometry(self, sizes, visible_shape, target):
         height, width = visible_shape

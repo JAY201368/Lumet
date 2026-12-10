@@ -24,6 +24,7 @@ class ConversionOptions:
     mode: str = 'auto'
     lens_policy: str = 'neutral'
     include_previews: bool = True
+    strategy: str | None = None
 
 
 @dataclass
@@ -35,6 +36,8 @@ class SourceRawInfo:
     bayer_pattern: str
     visible_shape: tuple[int, int]
     camera_whitebalance: list[float]
+    xyz_to_cam: np.ndarray | None = None
+    pcs_calibration: Any = None
 
 
 @dataclass(frozen=True)
@@ -71,8 +74,9 @@ class ConversionPairSpec:
     source_id: str
     target_model_id: str
     strategy_id: str
-    profile_path: Path
-    version: str
+    profile_path: Path | None = None
+    version: str = '1.0.0'
+    tier: str = 'direct_pair'
 
 
 @dataclass

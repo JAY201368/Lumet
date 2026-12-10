@@ -78,7 +78,8 @@ class _Conversion:
         return dict(self.plan.audit_fields, schema=CONVERSION_SIDECAR_SCHEMA, converter=CONVERTER_NAME,
                     version=VERSION, source=str(self.source), source_sha256=self.source_hash,
                     source_camera=self.adapter.source_id, target_model=self.writer.spec.model_id,
-                    pair_id=self.pair.pair_id, strategy=self.pair.strategy_id, source_metadata=self.exif,
+                    pair_id=self.pair.pair_id, pair_tier=self.pair.tier, strategy=self.pair.strategy_id,
+                    source_metadata=self.exif,
                     profile_mode=options.mode, ctemp_position=self.plan.ctemp_position,
                     template_id=self.template_id, lens_policy=options.lens_policy,
                     source_wb=self.info.camera_whitebalance, target_wb_levels=self.plan.target_wb_levels.tolist(),
@@ -92,7 +93,7 @@ class _Conversion:
 
 
 def _select_mapping(registry, adapter, options):
-    pair = registry.get_pair(adapter.source_id, options.target_model)
+    pair = registry.resolve_pair(adapter.source_id, options.target_model, strategy_id=options.strategy)
     mapper = registry.mappers[pair.strategy_id]
     if options.mode not in [m.id for m in mapper.supported_modes]:
         raise ValueError('无效的转换选项')

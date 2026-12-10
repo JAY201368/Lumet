@@ -2,6 +2,7 @@
   "model_id": "DC-S5M2",
   "short_name": "S5M2",
   "display_name": "S5M2",
+  "sensor_family": "lumix_imx410_24mp",
   "coded_size": [6008, 4008],
   "active_max_size": [6000, 4000],
   "active_inset": [4, 4],

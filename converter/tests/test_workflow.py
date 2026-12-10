@@ -155,7 +155,14 @@ class WorkflowTests(unittest.TestCase):
         caps = flow.capabilities()
         self.assertEqual(flow.classify_path(path),'convertible')
         self.assertIn('.arw',caps['supported_extensions'])
-        self.assertEqual(caps['conversion_pairs'][-1]['modes'],[dict(id='double',label='Double gain')])
+        pairs = {(p['source_id'], p['target_model_id']): p for p in caps['conversion_pairs']}
+        mock_pair = pairs[source.source_id, S9.model_id]
+        self.assertEqual(mock_pair['pair_id'], 'mock')
+        self.assertEqual(mock_pair['tier'], 'direct_pair')
+        self.assertEqual(mock_pair['modes'], [dict(id='double', label='Double gain')])
+        self.assertEqual(pairs['nikon_zf', S9.model_id]['tier'], 'sensor_family_pair')
+        self.assertEqual(pairs[source.source_id, 'DC-S5M2']['tier'], 'sensor_family_pair')
+        self.assertEqual(pairs[source.source_id, 'DC-S5M2']['modes'], mock_pair['modes'])
         self.assertTrue(caps['developer_models'][S9.model_id]['available'])
         with patch('rawpy.imread',side_effect=AssertionError):
             self.assertEqual(flow.inspect_photo_meta(path,target_model=S9.model_id)['source_camera'],source.source_id)
@@ -172,6 +179,44 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(exported['conversion']['template_id'], 'studio')
         with Image.open(exported['output']) as image:
             self.assertEqual(image.size,(16,16))
+
+    def test_unpaired_source_uses_pcs_for_preview_and_jpeg(self):
+        class PcsSony(MockSony):
+            def read_raw_info(self, raw):
+                return replace(super().read_raw_info(raw), camera_whitebalance=[2., 1., 1.25, 1.],
+                               xyz_to_cam=rc.extract_libraw_xyz_to_cam(raw))
+
+        reg = rc.default_registry()
+        source = PcsSony()
+        reg.register_source(source)
+        writer = reg.get_target('DC-S5M2')
+        writer.spec = replace(writer.spec, coded_size=(32, 32), active_max_size=(24, 24))
+        flow = PhotoWorkflow(converter_registry=reg)
+        path = self.root/'unpaired.ARW'
+        path.write_bytes(b'mock Sony RAW')
+        self.assertFalse(any(p.source_id == source.source_id for p in reg.list_explicit_pairs()))
+        pair = next(p for p in flow.capabilities()['conversion_pairs'] if p['source_id'] == source.source_id)
+        self.assertEqual((pair['target_model_id'], pair['strategy_id'], pair['tier']), ('DC-S5M2', 'pcs_matrix', 'pcs'))
+        self.assertEqual([m['id'] for m in pair['modes']], ['auto', 'daylight', 'lowlight'])
+
+        mosaic = np.arange(256, dtype=np.uint16).reshape(16, 16) + 300
+        raw = SimpleNamespace(raw_image_visible=mosaic, sizes=None, rgb_xyz_matrix=writer.spec.xyz_to_cam)
+        with patch('rawpy.imread', return_value=nullcontext(raw)):
+            meta, texture = flow.preview_base(path)
+            exported = flow.process_file(path, self.root, output_mode='jpg_only')
+        self.assertEqual((meta['source_camera'], meta['camera_model']), (source.source_id, 'DC-S5M2'))
+        self.assertEqual((meta['width'], meta['height']), (16, 16))
+        self.assertEqual(len(texture), 16*16*4*2)
+        self.assertIsNone(exported['rw2_output'])
+        audit = exported['conversion']
+        self.assertEqual((audit['pair_id'], audit['pair_tier'], audit['strategy']),
+                         (pair['pair_id'], 'pcs', 'pcs_matrix'))
+        self.assertEqual(audit['calibration_tier'], 'pcs_libraw_fallback')
+        self.assertEqual(audit['target_wb_levels'], [512, 256, 320])
+        self.assertTrue(any('通用 PCS (XYZ)' in warning for warning in exported['warnings']))
+        self.assertEqual({p.suffix.lower() for p in self.root.iterdir()}, {'.nef', '.arw', '.jpg'})
+        with Image.open(exported['jpg_output']) as image:
+            self.assertEqual(image.size, (16, 16))
 
 
 SAMPLES = rc.HOME.parent/'Samples'

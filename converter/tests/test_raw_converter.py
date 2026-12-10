@@ -342,7 +342,11 @@ class RegistryTests(unittest.TestCase):
         registry.register_pair(pair)
         self.assertEqual(registry.supported_extensions(), ('.arw', '.nef'))
         self.assertEqual(registry.sources_for_extension('ARW'), [source])
-        self.assertEqual(registry.pairs_for_source(source.source_id), [pair])
+        sony_pairs = {p.target_model_id: p for p in registry.pairs_for_source(source.source_id)}
+        self.assertEqual(sony_pairs[writer.spec.model_id], pair)
+        self.assertEqual(sony_pairs['DC-S5M2'].tier, 'sensor_family_pair')
+        self.assertEqual(sony_pairs['DC-S5M2'].strategy_id, mapper.strategy_id)
+        self.assertEqual(registry.get_pair('nikon_zf', writer.spec.model_id).tier, 'sensor_family_pair')
         self.assertEqual(len(registry.list_sources()), 2)
         self.assertEqual(len(registry.list_targets()), 2)
         self.assertEqual(registry.default_target_model(), 'DC-S5M2')
@@ -444,6 +448,7 @@ class RegistryTests(unittest.TestCase):
             registry = rc.default_registry(home)
             pair = registry.get_pair('another', 'DC-S5M2')
             self.assertEqual(pair.profile_path, (base/'camera.json').resolve())
+            self.assertEqual(pair.tier, 'direct_pair')
             self.assertFalse(hasattr(pair, 'template_dir'))
             self.assertEqual(len(registry.list_pairs()), 2)
 
@@ -465,11 +470,36 @@ class RealParityTests(unittest.TestCase):
                                                                    crop.left:crop.left+crop.width])
             self.assertEqual(frame.metadata.source_sha256, report['source_sha256'])
             self.assertEqual(frame.provenance['template_id'], report['template_id'])
+            self.assertEqual(report['pair_tier'], 'direct_pair')
+            self.assertEqual(report['calibration_tier'], 'direct_pair')
             self.assertEqual(frame.metadata.wb_levels, tuple(report['target_wb_levels']))
             self.assertEqual(frame.metadata.ctemp_tag, report['ctemp_position'])
             self.assertEqual(active.metadata.crop, contract.SensorCrop(0, 0, crop.width, crop.height))
             self.assertIsInstance(frame.metadata.wb_info, bytes)
             self.assertEqual(frame.mosaic.dtype, np.uint16)
+
+    def test_pcs_override_roundtrips_real_sample(self):
+        options = rc.ConversionOptions(strategy='pcs_matrix', include_previews=False)
+        with tempfile.TemporaryDirectory() as directory:
+            frame = rc.convert_to_frame(SAMPLE, options)
+            out, report = rc.convert_to_rw2(SAMPLE, directory, options)
+            with rawpy.imread(str(out)) as decoded:
+                self.assertEqual(decoded.raw_image.size, 24080064)
+                np.testing.assert_array_equal(frame.mosaic, decoded.raw_image)
+                np.testing.assert_array_equal(decoded.camera_whitebalance[:3], report['target_wb_levels'])
+        self.assertEqual(report['decoded_samples'], 24080064)
+        self.assertEqual(report['raw_roundtrip_mismatch_count'], 0)
+        for audit in (report, frame.provenance):
+            self.assertEqual(audit['strategy'], 'pcs_matrix')
+            self.assertEqual(audit['pair_tier'], 'pcs')
+            self.assertEqual(audit['calibration_tier'], 'pcs_libraw_fallback')
+            self.assertEqual(audit['template_id'], 'daylight_800')
+            self.assertIsNone(audit['warm_light_weight'])
+            self.assertTrue(any('通用 PCS (XYZ)' in warning for warning in audit['warnings']))
+        # The native S5M2 ISO 800 daylight control reports R/G/B WB levels of 588/256/353.
+        self.assertEqual(frame.metadata.wb_levels, tuple(report['target_wb_levels']))
+        self.assertEqual(frame.metadata.wb_levels[1], 256)
+        np.testing.assert_allclose(frame.metadata.wb_levels, [588, 256, 353], rtol=.03)
 
 
 class BoundaryTests(unittest.TestCase):

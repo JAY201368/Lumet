@@ -8,6 +8,7 @@ import rawpy
 
 from lumix_raw_contract import SensorCrop, kelvin_position
 from ..assets_loader import HOME
+from ..mappers.pcs_matrix import load_pcs_calibration
 from ..models import CodecParameters
 from . import rw2_container as container
 from .base import TargetLumixSpec, TargetLumixWriter
@@ -43,7 +44,7 @@ def verify_crop(size, crop):
 
 class S5M2Rw2Writer(TargetLumixWriter):
     def __init__(self, *, spec_path: Path | None = None, template_provider: Rw2TemplateProvider | None = None,
-                 home: Path | None = None):
+                 home: Path | None = None, pcs_calibration=None):
         path = spec_path or Path(home or HOME)/S5M2_ASSETS/'spec.json'
         fields = json.loads(path.read_text(encoding='utf-8'))
         iso_anchors = tuple(fields.pop('iso_anchors'))
@@ -51,6 +52,9 @@ class S5M2Rw2Writer(TargetLumixWriter):
             fields[key] = tuple(fields[key])
         xyz = fields['xyz_to_cam'] = np.asarray(fields['xyz_to_cam'])
         self.spec = TargetLumixSpec(**fields)
+        pcs_path = path.parent/'pcs.json'
+        self.pcs_calibration = (load_pcs_calibration(pcs_path) if pcs_calibration is None and pcs_path.is_file()
+                                else pcs_calibration)
         self.template_provider = (template_provider if template_provider is not None
                                   else S5M2TemplateProvider(home=home, iso_anchors=iso_anchors))
         self.cam_to_xyz = np.linalg.inv(xyz)

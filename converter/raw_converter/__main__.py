@@ -12,12 +12,13 @@ def cli(argv=None):
     parser.add_argument('--target', choices=registry.targets, default=registry.default_target_model())
     modes = dict.fromkeys(mode.id for mapper in registry.mappers.values() for mode in mapper.supported_modes)
     parser.add_argument('--profile', choices=modes, default='auto')
+    parser.add_argument('--strategy', choices=sorted(registry.mappers), default=None)
     parser.add_argument('--lens-policy', choices=['neutral', 'template'], default='neutral')
     args = parser.parse_args(argv)
     items = collect_sources(args.inputs, registry=registry)
     if not items:
         parser.error('没有找到支持的 RAW 文件')
-    options = ConversionOptions(args.target, args.profile, args.lens_policy)
+    options = ConversionOptions(args.target, args.profile, args.lens_policy, strategy=args.strategy)
     errors = 0
     for path in items:
         try:
