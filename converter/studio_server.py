@@ -14,17 +14,11 @@ from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import uuid4
 
-from converter import HOME, STAGE_FRACTIONS, VERSION
+from raw_converter import HOME, STAGE_FRACTIONS, VERSION
 from platform_support import open_path, run_tool
 from raw_developer import Developer, LUTLayer, RenderOptions
-from raw_developer.backend import STYLES
-from raw_developer.preview import PreviewEngine
+from workflow import JPEG_STAGES, PhotoWorkflow
 from studio_store import StudioStore, default_recipe, validate_recipe, validate_settings
-
-
-JPEG_STAGES = {'读取 NEF 与拍摄信息': .05, '映射颜色与生成目标 RAW': .18, '编码 RW2': .35,
-               '验证 RAW 并更新照片预览': .50, '读取 RAW 与格调': .58, '解包 RAW': .65,
-               '显影、格调与 LUT': .80, '保存 JPG': .94, '完成': .99}
 
 
 class ConflictError(ValueError):
@@ -38,7 +32,8 @@ def _array(values, field, *, paths=False):
     return values
 
 
-def _discover_inputs(paths):
+def _discover_inputs(paths, *, extensions=None):
+    extensions = extensions if extensions is not None else PhotoWorkflow().supported_extensions()
     valid, unsupported, duplicates, seen = [], [], [], set()
     for value in _array(paths, 'paths', paths=True):
         path = Path(value).expanduser().resolve()
@@ -46,19 +41,19 @@ def _discover_inputs(paths):
         for file in candidates:
             file = file.resolve()
             if file in seen:
-                if file.is_file() and file.suffix.lower() in ('.nef', '.rw2'):
+                if file.is_file() and file.suffix.lower() in extensions:
                     duplicates.append(str(file))
                 continue
             seen.add(file)
-            if file.is_file() and file.suffix.lower() in ('.nef', '.rw2'):
+            if file.is_file() and file.suffix.lower() in extensions:
                 valid.append(file)
             else:
                 unsupported.append(str(file))
     return valid, unsupported, duplicates
 
 
-def collect_studio_inputs(paths):
-    valid, unsupported, _ = _discover_inputs(paths)
+def collect_studio_inputs(paths, *, extensions=None):
+    valid, unsupported, _ = _discover_inputs(paths, extensions=extensions)
     return valid, unsupported
 
 
@@ -72,9 +67,9 @@ def resolve_bundle(path):
     return str(wrapped if chosen.suffix.lower() == '.app' and wrapped.is_dir() else chosen)
 
 
-def _report_item(photo, lut_names):
+def _report_item(photo, lut_names, styles):
     recipe = photo['recipe'].copy()
-    recipe['photo_style_name'] = STYLES[recipe['photo_style']][1]
+    recipe['photo_style_name'] = styles.get(recipe['photo_style'], (None, recipe['photo_style']))[1]
     for slot in ('lut1', 'lut2'):
         recipe[slot + '_name'] = lut_names.get(recipe.pop(slot + '_id'))
     return dict(photo_id=photo['id'], name=photo['name'], source=photo['path'],
@@ -82,10 +77,13 @@ def _report_item(photo, lut_names):
 
 
 class StudioSession:
-    def __init__(self, store=None, preview=None, *, developer_factory=Developer):
+    def __init__(self, store=None, preview=None, *, workflow=None, developer_factory=Developer):
         self.store = store if store is not None else StudioStore()
-        self.preview = preview if preview is not None else PreviewEngine(self.store.get_settings()['lumix_bundle'] or None)
-        self.developer_factory = developer_factory
+        self.workflow = workflow or PhotoWorkflow(bundle=self.store.get_settings()['lumix_bundle'] or None,
+                                                  preview_engine=preview, developer_factory=developer_factory)
+        self.preview = self.workflow.preview
+        self.store.developer_registry = self.workflow.developer_registry
+        self.store.converter_registry = self.workflow.converter_registry
         self.lock = threading.RLock()
         self.queue = []
         self.undo_queue_snapshot = self.undo_recipe_snapshot = None
@@ -106,7 +104,8 @@ class StudioSession:
 
     def bootstrap(self):
         with self.lock:
-            return dict(version=VERSION, bundle=self.preview.bundle_status(), settings=self.store.get_settings(),
+            return dict(version=VERSION, bundle=self.workflow.bundle_status(), capabilities=self.workflow.capabilities(),
+                        settings=self.store.get_settings(),
                         luts=self.store.list_luts(), presets=self.store.list_presets(),
                         **self._queue_state(), **self.export_status())
 
@@ -114,10 +113,40 @@ class StudioSession:
         if self._closed or self.export_state['running']:
             raise ConflictError('Studio is closed or an export is in progress')
 
+    def _new_photo(self, path):
+        convertible = self.workflow.requires_conversion(path)
+        target = self.workflow.default_target_model()
+        recipe = default_recipe(target)
+        if convertible:
+            reg = self.workflow.converter_registry
+            sources = reg.sources_for_extension(path.suffix)
+            if len(sources) > 1:
+                source_id = self.workflow.inspect_photo_meta(path)['source_camera']
+            else:
+                source_id = sources[0].source_id
+            pairs = reg.pairs_for_source(source_id)
+            if pairs:
+                pair = next((p for p in pairs if p.target_model_id == target), pairs[0])
+                recipe['target_model'] = pair.target_model_id
+                modes = reg.mappers[pair.strategy_id].supported_modes
+                if not any(m.id == recipe['profile'] for m in modes):
+                    recipe['profile'] = modes[0].id
+        else:
+            source_id = None
+            if len(self.workflow.developer_registry.list_models()) > 1:
+                recipe['target_model'] = self.workflow.inspect_photo_meta(path)['camera_model']
+        if self.workflow.developer_registry.has(recipe['target_model']):
+            camera = self.workflow.developer_registry.get(recipe['target_model'])
+            if recipe['photo_style'] not in camera.styles:
+                recipe['photo_style'] = next(iter(camera.styles))
+        return dict(id=uuid4().hex, path=str(path), name=path.name, source_kind=path.suffix.lower()[1:],
+                    recipe=recipe, requires_conversion=convertible, source_camera=source_id,
+                    default_recipe=recipe.copy(), customized=False)
+
     def import_paths(self, paths):
         with self.lock:
             self._idle()
-        valid, unsupported, skipped = _discover_inputs(paths)
+        valid, unsupported, skipped = _discover_inputs(paths, extensions=self.workflow.supported_extensions())
         with self.lock:
             self._idle()
             known = {p['path'] for p in self.queue}
@@ -126,8 +155,7 @@ class StudioSession:
                 if str(path) in known:
                     skipped.append(str(path))
                     continue
-                added.append(dict(id=uuid4().hex, path=str(path), name=path.name, source_kind=path.suffix.lower()[1:],
-                                  recipe=default_recipe(), customized=False))
+                added.append(self._new_photo(path))
             if added:
                 self.queue.extend(added)
                 self.undo_queue_snapshot = None
@@ -168,22 +196,36 @@ class StudioSession:
 
     @staticmethod
     def _set_recipe(photo, recipe):
-        photo.update(recipe=recipe, customized=recipe != default_recipe())
+        photo.update(recipe=recipe, customized=recipe != photo['default_recipe'])
 
     def update_recipes(self, photo_ids, patch, *, record_undo=False):
         with self.lock:
             self._idle()
-            validate_recipe(patch)
             if type(record_undo) is not bool:
                 raise ValueError('record_undo must be boolean')
             photos = self._select(photo_ids)
+            if not isinstance(patch, dict):
+                raise ValueError('Invalid recipe patch')
+            changes = []
+            for photo in photos:
+                updated = {**photo['recipe'], **patch}
+                if not photo['requires_conversion']:
+                    updated['target_model'] = photo['recipe']['target_model']
+                validate_recipe(updated, converter_registry=self.workflow.converter_registry,
+                                developer_registry=self.workflow.developer_registry)
+                if photo['requires_conversion']:
+                    reg = self.workflow.converter_registry
+                    pair = reg.get_pair(photo['source_camera'], updated['target_model'])
+                    if updated['profile'] not in {m.id for m in reg.mappers[pair.strategy_id].supported_modes}:
+                        raise ValueError('Unknown conversion profile for this camera pair')
+                changes.append((photo, updated))
             for slot in ('lut1_id', 'lut2_id'):
                 if patch.get(slot):
                     self.store.lut_path(patch[slot])
             if photos and record_undo:
                 self.undo_recipe_snapshot = {p['id']: p['recipe'].copy() for p in photos}
-            for p in photos:
-                self._set_recipe(p, {**p['recipe'], **patch})
+            for photo, updated in changes:
+                self._set_recipe(photo, updated)
             return self._queue_state()
 
     def undo_recipes(self):
@@ -232,8 +274,8 @@ class StudioSession:
                 patch = {**patch, 'lumix_bundle': resolve_bundle(stripped) if stripped else ''}
             settings = self.store.update_settings(patch)
             if 'lumix_bundle' in patch:
-                self.preview.set_bundle(settings['lumix_bundle'] or None)
-            return dict(settings=settings, bundle=self.preview.bundle_status())
+                self.workflow.set_bundle(settings['lumix_bundle'] or None)
+            return dict(settings=settings, bundle=self.workflow.bundle_status(), capabilities=self.workflow.capabilities())
 
     def subscribe(self):
         with self.lock:
@@ -283,17 +325,22 @@ class StudioSession:
             if not photos:
                 raise ValueError('Select at least one photo')
             mode = settings['output_mode']
-            if mode != 'rw2_only':
-                status = self.preview.bundle_status()
-                available = {s['id'] for s in status['styles']}
-                if not status['available']:
-                    raise ValueError(status['missing_reason'])
-                missing = {p['recipe']['photo_style'] for p in photos} - available
-                if missing:
-                    raise ValueError('缺少照片格调资源：' + ', '.join(sorted(missing)))
             jobs = []
+            statuses = {}
+            registry = self.workflow.developer_registry
             for photo in photos:
                 recipe = photo['recipe']
+                target = recipe['target_model']
+                if mode != 'rw2_only':
+                    if not registry.has(target):
+                        raise ValueError(f'此机型尚无 JPG 显影配置：{target}')
+                    if target not in statuses:
+                        statuses[target] = self.workflow.bundle_status(target)
+                    status = statuses[target]
+                    if not status['available']:
+                        raise ValueError(status['missing_reason'])
+                    if recipe['photo_style'] not in {s['id'] for s in status['styles']}:
+                        raise ValueError('缺少照片格调资源：' + recipe['photo_style'])
                 layers = []
                 for slot in ('lut1', 'lut2'):
                     lut = recipe[slot+'_id']
@@ -306,18 +353,19 @@ class StudioSession:
                 options = RenderOptions(luts=tuple(layers), jpeg_quality=settings['jpeg_quality'],
                                         **{k: recipe[k] for k in ('photo_style', 'exposure_ev', 'wb_temp', 'wb_tint',
                                                                    'sharpness', 'noise_reduction')})
-                jobs.append((photo['path'], recipe['profile'], options))
+                jobs.append((photo['path'], target, recipe['profile'], options))
             out = Path(settings['output_dir']).expanduser().resolve()
             out.mkdir(parents=True, exist_ok=True)
-            developer = self.developer_factory(bundle=self.preview.bundle)
             self.stop_event.clear()
             lut_names = {lut['id']: lut['name'] for lut in self.store.list_luts()}
             self.batch_report = dict(batch_id=uuid4().hex, started_at=_timestamp(), output_dir=str(out),
                                      output_mode=mode, collision=settings['collision'], status='running',
                                      counts=dict(total=len(jobs), success=0, failed=0, stopped=0),
-                                     items=[_report_item(p, lut_names) for p in photos])
+                                     items=[_report_item(p, lut_names, registry.get(p['recipe']['target_model']).styles
+                                                         if registry.has(p['recipe']['target_model']) else {})
+                                            for p in photos])
             self.export_state = dict(running=True, stopping=False, progress=0., error=None, photo_id=None, stage=None)
-            self.worker = threading.Thread(target=self._run, args=(developer, jobs, out, mode, settings['collision']),
+            self.worker = threading.Thread(target=self._run, args=(jobs, out, mode, settings['collision']),
                                            name='studio-export', daemon=True)
             try:
                 self.worker.start()
@@ -329,11 +377,11 @@ class StudioSession:
             self._emit('export_started', self.export_status())
             return self.export_status()
 
-    def _run(self, developer, jobs, out, mode, collision):
+    def _run(self, jobs, out, mode, collision):
         report = self.batch_report
         counts = report['counts']
         stages = STAGE_FRACTIONS if mode == 'rw2_only' else JPEG_STAGES
-        for i, (source, profile, options) in enumerate(jobs):
+        for i, (source, target, profile, options) in enumerate(jobs):
             item = report['items'][i]
             with self.lock:
                 if self.stop_event.is_set():
@@ -354,7 +402,7 @@ class StudioSession:
                     self.export_state.update(stage=stage, progress=max(self.export_state['progress'], fraction))
                     self._emit('photo_stage', self.export_state)
             try:
-                result = developer.render_file(Path(source), out, options, profile=profile, progress=progress,
+                result = self.workflow.process_file(Path(source), out, options, target_model=target, profile=profile, progress=progress,
                                                output_mode=mode, collision=collision)
                 if mode != 'rw2_only' and self.export_state['stage'] == '保存 JPG':
                     progress('完成')
@@ -520,10 +568,12 @@ class _Handler(BaseHTTPRequestHandler):
             case ['photo', photo_id, action] if action in ('meta', 'preview'):
                 photo = session.photo(photo_id)
                 path = Path(photo['path'])
-                meta, body = session.preview.preview_base(path, profile=query.get('profile', photo['recipe']['profile']),
+                meta, body = session.workflow.preview_base(path, target_model=query.get('target_model', photo['recipe']['target_model']),
+                                                          profile=query.get('profile', photo['recipe']['profile']),
                                                           size=query.get('size', 'thumb' if action == 'meta' else 'full'))
                 if action == 'meta':
                     return self._json({**meta['exif'], **meta})
+                meta['requires_conversion'] = int(meta['requires_conversion'])
                 meta['out_w'], meta['out_h'] = meta['output_size']
                 meta['as_shot_wb_header'] = ','.join(f'{v:.10g}' for v in meta['as_shot_wb'])
                 meta['as_shot_kelvin_header'] = f"{meta['as_shot_kelvin']:.6f}"
@@ -532,11 +582,13 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._binary(meta, body, [('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
                     ('Style-Weight', 'style_weight'), ('ISO', 'iso'), ('Source-Style', 'source_style'),
                     ('Ctemp-Tag', 'ctemp_tag'), ('Orientation', 'orientation'), ('Output-Width', 'out_w'),
-                    ('Output-Height', 'out_h'), ('Source-Kind', 'source_kind'),
+                    ('Output-Height', 'out_h'), ('Camera-Model', 'camera_model'),
+                    ('Requires-Conversion', 'requires_conversion'), ('Source-Kind', 'source_kind'),
                     ('As-Shot-Wb', 'as_shot_wb_header'), ('As-Shot-Kelvin', 'as_shot_kelvin_header'),
                     ('As-Shot-Dbb', 'as_shot_dbb_header'), ('Wb-Anchors', 'wb_anchors_header')])
             case ['style', style_id, 'pack']:
-                meta, body = session.preview.style_pack(style_id, iso=int(query.get('iso', 800)),
+                meta, body = session.workflow.style_pack(style_id, camera_model=query.get('model', session.workflow.default_target_model()),
+                                                       iso=int(query.get('iso', 800)),
                                                        source_style=int(query.get('source_style', 1)))
                 meta['tone_enabled'] = int(meta['tone_enabled'])
                 return self._binary(meta, body, [('Vlog-Clip', 'vlog_clip'), ('Tone-Enabled', 'tone_enabled'),

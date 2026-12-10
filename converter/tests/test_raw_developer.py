@@ -13,7 +13,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-import converter
+from dataclasses import replace
+from raw_developer import rw2_reader, default_model_registry
+from raw_developer.cameras.s5m2 import S5M2CameraProfile
+from raw_developer.reference_wb import LumixWBCalc, wb_calc_for_calibration
 from raw_developer.backend import _effective_lens_options
 from raw_developer import Developer, RenderOptions, LUTLayer, adjustment_gains, backend
 from raw_developer.inspect_raw_metadata import inspect
@@ -21,7 +24,7 @@ from raw_developer.reference_cnv2 import pack_neutral_params
 from raw_developer.reference_tone import tone_curve
 from raw_developer.reference_wb import (DEFAULT_S5M2_ANCHORS, DEFAULT_S5M2_AS_SHOT_WB,
                                         pack_anchors, parse_wb_info, s5m2_wb_calc)
-from rw2 import kelvin_position
+from lumix_raw_contract import kelvin_position
 
 
 class ReferenceWBTests(unittest.TestCase):
@@ -102,46 +105,53 @@ class ReferenceWBTests(unittest.TestCase):
             calc.kelvin_to_wb(1500, 0.0)
 
 
+    def test_generic_calibration_and_cached_anchors(self):
+        camera = S5M2CameraProfile()
+        cal = dict(camera.wb_calibration_data(), camera_matrix=[[1,0,0],[0,1,0],[0,0,1]],
+                   default_anchors={**camera.wb_calibration_data()['default_anchors'], '9':[535,256,410]})
+        calc = LumixWBCalc(cal)
+        anchors = parse_wb_info(None, default_anchors={9:(535/256, 410/256)})
+        self.assertEqual(anchors[9], (535/256,410/256))
+        np.testing.assert_allclose(calc.wb_to_kelvin(*anchors[9]), (5350,.004), atol=1e-10)
+        point = (2., 1.5)
+        self.assertNotEqual(calc.wb_to_kelvin(*point), s5m2_wb_calc().wb_to_kelvin(*point))
+        np.testing.assert_allclose(calc.kelvin_to_wb(*calc.wb_to_kelvin(*point)), point, atol=1e-10)
+        self.assertIs(wb_calc_for_calibration(cal), wb_calc_for_calibration(cal))
+
+
 class DeveloperContractTests(unittest.TestCase):
-    def test_reject_invalid_profile_in_all_modes_before_reading_sources(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            with patch.object(backend, '_sha') as sha, patch.object(backend.rawpy, 'imread') as imread, \
-                    patch.object(converter, 'metadata') as metadata, patch.object(converter, 'convert') as convert:
-                for suffix in ('.NEF', '.RW2'):
-                    source = root / f'photo{suffix}'
-                    source.touch()
-                    for mode in ('jpg_only', 'rw2_and_jpg', 'rw2_only'):
-                        with self.subTest(suffix=suffix, mode=mode), self.assertRaisesRegex(ValueError, 'profile'):
-                            Developer().render_file(source, root, output_mode=mode, profile='unknown')
-                for reader in (sha, imread, metadata, convert):
-                    reader.assert_not_called()
+    def test_quad_sampling_and_front_end_follow_all_bayer_phases(self):
+        from raw_developer.preview import _quad_rgb
+        from raw_developer.reference_frontend import front_end, front_end_params, pack_params
 
-    def test_reject_bad_options_before_nef_conversion(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); source = root / 'photo.nef'; source.write_bytes(b'unchanged')
-            bad = (RenderOptions(photo_style='missing'), RenderOptions(luts=(LUTLayer(root/'missing', float('nan')),)),
-                   RenderOptions(luts=tuple(LUTLayer(root/'missing') for _ in range(3))))
-            with patch('converter.convert') as convert:
-                for options in bad:
-                    with self.assertRaises(ValueError): Developer().render_file(source, root, options)
-                convert.assert_not_called()
-            self.assertEqual(source.read_bytes(), b'unchanged')
-            self.assertEqual(list(root.iterdir()), [source])
+        samples = [120, 230, 350, 460]
+        args = (2., 1.5, (0, 0, 0), (16383,)*3, 1)
+        rggb = front_end_params(*args)
+        reference = front_end(samples, 2, rggb)
+        self.assertEqual(front_end(samples, 2, rggb[:9]), reference)
+        self.assertEqual(pack_params(rggb[:9]), pack_params(rggb))
+        for phase in range(4):
+            sites = [samples[i ^ phase] for i in range(4)]
+            params = front_end_params(*args, bayer_xor=phase)
+            self.assertEqual(front_end(sites, 2, params), [reference[i ^ phase] for i in range(4)])
+            sub = np.array(sites, np.uint16).reshape(2, 2)
+            np.testing.assert_array_equal(_quad_rgb(sub, 50, True, phase)[0, 0], [70, 240, 410])
+        with self.assertRaises(ValueError):
+            front_end_params(*args, bayer_xor=4)
 
-    def test_nef_workflow_keeps_neutral_policy(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); source = root / 'photo.nef'; source.write_bytes(b'original')
-            raw = root / 'photo.rw2'; options = RenderOptions(photo_style='natural')
-            with patch('converter.convert', return_value=(raw, {'verified': True})) as convert, patch.object(Developer, 'render', return_value={'output': 'photo.jpg'}) as render:
-                result = Developer().render_file(source, root, options, profile='daylight')
-                self.assertEqual(convert.call_args.kwargs['lens_policy'], 'neutral')
-                self.assertEqual(convert.call_args.kwargs['mode'], 'daylight')
-                self.assertEqual(render.call_args.args[:2], (raw, root/'photo.jpg'))
-                self.assertFalse(render.call_args.args[2].lens_correction)
-                self.assertEqual(render.call_args.args[2].photo_style, 'natural')
-                self.assertTrue(options.lens_correction)
-                self.assertTrue(result['conversion']['verified'])
+    def test_rw2_validates_before_reading(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(rw2_reader, 'read_rw2_frame') as read:
+            root = Path(tmp)
+            developer = Developer()
+            dst = root/'a.jpg'
+            for source, dest, opts, collision in [('a.nef',dst,None,'error'), ('a.rw2',root/'a.png',None,'error'),
+                    ('a.rw2',dst,None,'replace'), ('a.rw2',dst,RenderOptions(photo_style='missing'),'error')]:
+                with self.assertRaises(ValueError):
+                    developer.develop_rw2(root/source, dest, opts, collision=collision)
+            dst.touch()
+            with self.assertRaises(FileExistsError):
+                developer.render(root/'a.rw2',dst)
+            read.assert_not_called()
 
     def test_reopened_neutral_rw2_requires_matching_content_hash(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -161,15 +171,6 @@ class DeveloperContractTests(unittest.TestCase):
             self.assertEqual(_effective_lens_options(source, 'actual', options), (options, None))
             sidecar.unlink()
             self.assertEqual(_effective_lens_options(source, 'actual', options), (options, None))
-
-    def test_existing_jpeg_stops_before_conversion(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); source = root/'photo.nef'; source.write_bytes(b'original')
-            destination = root/'photo.jpg'; destination.write_bytes(b'keep')
-            with patch('converter.convert') as convert:
-                with self.assertRaises(FileExistsError): Developer().render_file(source, root)
-                convert.assert_not_called()
-            self.assertEqual(destination.read_bytes(), b'keep')
 
     def test_missing_style_assets_do_not_invent_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -195,17 +196,17 @@ class RenderJobTests(unittest.TestCase):
                 0x11b: {'hex': ca.hex()}, 0x119: {'hex': lens.hex()}}
         self.metadata = dict(sha256=backend._sha(self.source),
                              root_ifd={f'0x{tag:04x} field': dict(value=value) for tag, value in tags.items()})
-        self.enterContext(patch.object(backend, 'inspect', return_value=self.metadata))
-        self.enterContext(patch.object(backend, 'run_tool', return_value=SimpleNamespace(
+        self.enterContext(patch.object(rw2_reader, 'inspect', return_value=self.metadata))
+        self.enterContext(patch.object(rw2_reader, 'run_tool', return_value=SimpleNamespace(
             returncode=0, stdout='[{"PhotoStyle":1}]')))
         raw = SimpleNamespace(raw_pattern=np.array([[0, 1], [3, 2]]), color_desc=b'RGBG',
                               raw_image=np.zeros((6, 8), dtype=np.uint16),
-                              sizes=SimpleNamespace(_asdict=lambda: dict(
-                                  crop_left_margin=1, crop_top_margin=1, crop_width=4, crop_height=4)))
-        self.enterContext(patch.object(backend.rawpy, 'imread', return_value=nullcontext(raw)))
+                              sizes=SimpleNamespace(
+                                  crop_left_margin=1, crop_top_margin=1, crop_width=4, crop_height=4))
+        self.enterContext(patch.object(rw2_reader.rawpy, 'imread', return_value=nullcontext(raw)))
         self.developer = Developer(self.root)
         self.enterContext(patch.object(self.developer, '_runner', return_value='test-runner'))
-        for path in backend._style_paths(self.root, 'standard'):
+        for path in S5M2CameraProfile().style_paths(self.root, 'standard'):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
         gamma = SimpleNamespace(kind=0, values=np.zeros(2048, dtype=np.float32))
@@ -275,70 +276,34 @@ class RenderJobTests(unittest.TestCase):
         self.assertEqual(result['adjustments']['as_shot_dbb'], dbb)
         self.assertEqual(result['adjustments']['target_kelvin'], 9000.0)
 
-    def test_nef_jpg_only_maps_once_and_retries_publication(self):
-        source = self.root / 'photo.NEF'
-        source.write_bytes(b'original NEF')
-        out = self.root / 'output'
-        out.mkdir()
-        sensor = np.full((4, 4), 1000, dtype='<u2')
-        sizes = SimpleNamespace(height=4, width=4, top_margin=0, left_margin=0, pixel_aspect=1,
-                                crop_left_margin=0, crop_top_margin=0, crop_width=4, crop_height=4)
-        raw = SimpleNamespace(raw_image_visible=sensor, sizes=sizes, camera_whitebalance=[2., 1., 1.5, 1.],
-                              black_level_per_channel=[512]*4, white_level=16383, raw_pattern=[[0, 1], [3, 2]])
-        encoder = self.root / 'encode_pana8'
-        encoder.touch()
-
-        def map_raw(argv, **kwargs):
-            self.assertEqual(argv[:2], [encoder, '--map'])
-            np.testing.assert_array_equal(np.fromfile(argv[2], dtype='<u2'), sensor.ravel())
-            self.assertEqual(argv[3].read_text().splitlines()[4].split()[-1], '512')
-            np.array([0, 512, 513, 16383], dtype='<u2').tofile(argv[4])
-            return SimpleNamespace(returncode=0)
-
-        def run_metal(argv, **kwargs):
-            workspace = Path(argv[2])
-            np.testing.assert_array_equal(np.fromfile(workspace / 'input', dtype='<u2'), [0, 0, 1, 15871])
-            self.assertFalse(any((workspace / name).exists() for name in ('src.u16', 'params.txt', 'mapped.u16')))
+    def test_frame_bayer_phase_and_source_validation(self):
+        frame = rw2_reader.read_rw2_frame(self.source)
+        class BGGRProfile(S5M2CameraProfile):
+            model_id = 'DC-S9-MOCK'
+            bayer_pattern = 'BGGR'
+        self.developer.registry.register(BGGRProfile())
+        frame.metadata = replace(frame.metadata, camera_model='unknown')
+        out = self.root/'frame.jpg'
+        with self.assertRaisesRegex(ValueError, 'Unsupported Lumix'):
+            self.developer.develop_frame(frame,out)
+        frame.metadata = replace(frame.metadata, camera_model='DC-S9-MOCK', bayer_pattern='BGGR')
+        frame.mosaic[0,:3] = [500,512,520]
+        def run(argv, **kw):
+            root = Path(argv[2])
             self.assertEqual(argv[-1], '--prune-intermediates')
-            job = json.loads((workspace / 'jobs.json').read_text())[-1]
-            with (workspace / job['output']).open('wb') as output:
-                output.truncate(job['outputBytes'])
-            return SimpleNamespace(returncode=0, stdout='test-runner')
-
-        publish_jpeg = backend.export_jpeg
-
-        def publish(pixels, destination, **kwargs):
-            if destination == out / 'photo.jpg':
-                destination.write_bytes(b'concurrent publisher')
-                raise FileExistsError(destination)
-            return publish_jpeg(pixels, destination, **kwargs)
-
-        with patch.object(converter, 'metadata', return_value={'ISO': 64, 'Orientation': 6}), \
-                patch.object(converter, 'convert') as convert, \
-                patch.object(backend.rawpy, 'imread', return_value=nullcontext(raw)) as imread, \
-                patch.object(backend, 'encoder_path', return_value=encoder), \
-                patch.object(backend, 'run_tool', side_effect=map_raw) as mapper, \
-                patch.object(backend.subprocess, 'run', side_effect=run_metal) as metal, \
-                patch.object(backend, 'export_jpeg', side_effect=publish) as export:
-            result = self.developer.render_file(source, out, output_mode='jpg_only', collision='rename')
-
-        convert.assert_not_called()
-        backend.inspect.assert_not_called()
-        imread.assert_called_once_with(str(source))
-        mapper.assert_called_once()
-        metal.assert_called_once()
-        self.assertEqual([call.args[1].name for call in export.call_args_list], ['photo.jpg', 'photo_2.jpg'])
-        self.assertEqual(export.call_args.kwargs['orientation'], 6)
-        self.assertEqual(result['lens_policy'], 'nef-direct-neutral')
-        self.assertFalse(result['lens_correction_enabled'])
-        self.assertEqual(result['iso'], 100)
-        self.assertEqual(result['conversion']['source_metadata']['ISO'], 64)
-        self.assertIn('RAW 显影使用 ISO 100，EXIF 保留拍摄 ISO。', result['warnings'])
-        self.assertEqual(result['conversion']['warnings'], result['warnings'])
-        self.assertIsNone(result['rw2_output'])
-        self.assertEqual(Path(result['jpg_output']), out / 'photo_2.jpg')
-        self.assertEqual((out / 'photo.jpg').read_bytes(), b'concurrent publisher')
-        self.assertCountEqual([p.name for p in out.iterdir()], ['photo.jpg', 'photo_2.jpg'])
+            for name, fmt in [('front','<5fI3fI'), ('demosaic','<3fI')]:
+                self.assertEqual(struct.unpack(fmt,(root/name).read_bytes())[-1],3)
+            np.testing.assert_array_equal(np.fromfile(root/'input','<u2')[:3],[0,0,8])
+            (root/'lut_out').write_bytes(bytes(6*8*6))
+            return SimpleNamespace(returncode=0,stdout='')
+        with patch.object(rw2_reader,'read_rw2_frame',side_effect=AssertionError), patch.object(backend.subprocess,'run',side_effect=run):
+            result = self.developer.develop_frame(frame,out)
+            self.assertEqual(result['camera_model'],'DC-S9-MOCK')
+            self.source.write_bytes(b'changed')
+            other = self.root/'changed.jpg'
+            with self.assertRaisesRegex(RuntimeError, 'Source changed'):
+                self.developer.develop_frame(frame,other)
+            self.assertFalse(other.exists())
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('swiftc'), 'macOS Metal and swiftc required')

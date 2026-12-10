@@ -11,7 +11,8 @@ from uuid import uuid4
 
 import numpy as np
 
-from raw_developer.backend import STYLES, adjustment_gains
+from raw_developer import adjustment_gains, default_model_registry
+from workflow import PhotoWorkflow
 from raw_developer.cube_lut import read_cube
 
 LEGACY_DEFAULT_BUNDLE = '/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app'
@@ -34,8 +35,8 @@ def resolve_lut_name(title, fallback_stem):
     return title
 
 
-def default_recipe():
-    return dict(profile='auto', photo_style='standard', lut1_id=None, lut1_strength=1., lut1_enabled=True,
+def default_recipe(target_model='DC-S5M2'):
+    return dict(target_model=target_model, profile='auto', photo_style='standard', lut1_id=None, lut1_strength=1., lut1_enabled=True,
                 lut2_id=None, lut2_strength=1., lut2_enabled=True, exposure_ev=0., wb_temp=0., wb_tint=0.,
                 sharpness=50., noise_reduction=50.)
 
@@ -46,14 +47,26 @@ def _string(value, field):
     return value.strip()
 
 
-def validate_recipe(patch):
+def validate_recipe(patch, *, converter_registry=None, developer_registry=None):
     recipe = default_recipe()
     if not isinstance(patch, dict) or patch.keys() - recipe.keys():
         raise ValueError('Unknown recipe field or invalid patch')
     recipe.update(patch)
-    if recipe['profile'] not in ('auto', 'daylight', 'lowlight') or recipe['photo_style'] not in tuple(STYLES):
+    developer_registry = developer_registry or default_model_registry()
+    converter_registry = converter_registry or PhotoWorkflow().converter_registry
+    target = _string(recipe['target_model'], 'target_model')
+    if developer_registry.has(target):
+        models = [developer_registry.get(target)]
+    else:
+        converter_registry.get_target(target)
+        models = developer_registry.list_models()
+    modes = {m.id for mapper in converter_registry.mappers.values() for m in mapper.supported_modes}
+    style = _string(recipe['photo_style'], 'photo_style')
+    model = next((p for p in models if style in p.styles), None)
+    if _string(recipe['profile'], 'profile') not in modes | {'auto'} or model is None:
         raise ValueError('Unknown profile or photo style')
-    adjustment_gains(recipe['exposure_ev'], recipe['wb_temp'], recipe['wb_tint'])
+    adjustment_gains(recipe['exposure_ev'], recipe['wb_temp'], recipe['wb_tint'],
+                     camera_model=model.model_id, registry=developer_registry)
     for key, limit in (('sharpness', 100), ('noise_reduction', 100), ('lut1_strength', 1), ('lut2_strength', 1)):
         value = recipe[key]
         if type(value) not in (float, int) or not 0 <= value <= limit:
@@ -92,7 +105,9 @@ def _now():
 
 
 class StudioStore:
-    def __init__(self, root_dir=None):
+    def __init__(self, root_dir=None, *, converter_registry=None, developer_registry=None):
+        self.converter_registry = converter_registry
+        self.developer_registry = developer_registry or default_model_registry()
         self.root = Path(root_dir or Path.home() / 'Library/Application Support/Zf2Lumix').expanduser()
         self.luts = self.root / 'luts'
         self.luts.mkdir(parents=True, exist_ok=True)
@@ -204,7 +219,7 @@ class StudioStore:
             if default_style is not _UNSET:
                 if default_style is None or default_style == '':
                     record['default_style'] = None
-                elif isinstance(default_style, str) and default_style in STYLES:
+                elif isinstance(default_style, str) and any(default_style in p.styles for p in self.developer_registry.list_models()):
                     record['default_style'] = default_style
                 else:
                     raise ValueError('Unknown default_style')
@@ -259,8 +274,9 @@ class StudioStore:
             name = _string(data.pop('name', None), 'name')
             if 'photo_style' not in data:
                 raise ValueError('photo_style is required')
-            preset = validate_recipe(data)
+            preset = validate_recipe(data, converter_registry=self.converter_registry, developer_registry=self.developer_registry)
             preset.pop('profile')
+            preset.pop('target_model')
             preset.update(id=uuid4().hex, name=name, created_at=_now())
             self._save('presets', [*self.list_presets(), preset])
             return preset

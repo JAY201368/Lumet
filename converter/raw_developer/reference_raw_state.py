@@ -1,7 +1,7 @@
 """Recovered S5M2 host policies only; no RAW developer or complete WB model."""
 import math
 
-from rw2 import kelvin_position
+from lumix_raw_contract import kelvin_position
 
 # Source uses MakerNote PHOTO_STYLE ids; target uses PANA_PHOTOSTYLE ids.
 SOURCE_TO_TARGET = (2,3,4,5,6,7,9,10,12,8,11,1,1,13,14,15,16,17,18,19,20,21,22,23,24,25)

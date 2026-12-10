@@ -1,6 +1,6 @@
 import {StudioGLRenderer} from './webgl_renderer.js';
 import {$, element, clamp} from './ui.js';
-import {DEFAULT_S5M2_AS_SHOT_WB, s5m2WbCalc} from './wb_model.js';
+import {defaultAsShotWbForModel, wbCalcForModel} from './wb_model.js';
 
 function ratioHeader(value, length) {
     const ratios = value?.split(',').map(Number);
@@ -22,9 +22,14 @@ class AssetCache {
     }
 }
 
+export function needsConversion(photo) {
+    return photo.requires_conversion ?? (photo.source_kind !== 'rw2');
+}
+
 export class Preview {
-    constructor(fetchAsset, notifyMeta, notifyStatus) {
+    constructor(fetchAsset, notifyMeta, notifyStatus, bundleForModel) {
         this.fetch = fetchAsset;
+        this.bundleForModel = bundleForModel;
         this.notifyMeta = notifyMeta;
         this.notifyStatus = notifyStatus;
         this.full = new AssetCache(12);
@@ -69,18 +74,24 @@ export class Preview {
         return {data:await res.arrayBuffer(),header:key=>res.headers.get('X-'+key)};
     }
     base(photo,size) {
-        const profile = photo.source_kind === 'nef' ? photo.recipe.profile : 'auto';
-        const key = photo.id+'/'+profile;
+        const query = new URLSearchParams({size});
+        if (needsConversion(photo)) {
+            query.set('profile', photo.recipe.profile);
+            query.set('target_model', photo.recipe.target_model);
+        }
+        const key = photo.id+'/'+query;
         return this[size].get(key,async()=>{
-            const {data,header} = await this.binary('photo/'+photo.id+'/preview?size='+size+'&profile='+profile);
+            const {data,header} = await this.binary('photo/'+photo.id+'/preview?'+query);
             const w = +header('Width'), h = +header('Height');
             if (!w || !h || data.byteLength !== w*h*8) throw Error('RAW 预览数据长度不匹配');
-            const asShotWb = ratioHeader(header('As-Shot-Wb'), 2) ?? DEFAULT_S5M2_AS_SHOT_WB;
+            const cameraModel = header('Camera-Model') || 'DC-S5M2';
+            const requiresConversion = header('Requires-Conversion') === '1';
+            const asShotWb = ratioHeader(header('As-Shot-Wb'), 2) ?? defaultAsShotWbForModel(cameraModel);
             const wbAnchors = ratioHeader(header('Wb-Anchors'), 8);
             const kelvin = Number(header('As-Shot-Kelvin') ?? NaN), dbb = Number(header('As-Shot-Dbb') ?? NaN);
             const fallback = Number.isFinite(kelvin) && Number.isFinite(dbb)
-                ? undefined : s5m2WbCalc(wbAnchors).wbToKelvin(...asShotWb);
-            return {data,w,h,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
+                ? undefined : wbCalcForModel(cameraModel, wbAnchors).wbToKelvin(...asShotWb);
+            return {data,w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
                 weight:+header('Style-Weight'),iso:+header('ISO'),sourceStyle:+header('Source-Style'),
                 asShotWb,wbAnchors,asShotKelvin:Number.isFinite(kelvin) ? kelvin : fallback[0],
                 asShotDbb:Number.isFinite(dbb) ? dbb : fallback[1]};
@@ -88,10 +99,10 @@ export class Preview {
     }
     style(id,base,bundle) {
         if (!bundle.available) return null;
-        const url = 'style/'+id+'/pack?iso='+base.iso+'&source_style='+base.sourceStyle;
+        const url = 'style/'+encodeURIComponent(id)+'/pack?iso='+base.iso+'&source_style='+base.sourceStyle+'&model='+encodeURIComponent(base.cameraModel || 'DC-S5M2');
         return this.styles.get(bundle.bundle_path+url,async()=>{
             const {data,header} = await this.binary(url);
-            if (data.byteLength !== 1166368) throw Error('S5M2 格调资源长度不匹配');
+            if (data.byteLength !== 1166368) throw Error('格调资源长度不匹配');
             return {data,clip:+header('Vlog-Clip'),tone:+header('Tone-Enabled')};
         });
     }
@@ -105,8 +116,10 @@ export class Preview {
     }
     async scene(photo,size,bundle) {
         const recipe = photo.recipe, base = await this.base(photo,size);
+        bundle = this.bundleForModel(base.cameraModel);
+        const baselineId = bundle.styles.some(s=>s.id==='standard') ? 'standard' : bundle.styles[0]?.id;
         const [style, baseline, lut1, lut2] = await Promise.all([
-            this.style(recipe.photo_style,base,bundle),size==='full'?this.style('standard',base,bundle):null,
+            this.style(recipe.photo_style,base,bundle),size==='full' && baselineId ? this.style(baselineId,base,bundle) : null,
             this.lut(recipe.lut1_id),this.lut(recipe.lut2_id)
         ]);
         return {base,style,baseline,lut1,lut2,recipe};
@@ -138,7 +151,7 @@ export class Preview {
             return;
         }
         const r = photo.recipe;
-        const key = JSON.stringify([photo.id,photo.source_kind === 'nef' ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id]);
+        const key = JSON.stringify([photo.id,r.target_model,needsConversion(photo) ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id]);
         if (key === this.key) {
             if (this.renderer.scene) this.renderer.scene.recipe = r;
             this.frame();

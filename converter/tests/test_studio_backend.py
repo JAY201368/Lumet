@@ -18,11 +18,15 @@ import numpy as np
 from PIL import Image
 
 import converter
+import raw_converter
+from workflow import PhotoWorkflow
+from raw_developer import rw2_reader
+from raw_developer.cameras.s5m2 import STYLE_GROUPS, S5M2CameraProfile
 from jpeg_export import export_jpeg
 from raw_developer import Developer, RenderOptions, adjustment_gains, backend
 from raw_developer.backend import DEFAULT_BUNDLE, PRELUT_FILE, _validate_options
 from raw_developer.cube_lut import CubeLUT, apply_layers, read_cube
-from raw_developer.preview import (PreviewEngine, STYLE_GROUPS, _nef_mosaic, _orient_array,
+from raw_developer.preview import (PreviewEngine, _orient_array,
                                    _rw2_lens_quad_preview, render_preview_cpu_rgb8)
 from raw_developer.reference_cnv2 import cnv2_neutral
 from raw_developer.reference_raw_state import s5m2_cnv2_brightness
@@ -56,36 +60,6 @@ class TempCase(unittest.TestCase):
 
 
 class DevelopmentTests(TempCase):
-    def mock_nef_render_tools(self, developer, run_metal):
-        sizes = SimpleNamespace(height=4, width=4, top_margin=0, left_margin=0, pixel_aspect=1,
-                                crop_left_margin=0, crop_top_margin=0, crop_width=4, crop_height=4)
-        raw = SimpleNamespace(raw_image_visible=np.zeros((4, 4), '<u2'), sizes=sizes,
-                              camera_whitebalance=[2., 1., 1.5, 1.], black_level_per_channel=[512]*4,
-                              white_level=16383, raw_pattern=[[0, 1], [3, 2]])
-        encoder = self.root / 'encode_pana8'
-        encoder.touch()
-
-        def map_raw(argv, **kwargs):
-            self.assertEqual(argv[1], '--map')
-            np.full((4, 4), 512, '<u2').tofile(argv[-1])
-            return SimpleNamespace(returncode=0)
-
-        for target, kwargs in (
-            ('converter.metadata', dict(return_value={'ISO': 800, 'Orientation': 1})),
-            ('raw_developer.backend.rawpy.imread', dict(return_value=nullcontext(raw))),
-            ('raw_developer.backend.encoder_path', dict(return_value=encoder)),
-            ('raw_developer.backend.run_tool', dict(side_effect=map_raw)),
-            ('raw_developer.backend.subprocess.run', dict(side_effect=run_metal)),
-        ):
-            self.stack.enter_context(patch(target, **kwargs))
-        self.stack.enter_context(patch.object(developer, '_runner', return_value='test-runner'))
-        for path in backend._style_paths(developer.bundle, 'standard'):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.touch()
-        gamma = SimpleNamespace(values=np.zeros(2048, 'f4'))
-        cube = SimpleNamespace(values=np.zeros(33**3*3, 'f4'))
-        self.stack.enter_context(patch.object(backend, '_style_tables', return_value=(gamma, cube, cube)))
-
     def test_adjustments_ranges_and_exact_defaults(self):
         self.assertEqual(adjustment_gains(), (1., 1., 1.))
         calc = s5m2_wb_calc()
@@ -101,73 +75,6 @@ class DevelopmentTests(TempCase):
                 with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                     _validate_options(RenderOptions(**{field: value}))
 
-    def test_output_modes_staging_and_collision_race(self):
-        source = self.root / 'portrait.NEF'
-        source.write_bytes(b'original')
-        def convert(path, directory, **kw):
-            self.assertEqual(kw['lens_policy'], 'neutral')
-            self.assertEqual(directory, self.root)
-            self.assertTrue(kw['include_previews'])
-            rw2 = directory / 'converted.RW2'
-            rw2.write_bytes(b'raw')
-            rw2.with_suffix('.json').write_text('{}')
-            return rw2, dict(warnings=['calibration'])
-        def render(path, destination, options, **kw):
-            self.assertTrue(path.is_file())
-            self.assertFalse(options.lens_correction)
-            if destination.stem.endswith('_4'):
-                destination.write_bytes(b'concurrent publisher')
-                raise FileExistsError(destination)
-            with destination.open('xb') as output:
-                output.write(b'jpg')
-            return dict(output=str(destination))
-        developer = Developer(self.root / 'bundle')
-        convert_mock = self.stack.enter_context(patch('converter.convert', side_effect=convert))
-        render_mock = self.stack.enter_context(patch.object(developer, 'render', side_effect=render))
-
-        def run_metal(argv, **kwargs):
-            workspace = Path(argv[2])
-            job = json.loads((workspace / 'jobs.json').read_text())[-1]
-            with (workspace / job['output']).open('wb') as output:
-                output.truncate(job['outputBytes'])
-            return SimpleNamespace(returncode=0, stdout='test-runner')
-
-        metal = Mock(side_effect=run_metal)
-        self.mock_nef_render_tools(developer, metal)
-        (self.root / 'portrait.jpg').write_bytes(b'keep')
-        def publish(pixels, destination, **kwargs):
-            self.assertFalse(list(self.root.glob('.zf2lumix-stage-*')))
-            self.assertFalse(list(self.root.glob('*.RW2')))
-            if destination.stem.endswith('_2'):
-                destination.write_bytes(b'concurrent publisher')
-            return export_jpeg(pixels, destination, **kwargs)
-        with patch.object(backend, 'export_jpeg', side_effect=publish) as export:
-            result = developer.render_file(source, self.root, output_mode='jpg_only', collision='rename')
-        self.assertEqual([c.args[1].name for c in export.call_args_list], ['portrait_2.jpg', 'portrait_3.jpg'])
-        convert_mock.assert_not_called()
-        render_mock.assert_not_called()
-        metal.assert_called_once()
-        self.assertEqual(Path(result['jpg_output']).name, 'portrait_3.jpg')
-        self.assertIsNone(result['rw2_output'])
-        self.assertEqual((self.root/'portrait.jpg').read_bytes(), b'keep')
-        self.assertEqual((self.root/'portrait_2.jpg').read_bytes(), b'concurrent publisher')
-        self.assertFalse(list(self.root.glob('.zf2lumix-stage-*')))
-        self.assertEqual(list(self.root.glob('*.RW2')), [])
-        both = developer.render_file(source, self.root, output_mode='rw2_and_jpg', collision='rename')
-        self.assertEqual(Path(both['jpg_output']).name, 'portrait_5.jpg')
-        self.assertEqual((self.root/'portrait_4.jpg').read_bytes(), b'concurrent publisher')
-        self.assertEqual(Path(both['rw2_output']).name, 'converted.RW2')
-        rw = developer.render_file(source, self.root, output_mode='rw2_only')
-        self.assertEqual(rw['warnings'], ['calibration'])
-        self.assertIsNone(rw['jpg_output'])
-        skipped = developer.render_file(rw['output'], self.root, output_mode='rw2_only')
-        self.assertTrue(skipped['skipped'])
-        self.assertEqual(skipped['output'], rw['output'])
-        for kw in (dict(output_mode='jpeg'), dict(collision='replace'), dict(output_mode='rw2_only', profile='bad')):
-            with self.assertRaises(ValueError):
-                developer.render_file(source, self.root, **kw)
-        self.assertEqual(source.read_bytes(), b'original')
-
     def test_render_packs_adjustments_and_audits_effective_gains(self):
         from raw_developer import backend
 
@@ -178,16 +85,16 @@ class DevelopmentTests(TempCase):
                 14: 16383, 15: 16383, 16: 16383}
         metadata = dict(sha256=backend._sha(source),
                         root_ifd={f'0x{tag:04x} field': dict(value=value) for tag, value in tags.items()})
-        self.stack.enter_context(patch.object(backend, 'inspect', return_value=metadata))
-        self.stack.enter_context(patch.object(backend, 'run_tool', return_value=SimpleNamespace(
+        self.stack.enter_context(patch.object(rw2_reader, 'inspect', return_value=metadata))
+        self.stack.enter_context(patch.object(rw2_reader, 'run_tool', return_value=SimpleNamespace(
             returncode=0, stdout='[{"PhotoStyle":1}]')))
         raw = SimpleNamespace(raw_pattern=np.array([[0, 1], [3, 2]]), color_desc=b'RGBG',
                               raw_image=np.zeros((4, 4), np.uint16), sizes=Mock())
-        raw.sizes._asdict.return_value = dict(crop_width=4, crop_height=4, crop_left_margin=0, crop_top_margin=0)
-        self.stack.enter_context(patch.object(backend.rawpy, 'imread', return_value=nullcontext(raw)))
+        raw.sizes = SimpleNamespace(crop_width=4, crop_height=4, crop_left_margin=0, crop_top_margin=0)
+        self.stack.enter_context(patch.object(rw2_reader.rawpy, 'imread', return_value=nullcontext(raw)))
         developer = Developer(self.root)
         self.stack.enter_context(patch.object(developer, '_runner', return_value='test-runner'))
-        for file in backend._style_paths(self.root, 'standard'):
+        for file in S5M2CameraProfile().style_paths(self.root, 'standard'):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.touch()
         cube = SimpleNamespace(kind=1, values=np.zeros(33**3*3, 'f4'))
@@ -213,49 +120,6 @@ class DevelopmentTests(TempCase):
             **{key: state[key] for key in ('as_shot_kelvin', 'as_shot_dbb', 'target_kelvin', 'target_dbb')}))
         self.assertEqual(result['style_high_weight'], (360 - 256) / 256)
 
-    def test_staging_removed_after_render_error(self):
-        source = self.root / 'portrait.NEF'
-        source.touch()
-        output_directory = self.root / 'output'
-        output_directory.mkdir()
-        workspaces = []
-        def run_metal(argv, **kwargs):
-            workspace = Path(argv[2])
-            workspaces.append(workspace)
-            self.assertTrue(workspace.name.startswith('zf2lumix-render-'))
-            self.assertFalse(workspace.resolve().is_relative_to(output_directory))
-            self.assertTrue((workspace / 'input').is_file())
-            self.assertEqual(list(output_directory.iterdir()), [])
-            return SimpleNamespace(returncode=1, stderr='test GPU failure')
-        developer = Developer(self.root / 'bundle')
-        self.mock_nef_render_tools(developer, run_metal)
-        with self.assertRaisesRegex(RuntimeError, 'test GPU failure'):
-            developer.render_file(source, output_directory, output_mode='jpg_only')
-        self.assertEqual(len(workspaces), 1)
-        self.assertFalse(workspaces[0].exists())
-        self.assertEqual(list(output_directory.iterdir()), [])
-
-    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('swiftc') and DAYLIGHT_NEF.is_file()
-                         and converter.encoder_path(converter.HOME).is_file(),
-                         'local ISO800 NEF, encoder and Metal runner required')
-    def test_real_nef_jpg_only_matches_rw2_and_jpg(self):
-        direct_dir, rw2_dir = self.root / 'direct', self.root / 'rw2'
-        direct_dir.mkdir()
-        rw2_dir.mkdir()
-        developer = Developer()
-        options = RenderOptions(photo_style='natural', exposure_ev=-.4, wb_temp=-10, wb_tint=15)
-        stages = []
-        direct = developer.render_file(DAYLIGHT_NEF, direct_dir, options, output_mode='jpg_only', progress=stages.append)
-        roundtrip = developer.render_file(DAYLIGHT_NEF, rw2_dir, options, output_mode='rw2_and_jpg')
-        with Image.open(direct['jpg_output']) as a, Image.open(roundtrip['jpg_output']) as b:
-            self.assertTrue(np.array_equal(np.asarray(a), np.asarray(b)))
-        self.assertIs(direct['conversion']['direct_bypass'], True)
-        self.assertCountEqual(list(direct_dir.iterdir()), [Path(direct['jpg_output'])])
-        self.assertTrue(Path(roundtrip['rw2_output']).is_file())
-        self.assertEqual(stages, ['读取 NEF 与拍摄信息', '映射颜色与生成目标 RAW', '显影、格调与 LUT', '保存 JPG'])
-        fractions = [JPEG_STAGES[stage] for stage in stages]
-        self.assertTrue(all(a < b for a, b in zip(fractions, fractions[1:])))
-
     def test_all_orientations_match_jpeg_publication(self):
         arr = np.random.default_rng(4).integers(0, 256, size=(24, 36, 3), dtype=np.uint8)
         for orientation in range(1, 9):
@@ -280,7 +144,9 @@ class PreviewTests(TempCase):
         def open_raw(path):
             return nullcontext(raw) if Path(path) == source else imread(path)
         fields = {'ISO': 64, 'Model': 'NIKON Z f', 'Orientation': 1}
-        with patch.object(rawpy, 'imread', side_effect=open_raw) as reads, \
+        engine = PhotoWorkflow()
+        with patch.object(engine.converter_registry.list_sources()[0], 'read_metadata', return_value=fields), \
+             patch.object(rawpy, 'imread', side_effect=open_raw) as reads, \
              patch.object(converter, 'metadata', return_value=fields), \
              patch.object(converter, 'assemble', wraps=converter.assemble) as assemble:
             out, report = converter.convert(source, self.root, include_previews=False)
@@ -288,18 +154,17 @@ class PreviewTests(TempCase):
             self.assertEqual(assemble.call_count, 1)
             self.assertEqual(assemble.call_args.args[2].size, (16, 16))
             self.assertEqual(report['decoded_samples'], 24080064)
-            engine = PreviewEngine()
             before, a = engine.preview_base(source)
             after, b = engine.preview_base(out)
         self.assertEqual(a, b)
         geometry = converter.crop_geometry(raw.sizes, raw.raw_image_visible.shape)
-        args = (raw.raw_image_visible, geometry, *converter.source_levels(raw),
-                np.asarray(report['matrix_row_rgb'], dtype=np.float32))
-        with patch('raw_developer.preview._nef_mosaic_numpy', side_effect=AssertionError('expected native mapping')):
-            native = _nef_mosaic(*args)
-        with patch('raw_developer.preview.encoder_path', return_value=self.root/'absent-encoder'):
-            fallback = _nef_mosaic(*args)
-        np.testing.assert_array_equal(native, fallback)
+        with patch.object(rawpy, 'imread', side_effect=open_raw), \
+             patch.object(engine.converter_registry.list_sources()[0], 'read_metadata', return_value=fields):
+            def mapped():
+                return raw_converter.convert_to_frame(source, registry=engine.converter_registry, region='active_crop').mosaic
+            native = mapped()
+            with patch('raw_converter.mappers.dual_illuminant_matrix.encoder_path', return_value=self.root/'absent'):
+                np.testing.assert_array_equal(native, mapped())
         crop = geometry['output_crop']
         y, x = crop['top'], crop['left']
         with imread(str(out)) as decoded:
@@ -316,10 +181,10 @@ class PreviewTests(TempCase):
 
     @unittest.skipUnless(DAYLIGHT_NEF.is_file(), 'local daylight NEF sample required')
     def test_real_nef_timing_cache_and_metadata(self):
-        engine = PreviewEngine(max_full_cache=1, max_thumb_cache=1)
+        engine = PhotoWorkflow(max_full_cache=1, max_thumb_cache=1)
         invalid = self.root / 'invalid.NEF'
         invalid.write_bytes(b'not a valid nef file')
-        with patch('converter.metadata', wraps=converter.metadata) as metadata:
+        with patch('raw_converter.probe_source', wraps=raw_converter.probe_source) as metadata:
             start = time.perf_counter()
             summary = engine.inspect_photo_meta(DAYLIGHT_NEF)
             meta, full = engine.preview_base(DAYLIGHT_NEF)
@@ -327,7 +192,7 @@ class PreviewTests(TempCase):
             with ThreadPoolExecutor(4) as pool:
                 hits = list(pool.map(lambda _: engine.preview_base(DAYLIGHT_NEF), range(4)))
             self.assertTrue(all(hit[1] is full for hit in hits))
-            self.assertEqual(summary, meta['exif'])
+            self.assertEqual({k: summary[k] for k in meta['exif']}, meta['exif'])
             meta['exif']['iso'] = -1
             self.assertEqual(engine.inspect_photo_meta(DAYLIGHT_NEF)['iso'], 800)
             thumb, small = engine.preview_base(DAYLIGHT_NEF, size='thumb')
@@ -349,8 +214,8 @@ class PreviewTests(TempCase):
 
     @unittest.skipUnless(NATIVE_RW2.is_file(), 'local native S5M2 RW2 sample required')
     def test_real_rw2(self):
-        engine = PreviewEngine()
-        with patch('raw_developer.preview.inspect', wraps=__import__(
+        engine = PhotoWorkflow()
+        with patch('raw_developer.rw2_reader.inspect', wraps=__import__(
                 'raw_developer.inspect_raw_metadata', fromlist=['inspect']).inspect) as inspect_raw:
             exif = engine.inspect_photo_meta(NATIVE_RW2)
             meta, texture = engine.preview_base(NATIVE_RW2, size='thumb')
@@ -362,7 +227,7 @@ class PreviewTests(TempCase):
 
     @unittest.skipUnless(NATIVE_RW2.is_file(), 'local native S5M2 RW2 sample required')
     def test_native_rw2_preview_lens_alignment(self):
-        engine = PreviewEngine()
+        engine = PhotoWorkflow()
         meta, texture = engine.preview_base(NATIVE_RW2, size='full')
         self.assertIs(meta['lens_corrected'], True)
         self.assertEqual(meta['as_shot_wb'], [588/256, 353/256])
@@ -386,7 +251,7 @@ class PreviewTests(TempCase):
 
     @unittest.skipUnless(DAYLIGHT_NEF.is_file(), 'local daylight NEF sample required')
     def test_real_texture_color_parity_two_luts(self):
-        engine = PreviewEngine()
+        engine = PhotoWorkflow()
         meta, base = engine.preview_base(DAYLIGHT_NEF, size='thumb')
         # Select actual texture samples across the frame for the scalar oracle.
         samples = np.frombuffer(base, '<f2').reshape(-1, 4)[::1171][:48]
@@ -425,7 +290,7 @@ class PreviewTests(TempCase):
         self.assertEqual(len(builtin_styles), 16)
         self.assertEqual({style['id'] for style in builtin_styles}, set(backend.STYLES))
         calibration = json.loads((DEFAULT_BUNDLE / PRELUT_FILE).read_text(encoding='utf-8'))
-        with patch.object(backend, '_calibrated_tone', side_effect=AssertionError('framework read')), \
+        with patch('raw_developer.cameras.s5m2._calibrated_tone', side_effect=AssertionError('framework read')), \
                 patch('raw_developer.preview._sha', side_effect=AssertionError('framework hash')):
             status = engine.bundle_status()
             self.assertTrue(status['bundled'] and status['available'] and status['framework_valid'])
@@ -609,8 +474,9 @@ class StoreTests(TempCase):
 class ServerTests(TempCase):
     def setUp(self):
         super().setUp()
-        self.factory = Mock()
-        self.session = StudioSession(self.store, developer_factory=self.factory)
+        workflow = PhotoWorkflow()
+        self.process = self.enterContext(patch.object(workflow, 'process_file'))
+        self.session = StudioSession(self.store, workflow=workflow)
         self.server = StudioServer(self.session)
         self.server.start()
         self.addCleanup(self.server.stop)
@@ -639,6 +505,8 @@ class ServerTests(TempCase):
                               ('DELETE', 'luts/123'), ('GET', 'events')]:
             self.call(method, '/api/'+route, token=False, status=401)
         state = self.call('GET', '/api/bootstrap?token='+self.server.token, token=False)
+        self.assertEqual(state['capabilities']['default_target_model'], 'DC-S5M2')
+        self.assertIn('camera_matrix', state['capabilities']['developer_models']['DC-S5M2']['wb_calibration'])
         self.assertEqual(state['queue'], [])
         self.assertEqual(state['settings']['output_mode'], 'jpg_only')
         self.assertFalse(state['can_undo_queue'])
@@ -667,6 +535,8 @@ class ServerTests(TempCase):
         self.assertEqual(dup['skipped_duplicates'], [str(self.photos[1])])
         preset = self.call('POST', '/api/presets', dict(name='Mono', photo_style='monochrome', exposure_ev=-.5))
         self.assertEqual(self.call('GET', '/api/presets'), [preset])
+        self.assertNotIn('target_model', preset)
+        self.assertNotIn('profile', preset)
         for scope, ev in [('look', 0), ('full', -.5)]:
             q = self.call('POST', '/api/queue/apply-preset', dict(photo_ids=ids, preset_id=preset['id'], scope=scope))
             for p in q['queue']:
@@ -675,7 +545,7 @@ class ServerTests(TempCase):
                 self.assertEqual(p['recipe']['photo_style'], 'monochrome')
             self.assertEqual(self.call('POST', '/api/queue/recipes/undo')['queue'], added)
         previous = self.call('POST', '/api/queue/recipes', dict(photo_ids=ids[:1], patch={'wb_tint': 30}))['queue']
-        for bad in [{'wb_tint': 200}, {'lut2_strength': True}, {'profile': 'x'}, {'photo_style': 'unknown'}]:
+        for bad in [{'target_model':'unsupported'}, {'wb_tint': 200}, {'lut2_strength': True}, {'profile': 'x'}, {'photo_style': 'unknown'}]:
             self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch=bad), status=400)
         self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch=default_recipe(), record_undo=True))
         self.assertEqual(self.call('POST', '/api/queue/recipes/undo')['queue'], previous)
@@ -736,6 +606,8 @@ class ServerTests(TempCase):
         path = '/api/photo/'+photo['id']
         headers, data = self.call('GET', path+'/preview?profile=daylight&size=thumb')
         self.assertEqual(len(data), int(headers['X-Width'])*int(headers['X-Height'])*8)
+        self.assertEqual(headers['X-Camera-Model'], 'DC-S5M2')
+        self.assertEqual(headers['X-Requires-Conversion'], '1')
         self.assertEqual(headers['X-Source-Kind'], 'nef')
         self.assertEqual(headers['X-Output-Height'], '4000')
         meta = self.call('GET', path+'/meta?profile=daylight')
@@ -744,7 +616,7 @@ class ServerTests(TempCase):
         self.assertEqual(headers['X-As-Shot-Kelvin'], f"{meta['as_shot_kelvin']:.6f}")
         self.assertEqual(headers['X-As-Shot-Dbb'], f"{meta['as_shot_dbb']:.8f}")
         self.assertEqual(headers['X-Wb-Anchors'], ','.join(f'{v:.10g}' for v in meta['wb_anchors']))
-        headers, data = self.call('GET', '/api/style/vlog/pack?iso=400&source_style=1')
+        headers, data = self.call('GET', '/api/style/vlog/pack?model=DC-S5M2&iso=400&source_style=1')
         self.assertEqual(len(data), 1166368)
         self.assertEqual(headers['X-Vlog-Clip'], '3400')
         self.assertEqual(headers['X-Tone-Enabled'], '0')
@@ -787,7 +659,7 @@ class ServerTests(TempCase):
             result = out/'rendered.RW2'
             result.touch()
             return dict(output=str(result), rw2_output=str(result))
-        self.factory.return_value.render_file.side_effect = render
+        self.process.side_effect = render
         conn = HTTPConnection('127.0.0.1', self.server.port, timeout=10)
         self.addCleanup(conn.close)
         conn.request('GET', '/api/events?token='+self.server.token)
@@ -828,7 +700,7 @@ class ServerTests(TempCase):
         self.assertEqual(report['outcome'], 'stopped')
         self.assertEqual([p['status'] for p in report['items']], ['success', 'stopped'])
         self.assertRegex(report['started_at'], r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$')
-        self.factory.return_value.render_file.assert_called_once()
+        self.process.assert_called_once()
         with patch('studio_server.open_path') as opened:
             self.call('POST', '/api/os/reveal', dict(path=str(out/'rendered.RW2')))
             opened.assert_called_once_with(out/'rendered.RW2')
@@ -840,7 +712,7 @@ class ServerTests(TempCase):
         lut = self.store.import_luts([cube])['imported'][0]['id']
         self.session.update_recipes(ids, dict(photo_style='flat', lut1_id=lut, lut1_enabled=False,
                                              lut2_id=lut, lut2_strength=.3, noise_reduction=34, profile='lowlight'))
-        render = self.factory.return_value.render_file
+        render = self.process
         render.side_effect = [OSError('disk full'), dict(output='ok')]
         with patch.object(self.session.preview, 'bundle_status', return_value={'available': True, 'styles': [{'id': 'flat'}]}):
             self.session.start_export(dict(output_dir=str(self.root), photo_ids=ids))

@@ -80,7 +80,7 @@ export const DEFAULT_S5M2_ANCHORS = Object.freeze(Object.fromEntries(ANCHOR_IDS.
     return [id, Object.freeze([r / g, b / g])];
 })));
 export const DEFAULT_S5M2_AS_SHOT_WB = DEFAULT_S5M2_ANCHORS[9];
-const defaultPacked = ANCHOR_IDS.flatMap(id => DEFAULT_S5M2_ANCHORS[id]);
+
 
 function boundedNumber(name, value, lo, hi) {
     if (!Number.isFinite(value) || value < lo || value > hi) {
@@ -93,7 +93,7 @@ function positive(value) {
     return Number.isFinite(value) && value > 0;
 }
 
-function packAnchors(anchors) {
+function packAnchors(anchors, defaultPacked) {
     if (Array.isArray(anchors) && anchors.length === 8 && anchors.every(positive)) return anchors;
     if (anchors && !Array.isArray(anchors)) {
         const pairs = ANCHOR_IDS.map(id => anchors[id]);
@@ -103,21 +103,6 @@ function packAnchors(anchors) {
     }
     return defaultPacked;
 }
-
-const uPoly = BLACKBODY_TABLE.map(([m, u]) => [m, u]);
-const vPoly = BLACKBODY_TABLE.map(([m, , v]) => [m, v]);
-const normals = BLACKBODY_TABLE.map(([, , , slope]) => {
-    const inv = 1 / slope, length = Math.hypot(inv, 1);
-    const sign = inv < 0 ? -1 : 1;
-    return [sign / length, sign * inv / length];
-});
-const crossings = BLACKBODY_TABLE.slice(0, -1).map(([, u, v], i) => {
-    const [nx, ny] = normals[i], [nextX, nextY] = normals[i + 1];
-    const [, u1, v1] = BLACKBODY_TABLE[i + 1];
-    const det = ny * nextX - nx * nextY;
-    const t = (-nextY * (u - u1) + nextX * (v - v1)) / det;
-    return [u - nx * t, v - ny * t];
-});
 
 function polylineEval(points, x) {
     let i = 0, end = points.length - 1;
@@ -133,15 +118,6 @@ function polylineEval(points, x) {
     return x1 === x0 ? y0 : y0 + (x - x0) * (y1 - y0) / (x1 - x0);
 }
 
-function miredOrigin(mired) {
-    if (!(mired >= 0 && mired <= 640)) throw new RangeError('Mired is outside the blackbody calibration');
-    const u = polylineEval(uPoly, mired), v = polylineEval(vPoly, mired);
-    const i = Math.min(crossings.length - 1, Math.floor(mired / MIRED_STEP + 1e-10));
-    const [cx, cy] = crossings[i];
-    const du = u - cx, dv = v - cy;
-    return [u, v, du, dv, Math.hypot(du, dv)];
-}
-
 function uvToXy(u, v) {
     const d = u - 4 * v + 2;
     if (Math.abs(d) <= 1e-10) throw new RangeError('Singular uv chromaticity');
@@ -152,39 +128,6 @@ function xyToUv(x, y) {
     const d = -2 * x + 12 * y + 3;
     if (Math.abs(d) <= 1e-10) throw new RangeError('Singular xy chromaticity');
     return [4 * x / d, 6 * y / d];
-}
-
-function uvToMired(u, v) {
-    for (let i = 0; i < crossings.length; i++) {
-        const [cx, cy] = crossings[i];
-        const [m0, u0, v0] = BLACKBODY_TABLE[i], [m1, u1, v1] = BLACKBODY_TABLE[i + 1];
-        const du = u - cx, dv = v - cy, length = Math.hypot(du, dv);
-        const ru = length === 0 ? 0 : du / length, rv = length === 0 ? 0 : dv / length;
-        const su = u0 - u1, sv = v0 - v1, sl = Math.hypot(su, sv);
-        const sn = su / sl, tn = sv / sl;
-        const flip = tn * ru - sn * rv < 0;
-        const tu = flip ? -rv : rv, tv = flip ? ru : -ru;
-        const denom = sn * tu + tn * tv;
-        if (denom === 0) continue;
-        const invd = 1 / denom, pu = u - u1, pv = v - v1;
-        const t = (tu * invd) * pu + (tv * invd) * pv;
-        if (t >= -1e-10 && t <= sl + sl * 1e-10) {
-            return [(m1 * (sl - t) + m0 * t) / sl, (sn * invd) * pv - (tn * invd) * pu];
-        }
-    }
-    throw new RangeError('WB chromaticity is outside the blackbody calibration');
-}
-
-function kelvinToXy(kelvin, dbb) {
-    if (!(kelvin > 0)) throw new RangeError('Expected positive Kelvin');
-    const [u, v, du, dv, length] = miredOrigin(1e6 / kelvin);
-    return length === 0 ? uvToXy(u, v) : uvToXy(u + dbb * du / length, v + dbb * dv / length);
-}
-
-function xyToKelvin(x, y) {
-    const [mired, dbb] = uvToMired(...xyToUv(x, y));
-    if (mired <= 0) throw new RangeError('Expected positive mired');
-    return [1e6 / mired, dbb];
 }
 
 function multiply(matrix, x, y, z) {
@@ -227,9 +170,6 @@ class RGBSpace {
     }
 }
 
-const srgb = new RGBSpace(SRGB_PRIMARIES, SRGB_WHITE_POINT);
-const cameraSpace = new RGBSpace(S5M2_MATRIX.map(row => srgb.rgbToXy(row)), kelvinToXy(...S5M2_ANCHOR_TARGETS[9]));
-
 function slider(base, value, lo, hi) {
     if (value === 0) return base;
     const span = value > 0 ? Math.max(base, hi) - base : base - Math.min(base, lo);
@@ -237,15 +177,95 @@ function slider(base, value, lo, hi) {
     return Math.sign(scaled) * Math.floor(Math.abs(scaled) + 0.5) / 10000;
 }
 
-export class S5M2WBCalc {
-    constructor(anchors) {
-        const packed = packAnchors(anchors);
+const prepared = new WeakMap();
+
+function prepare(calibration) {
+    const table = calibration.blackbody_table;
+    const targets = calibration.anchor_targets ?? calibration.s5m2_anchor_targets;
+    const matrix = calibration.camera_matrix ?? calibration.s5m2_matrix;
+    const levels = calibration.default_anchors ?? calibration.s5m2_default_anchors;
+    const defaultPacked = ANCHOR_IDS.flatMap(id => {
+        const [r, g, b] = levels[id];
+        return [r / g, b / g];
+    });
+    const uPoly = table.map(([m, u]) => [m, u]);
+    const vPoly = table.map(([m, , v]) => [m, v]);
+    const normals = table.map(([, , , slope]) => {
+        const inv = 1 / slope, length = Math.hypot(inv, 1);
+        const sign = inv < 0 ? -1 : 1;
+        return [sign / length, sign * inv / length];
+    });
+    const crossings = table.slice(0, -1).map(([, u, v], i) => {
+        const [nx, ny] = normals[i], [nextX, nextY] = normals[i + 1];
+        const [, u1, v1] = table[i + 1];
+        const det = ny * nextX - nx * nextY;
+        const t = (-nextY * (u - u1) + nextX * (v - v1)) / det;
+        return [u - nx * t, v - ny * t];
+    });
+
+    function miredOrigin(mired) {
+        if (!(mired >= 0 && mired <= 640)) throw new RangeError('Mired is outside the blackbody calibration');
+        const u = polylineEval(uPoly, mired), v = polylineEval(vPoly, mired);
+        const i = Math.min(crossings.length - 1, Math.floor(mired / calibration.mired_step + 1e-10));
+        const [cx, cy] = crossings[i];
+        const du = u - cx, dv = v - cy;
+        return [u, v, du, dv, Math.hypot(du, dv)];
+    }
+
+    function uvToMired(u, v) {
+        for (let i = 0; i < crossings.length; i++) {
+            const [cx, cy] = crossings[i];
+            const [m0, u0, v0] = table[i], [m1, u1, v1] = table[i + 1];
+            const du = u - cx, dv = v - cy, length = Math.hypot(du, dv);
+            const ru = length === 0 ? 0 : du / length, rv = length === 0 ? 0 : dv / length;
+            const su = u0 - u1, sv = v0 - v1, sl = Math.hypot(su, sv);
+            const sn = su / sl, tn = sv / sl;
+            const flip = tn * ru - sn * rv < 0;
+            const tu = flip ? -rv : rv, tv = flip ? ru : -ru;
+            const denom = sn * tu + tn * tv;
+            if (denom === 0) continue;
+            const invd = 1 / denom, pu = u - u1, pv = v - v1;
+            const t = (tu * invd) * pu + (tv * invd) * pv;
+            if (t >= -1e-10 && t <= sl + sl * 1e-10) {
+                return [(m1 * (sl - t) + m0 * t) / sl, (sn * invd) * pv - (tn * invd) * pu];
+            }
+        }
+        throw new RangeError('WB chromaticity is outside the blackbody calibration');
+    }
+
+    function kelvinToXy(kelvin, dbb) {
+        if (!(kelvin > 0)) throw new RangeError('Expected positive Kelvin');
+        const [u, v, du, dv, length] = miredOrigin(1e6 / kelvin);
+        return length === 0 ? uvToXy(u, v) : uvToXy(u + dbb * du / length, v + dbb * dv / length);
+    }
+
+    function xyToKelvin(x, y) {
+        const [mired, dbb] = uvToMired(...xyToUv(x, y));
+        if (mired <= 0) throw new RangeError('Expected positive mired');
+        return [1e6 / mired, dbb];
+    }
+
+    const srgb = new RGBSpace(calibration.srgb_primaries, calibration.srgb_white_point);
+    const cameraSpace = new RGBSpace(matrix.map(row => srgb.rgbToXy(row)), kelvinToXy(...targets[9]));
+
+    return {defaultPacked, targets, cameraSpace, miredOrigin, xyToKelvin};
+}
+
+function calibrationTables(data) {
+    if (!prepared.has(data)) prepared.set(data, prepare(data));
+    return prepared.get(data);
+}
+
+export class LumixWBCalc {
+    constructor(calibration, anchors) {
+        this.cal = calibrationTables(calibration);
+        const packed = packAnchors(anchors, this.cal.defaultPacked);
         this.refR = packed[0];
         this.refB = packed[1];
         this.camToInt = [[0, 0], [640, 640]];
         this.dbbOffset = [[0, 0], [640, 0]];
         for (const [i, id] of ANCHOR_IDS.entries()) {
-            const [kCam, dbbCam] = S5M2_ANCHOR_TARGETS[id];
+            const [kCam, dbbCam] = this.cal.targets[id];
             const [kInt, dbbInt] = this.wbToInternal(packed[2 * i], packed[2 * i + 1]);
             const mCam = 1e6 / kCam;
             this.camToInt.push([mCam, 1e6 / kInt]);
@@ -258,7 +278,7 @@ export class S5M2WBCalc {
     }
 
     wbToInternal(r, b) {
-        return xyToKelvin(...cameraSpace.rgbToXy([this.refR / r, 1, this.refB / b]));
+        return this.cal.xyToKelvin(...this.cal.cameraSpace.rgbToXy([this.refR / r, 1, this.refB / b]));
     }
 
     wbToKelvin(r, b) {
@@ -277,7 +297,7 @@ export class S5M2WBCalc {
         const mCam = 1e6 / kelvin, mInt = polylineEval(this.camToInt, mCam);
         if (mInt <= 0) throw new RangeError('Expected positive internal mired');
         const offset = polylineEval(this.dbbOffset, mCam);
-        const [u, v, du, dv, length] = miredOrigin(1e6 / (1e6 / mInt));
+        const [u, v, du, dv, length] = this.cal.miredOrigin(1e6 / (1e6 / mInt));
         return this.target = {kelvin, offset, u, v, du, dv, length};
     }
 
@@ -287,7 +307,7 @@ export class S5M2WBCalc {
         const v1 = length === 0 ? v : v + d * dv / length;
         const divisor = u1 - 4 * v1 + 2;
         if (Math.abs(divisor) <= 1e-10) return null;
-        const [r, g, b] = cameraSpace.xyToRgb(1.5 * u1 / divisor, v1 / divisor);
+        const [r, g, b] = this.cal.cameraSpace.xyToRgb(1.5 * u1 / divisor, v1 / divisor);
         if (Math.abs(r) <= 1e-10 || Math.abs(b) <= 1e-10) return null;
         const wbR = this.refR * g / r, wbB = this.refB * g / b;
         return wbR >= 0 && wbR <= 99 && wbB >= 0 && wbB <= 99 ? [wbR, wbB] : null;
@@ -351,13 +371,37 @@ function validateControls(wbTemp, wbTint, wbKelvin, wbDbb) {
     if (wbDbb !== null) boundedNumber('wb_dbb', wbDbb, -0.05, 0.05);
 }
 
-const calculators = new Map();
-export function s5m2WbCalc(anchors) {
-    const packed = packAnchors(anchors);
+const s5m2Calibration = {
+    blackbody_table: BLACKBODY_TABLE, mired_step: MIRED_STEP, srgb_primaries: SRGB_PRIMARIES,
+    srgb_white_point: SRGB_WHITE_POINT, camera_matrix: S5M2_MATRIX, anchor_targets: S5M2_ANCHOR_TARGETS,
+    default_anchors: S5M2_DEFAULT_ANCHOR_LEVELS,
+};
+
+export class S5M2WBCalc extends LumixWBCalc {
+    constructor(anchors) { super(s5m2Calibration, anchors); }
+}
+
+const models = new Map();
+export function registerModelCalibration(modelId, calibration) {
+    const tables = calibrationTables(calibration);
+    models.set(modelId, {calibration, tables, calculators: new Map(), asShot: tables.defaultPacked.slice(0, 2)});
+}
+registerModelCalibration('DC-S5M2', s5m2Calibration);
+
+function model(modelId) {
+    if (!models.has(modelId)) throw new RangeError('Unknown Lumix camera model: ' + modelId);
+    return models.get(modelId);
+}
+export function defaultAsShotWbForModel(modelId) { return model(modelId).asShot; }
+export function s5m2WbCalc(anchors) { return wbCalcForModel('DC-S5M2', anchors); }
+
+export function wbCalcForModel(modelId, anchors) {
+    const {calibration, tables, calculators} = model(modelId);
+    const packed = packAnchors(anchors, tables.defaultPacked);
     const key = packed.join(',');
     let calc = calculators.get(key);
     if (calc) calculators.delete(key);
-    else calc = new S5M2WBCalc(packed);
+    else calc = new LumixWBCalc(calibration, packed);
     calculators.set(key, calc);
     if (calculators.size > 32) calculators.delete(calculators.keys().next().value);
     return calc;
@@ -365,10 +409,11 @@ export function s5m2WbCalc(anchors) {
 
 export function adjustmentGains(exposureEv = 0, wbTemp = 0, wbTint = 0, baseInfo = {}) {
     const brightness = 2 ** boundedNumber('exposure_ev', exposureEv, -3, 3);
-    const {asShotWb = DEFAULT_S5M2_AS_SHOT_WB, wbAnchors, wbKelvin = null, wbDbb = null} = baseInfo;
+    const cameraModel = baseInfo.cameraModel || 'DC-S5M2';
+    const {asShotWb = defaultAsShotWbForModel(cameraModel), wbAnchors, wbKelvin = null, wbDbb = null} = baseInfo;
     if (wbTemp === 0 && wbTint === 0 && wbKelvin === null && wbDbb === null) {
         return {brightness, wbR: 1, wbB: 1};
     }
-    const {wbR, wbB} = s5m2WbCalc(wbAnchors).evaluate(asShotWb, {wbTemp, wbTint, wbKelvin, wbDbb});
+    const {wbR, wbB} = wbCalcForModel(cameraModel, wbAnchors).evaluate(asShotWb, {wbTemp, wbTint, wbKelvin, wbDbb});
     return {brightness, wbR, wbB};
 }

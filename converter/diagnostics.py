@@ -9,7 +9,7 @@ from platform_support import encoder_path, exiftool_command, run_tool
 
 
 def self_test(report_path):
-    from converter import HOME, VERSION
+    from raw_converter import HOME, VERSION
     result = {'version': VERSION, 'checks': {}, 'ok': False}
     try:
         from studio_server import StudioServer
@@ -21,7 +21,7 @@ def self_test(report_path):
                 if resp.status != 200:
                     raise RuntimeError(f'Studio bootstrap HTTP {resp.status}')
                 payload = json.loads(resp.read().decode('utf-8'))
-            if not (isinstance(payload, dict) and {'version', 'bundle', 'settings'} <= payload.keys()):
+            if not (isinstance(payload, dict) and {'version', 'bundle', 'settings', 'capabilities'} <= payload.keys()):
                 raise RuntimeError('Studio bootstrap payload missing expected keys')
             result['checks']['studio_server'] = True
         finally:

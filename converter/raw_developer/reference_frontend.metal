@@ -6,6 +6,7 @@ struct FrontParameters {
     float epsilon, logEpsilon, scale, redGain, blueGain;
     int clip;
     float redMax, greenMax, blueMax;
+    uint bayerXor;
 };
 kernel void recoveredFrontEnd(device const ushort *input [[buffer(0)]],
                               device ushort *output [[buffer(1)]],
@@ -17,10 +18,11 @@ kernel void recoveredFrontEnd(device const ushort *input [[buffer(0)]],
     uint y = index / size.x;
     float level = float(input[index]);
     float maximum = p.greenMax;
-    if ((y & 1) == 0 && (x & 1) == 0) {
+    uint site = (((y & 1) * 2) + (x & 1)) ^ p.bayerXor;
+    if (site == 0) {
         level *= p.redGain;
         maximum = p.redMax;
-    } else if ((y & 1) != 0 && (x & 1) != 0) {
+    } else if (site == 3) {
         level *= p.blueGain;
         maximum = p.blueMax;
     }

@@ -149,37 +149,78 @@ uint64_t encode(const uint16_t* mosaic, int w, int h, const Stripe& stripe, cons
 
 struct Params {
     int sw, sh, dw, dh, x, y, w, h, left, top, x0, y0, x1, y1;
+    int src_bayer_xor = 0, dst_bayer_xor = 0;
+    float src_white, dst_max = 16383.f;
     float black[4], scale, ceiling, target, pedestal, m[3][3];
     std::vector<Stripe> stripes;
 };
 
-template<class... T> void read_line(std::ifstream& input, T&... values) {
-    std::string line;
-    require(bool(std::getline(input, line)), "missing parameter line");
+template<class... T> void parse_line(const std::string& line, T&... values) {
     std::istringstream row(line);
     require(bool((row >> ... >> values)) && (row >> std::ws).eof(), "invalid parameter line");
 }
+template<class... T> void read_line(std::ifstream& input, T&... values) {
+    std::string line;
+    require(bool(std::getline(input, line)), "missing parameter line");
+    parse_line(line, values...);
+}
+
+constexpr int max_dim = 32768;
+constexpr uint64_t max_pixels = 268435456ULL;
+
+std::vector<Stripe> read_stripes(std::ifstream& input, int count, int width,
+                                 const std::vector<Path>& args, size_t first) {
+    require(count >= 1 && count <= width/2 && args.size() == first + 2*size_t(count),
+            "stripe count mismatch");
+    std::vector<Stripe> stripes;
+    int next = 0;
+    for (int i = 0; i < count; ++i) {
+        Stripe s{0,0,args[first+2*i],args[first+2*i+1]};
+        read_line(input, s.left, s.width);
+        require(s.left == next && s.width > 0 && s.width % 2 == 0 &&
+                s.width <= width - next, "invalid stripe geometry");
+        next += s.width;
+        stripes.push_back(s);
+    }
+    require(next == width && (input >> std::ws).eof(), "invalid stripe coverage or trailing parameters");
+    return stripes;
+}
+
 Params read_params(const std::vector<Path>& args) {
     std::ifstream input(args[3]);
     Params p{};
-    read_line(input, p.sw, p.sh, p.dw, p.dh);
+    std::string first;
+    require(bool(std::getline(input, first)), "missing parameter line");
+    bool v2 = first.rfind("V2 ", 0) == 0;
+    if (v2) {
+        parse_line(first.substr(3), p.src_bayer_xor, p.dst_bayer_xor, p.src_white, p.dst_max);
+        require(p.src_bayer_xor >= 0 && p.src_bayer_xor <= 3 &&
+                p.dst_bayer_xor >= 0 && p.dst_bayer_xor <= 3 && p.src_white > 0 &&
+                p.src_white <= 65535 && p.dst_max > 0 && p.dst_max <= 65535, "invalid V2 header");
+        read_line(input, p.sw, p.sh, p.dw, p.dh);
+    } else {
+        parse_line(first, p.sw, p.sh, p.dw, p.dh);
+    }
     read_line(input, p.x, p.y, p.w, p.h, p.left, p.top);
     read_line(input, p.x0, p.y0, p.x1, p.y1);
     read_line(input, p.black[0], p.black[1], p.black[2], p.black[3]);
     read_line(input, p.scale, p.ceiling, p.target, p.pedestal);
     read_line(input, p.m[0][0], p.m[0][1], p.m[0][2], p.m[1][0], p.m[1][1],
               p.m[1][2], p.m[2][0], p.m[2][1], p.m[2][2]);
-    auto axis = [](int src, int dst, int origin, int n, int inset, int lo, int hi, int max_src, int max_dst) {
-        return src >= 4 && src <= max_src && dst >= 4 && dst <= max_dst && n >= 4 &&
+    auto axis = [](int src, int dst, int origin, int n, int inset, int lo, int hi) {
+        return src >= 4 && src <= max_dim && dst >= 4 && dst <= max_dim && n >= 4 &&
             n <= dst && n <= src && lo >= 0 && lo <= origin && hi >= 1 && hi < src &&
             origin <= hi - n + 1 && inset >= 0 && inset <= dst - n &&
             ((src | dst | origin | n | inset | lo) & 1) == 0 && (hi & 1);
     };
-    require(axis(p.sw,p.dw,p.x,p.w,p.left,p.x0,p.x1,6064,6008) &&
-            axis(p.sh,p.dh,p.y,p.h,p.top,p.y0,p.y1,4040,4008), "invalid crop or optical bounds");
-    require((p.scale == 1 || p.scale == 4) && p.ceiling > 0 && p.ceiling <= 16383 &&
-            p.target > 0 && p.pedestal >= 0 && p.target + p.pedestal <= 16383, "invalid signal range");
-    for (float b : p.black) require(b >= 0 && b < (p.scale == 1 ? 16383 : 4095), "invalid black level");
+    require(axis(p.sw,p.dw,p.x,p.w,p.left,p.x0,p.x1) &&
+            axis(p.sh,p.dh,p.y,p.h,p.top,p.y0,p.y1) &&
+            uint64_t(p.sw)*p.sh <= max_pixels && uint64_t(p.dw)*p.dh <= max_pixels, "invalid crop or optical bounds");
+    if (!v2) p.src_white = p.scale == 1 ? 16383.f : 4095.f;
+    bool valid_scale = v2 ? std::isfinite(p.scale) && p.scale > 0 : p.scale == 1 || p.scale == 4;
+    require(valid_scale && p.ceiling > 0 && p.ceiling <= p.dst_max &&
+            p.target > 0 && p.pedestal >= 0 && p.target + p.pedestal <= p.dst_max, "invalid signal range");
+    for (float b : p.black) require(b >= 0 && b < p.src_white, "invalid black level");
     for (auto& row : p.m) for (float v : row) require(std::isfinite(v), "invalid matrix");
     int count;
     read_line(input, count);
@@ -187,17 +228,7 @@ Params read_params(const std::vector<Path>& args) {
         require(count == 0 && (input >> std::ws).eof(), "map mode expects zero stripes");
         return p;
     }
-    require(count >= 1 && count <= p.dw/2 && args.size() == 6 + 2*size_t(count), "stripe count mismatch");
-    int next = 0;
-    for (int i = 0; i < count; ++i) {
-        Stripe s{0,0,args[6+2*i],args[7+2*i]};
-        read_line(input, s.left, s.width);
-        require(s.left == next && s.width > 0 && s.width % 2 == 0 &&
-                s.width <= p.dw - next, "invalid stripe geometry");
-        next += s.width;
-        p.stripes.push_back(s);
-    }
-    require(next == p.dw && (input >> std::ws).eof(), "invalid stripe coverage or trailing parameters");
+    p.stripes = read_stripes(input, count, p.dw, args, 6);
     return p;
 }
 
@@ -207,7 +238,7 @@ int clamp_parity(int v, int lo, int hi) {
 
 struct Counts { uint64_t neg = 0, high = 0; };
 template<bool interior>
-float transform(const uint16_t* src, const Params& p, int sy, int sx, int phase) {
+float transform(const uint16_t* src, const Params& p, int sy, int sx, int col) {
     // Match the individual float32 operations in the Studio reference.
 #pragma STDC FP_CONTRACT OFF
     auto sample = [&](int dy, int dx) {
@@ -224,27 +255,25 @@ float transform(const uint16_t* src, const Params& p, int sy, int sx, int phase)
     float diag = sample(-1,-1) + sample(-1,1) + sample(1,-1) + sample(1,1);
     auto missing = [&](float sum) { return std::clamp(sum * .125f, 0.f, p.ceiling); };
     float r, g, b;
-    int col;
-    if (phase == 0 || phase == 3) {
+    int src_phase = (2*(sy & 1) + (sx & 1)) ^ p.src_bayer_xor;
+    if (src_phase == 0 || src_phase == 3) {
         g = missing(4*self - (v2+h2) + 2*(v1+h1));
         float opposite = missing(6*self - 1.5f*(v2+h2) + 2*diag);
-        r = phase == 0 ? self : opposite;
-        b = phase == 3 ? self : opposite;
-        col = phase == 0 ? 0 : 2;
+        r = src_phase == 0 ? self : opposite;
+        b = src_phase == 3 ? self : opposite;
     } else {
         g = self;
         float horiz = missing(5*self + .5f*v2 - (h2+diag) + 4*h1);
         float vert  = missing(5*self + .5f*h2 - (v2+diag) + 4*v1);
-        r = phase == 1 ? horiz : vert;
-        b = phase == 1 ? vert : horiz;
-        col = 1;
+        r = src_phase == 1 ? horiz : vert;
+        b = src_phase == 1 ? vert : horiz;
     }
     float result = r*p.m[0][col] + g*p.m[1][col] + b*p.m[2][col];
     float u = std::max({0.f,r,g,b}) / p.ceiling;
     auto smooth = [](float t) { t = std::min(t, 1.f); return t*t*(3-2*t); };
     if (u > .94f) {
         result *= 1 + smooth((u-.94f)/.06f)*(p.target/p.ceiling-1);
-        float own = self / p.ceiling;
+        float own = (col == 0 ? r : col == 1 ? g : b) / p.ceiling;
         if (own > .985f && result < p.target)
             result += smooth((own-.985f)/.015f)*(p.target-result);
     }
@@ -257,17 +286,47 @@ Counts map_rows(const uint16_t* src, Pixels& dest, const Params& p, int first, i
         int sy = p.y + y - p.top;
         bool active_y = y >= p.top && y < p.top+p.h;
         for (int x = 0; x < p.dw; ++x) {
-            int sx = p.x + x - p.left, phase = (y & 1)*2 + (x & 1);
+            int sx = p.x + x - p.left;
+            int dst_phase = ((y & 1)*2 + (x & 1)) ^ p.dst_bayer_xor;
+            int col = dst_phase == 0 ? 0 : dst_phase == 3 ? 2 : 1;
             bool inside = sy >= p.y0+2 && sy <= p.y1-2 && sx >= p.x0+2 && sx <= p.x1-2;
-            float result = inside ? transform<true>(src,p,sy,sx,phase) : transform<false>(src,p,sy,sx,phase);
+            float result = inside ? transform<true>(src,p,sy,sx,col) : transform<false>(src,p,sy,sx,col);
             if (active_y && x >= p.left && x < p.left+p.w) {
                 counts.neg += result < 0;
                 counts.high += result > p.target;
             }
-            dest[size_t(y)*p.dw+x] = uint16_t(std::lrintf(std::clamp(result+p.pedestal, 0.f, 16383.f)));
+            dest[size_t(y)*p.dw+x] = uint16_t(std::lrintf(std::clamp(result+p.pedestal, 0.f, p.dst_max)));
         }
     }
     return counts;
+}
+
+void encode_stripes(const uint16_t* mosaic, int w, int h, const std::vector<Stripe>& stripes,
+                    const Table& table) {
+    // Bound concurrent workers even for templates with thousands of narrow stripes.
+    size_t n = std::min<size_t>(std::clamp(std::thread::hardware_concurrency(), 1u, 8u), stripes.size());
+    std::vector<std::future<void>> workers;
+    for (size_t i = 0; i < n; ++i) {
+        workers.push_back(std::async(std::launch::async, [&, i] {
+            for (size_t j = i; j < stripes.size(); j += n)
+                encode(mosaic, w, h, stripes[j], table);
+        }));
+    }
+    for (auto& worker : workers) worker.get();
+}
+
+void run_encode(const std::vector<Path>& args) {
+    require(args.size() >= 7, "invalid encode arguments");
+    std::ifstream input(args[3]);
+    int w, h, count;
+    read_line(input, w, h);
+    require(w >= 2 && h >= 2 && w <= max_dim && h <= max_dim &&
+            ((w | h) & 1) == 0 && uint64_t(w)*h <= max_pixels, "invalid mosaic dimensions");
+    read_line(input, count);
+    auto stripes = read_stripes(input, count, w, args, 5);
+    auto pixels = read_pixels(args[2], w, h);
+    encode_stripes(pixels.get(), w, h, stripes, read_table(args[4]));
+    std::cout << "encoded_samples=" << uint64_t(w)*h << " stripes=" << count << '\n';
 }
 
 void run_mapping(const std::vector<Path>& args) {
@@ -293,10 +352,7 @@ void run_mapping(const std::vector<Path>& args) {
         return;
     }
     auto written = std::async(std::launch::async, write_bytes, args[5], mosaic.data(), mosaic.size()*2);
-    std::vector<std::future<uint64_t>> outputs;
-    for (const auto& stripe : p.stripes)
-        outputs.push_back(std::async(std::launch::async, encode, mosaic.data(), p.dw, p.dh, stripe, std::cref(table)));
-    for (auto& output : outputs) output.get();
+    encode_stripes(mosaic.data(), p.dw, p.dh, p.stripes, table);
     written.get();
     std::cout << "neg_count=" << total.neg << " high_count=" << total.high
               << " active_samples=" << uint64_t(p.w)*p.h << '\n';
@@ -310,6 +366,7 @@ int main(int argc, char** argv) {
     try {
         std::vector<Path> args(argv, argv+argc);
         if (argc > 1 && (args[1] == "--convert" || args[1] == "--map")) run_mapping(args);
+        else if (argc > 1 && args[1] == "--encode") run_encode(args);
         else {
             require(argc == 9, "expected mosaic width height left stripe_width table output bits");
             int w = std::stoi(argv[2]), h = std::stoi(argv[3]);

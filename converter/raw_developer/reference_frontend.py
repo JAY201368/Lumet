@@ -37,7 +37,9 @@ def crop_bayer(samples, width, height, left, top, crop_width, crop_height):
             for v in samples[y*width+left:y*width+left+crop_width]]
 
 
-def front_end_params(wb_r, wb_b, optical_black, sampling_max, valid_clip):
+def front_end_params(wb_r, wb_b, optical_black, sampling_max, valid_clip, *, bayer_xor=0):
+    if bayer_xor not in (0, 1, 2, 3):
+        raise ValueError("Invalid Bayer phase")
     if not all(math.isfinite(v) and 0 < v <= 65535 for v in (wb_r,wb_b)):
         raise ValueError('WB gains outside reference domain')
     if len(optical_black) != 3 or len(sampling_max) != 3:
@@ -49,22 +51,26 @@ def front_end_params(wb_r, wb_b, optical_black, sampling_max, valid_clip):
         raise ValueError('Unsupported clipping state')
     log_epsilon = f32(math.log(819.0))
     scale = f32(4095.0/f32(f32(math.log(17199.0))-log_epsilon))
-    return (819.0,log_epsilon,scale,f32(wb_r),f32(wb_b),valid_clip,*maxima)
+    return (819.0,log_epsilon,scale,f32(wb_r),f32(wb_b),valid_clip,*maxima,int(bayer_xor))
 
 
 def pack_params(params):
-    return struct.pack('<5fI3f',*params)
+    if len(params) == 9:
+        params = (*params, 0)
+    return struct.pack('<5fI3fI', *params)
 
 
 def front_end(samples, width, params):
     if not isinstance(width,int) or width <= 0 or len(samples)%width:
         raise ValueError('Invalid Bayer dimensions')
-    epsilon,log_epsilon,scale,wr,wb,valid_clip,mr,mg,mb = params
+    if len(params) == 9:
+        params = (*params, 0)
+    epsilon,log_epsilon,scale,wr,wb,valid_clip,mr,mg,mb,bayer_xor = params
     result = []
     for i,value in enumerate(samples):
         if not isinstance(value,int) or not 0 <= value <= 65535:
             raise ValueError('Expected uint16 samples')
-        site = ((i//width)%2)*2+(i%width)%2
+        site = (((i//width)%2)*2+(i%width)%2) ^ bayer_xor
         gain = wr if site == 0 else wb if site == 3 else 1.0
         maximum = mr if site == 0 else mb if site == 3 else mg
         level = f32(value*gain)

@@ -12,7 +12,8 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from converter import HOME
+from raw_converter import HOME
+from workflow import PhotoWorkflow
 from raw_developer import adjustment_gains
 from raw_developer.reference_wb import DEFAULT_S5M2_ANCHORS, pack_anchors, s5m2_wb_calc
 from studio_app import StudioNativeAPI, dropped_paths, parse_args, route_drop
@@ -38,8 +39,9 @@ class FrontendContract(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        self.developer = Mock()
-        self.session = StudioSession(StudioStore(self.root/'store'), developer_factory=self.developer)
+        workflow = PhotoWorkflow()
+        self.process = self.enterContext(patch.object(workflow, 'process_file'))
+        self.session = StudioSession(StudioStore(self.root/'store'), workflow=workflow)
         self.server = StudioServer(self.session)
         self.url = self.server.start()
         self.addCleanup(self.server.stop)
@@ -53,7 +55,7 @@ class FrontendContract(unittest.TestCase):
         self.assertTrue({'main', 'nav', 'aside', 'footer', 'header'} <= {tag for tag, _ in page.tags})
         ids = {attrs.get('id') for _, attrs in page.tags}
         self.assertTrue({'stage-canvas', 'filmstrip', 'inspector', 'lut-library-overlay', 'batch-report-overlay',
-                         'export-console', 'grid-view', 'advanced', 'empty-state'} <= ids)
+                         'export-console', 'grid-view', 'advanced', 'empty-state', 'target-model', 'style-model-badge'} <= ids)
         self.assertNotIn('bundle-path', ids)
         self.assertNotIn('LUMIX Lab 资源', ''.join(page.visible_text))
         self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←×➕]|Lorem ipsum|TODO')
@@ -73,7 +75,7 @@ class FrontendContract(unittest.TestCase):
         source.touch()
         photo = self.session.import_paths([source])['added'][0]
         self.session.update_recipes([photo['id']], dict(photo_style='natural', wb_temp=25))
-        self.developer.return_value.render_file.return_value = dict(output='file.rw2', warnings=['A', 'B'],
+        self.process.return_value = dict(output='file.rw2', warnings=['A', 'B'],
                                                                    conversion=dict(warnings=['B', 'C']))
         self.session.start_export(dict(output_dir=str(self.root), output_mode='rw2_only'))
         self.session.worker.join(4)
@@ -149,6 +151,31 @@ class NativeBridgeContract(unittest.TestCase):
         for path in (HOME/'web').glob('*.js'):
             with self.subTest(path=path.name):
                 subprocess.run(['node', '--check', str(path)], check=True, capture_output=True)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_registered_model_matches_python_wb(self):
+        from raw_developer import Developer
+        from raw_developer.reference_wb import LumixWBCalc
+        data = dict(Developer().wb_calibration(), camera_matrix=[[1,0,0],[0,1,0],[0,0,1]])
+        data['default_anchors'] = {**data['default_anchors'], '9':[535,256,410]}
+        data['anchor_targets'] = {**data['anchor_targets'], '9':[5400,.003]}
+        calc = LumixWBCalc(data)
+        shot = [535/256,410/256]
+        expected = calc.evaluate(shot, wb_temp=-33, wb_tint=27)
+        script = """
+            import fs from 'node:fs';
+            import {registerModelCalibration, wbCalcForModel, defaultAsShotWbForModel, adjustmentGains} from './web/wb_model.js';
+            const id = 'DC-S9-MOCK';
+            registerModelCalibration(id,JSON.parse(fs.readFileSync(0,'utf8')));
+            const shot = defaultAsShotWbForModel(id);
+            const point = wbCalcForModel(id).wbToKelvin(...shot);
+            const gains = adjustmentGains(0,-33,27,{cameraModel:id});
+            console.log(JSON.stringify([...shot,...point,gains.wbR,gains.wbB]));
+        """
+        run = subprocess.run(['node','--input-type=module','-e',script], cwd=HOME,
+                             input=json.dumps(data), text=True, capture_output=True, check=True)
+        np.testing.assert_allclose(json.loads(run.stdout), [*shot,*calc.wb_to_kelvin(*shot),
+                                   expected['wb_r'],expected['wb_b']], atol=1e-8,rtol=0)
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
     def test_wb_model_matches_calibration_and_python_gains(self):

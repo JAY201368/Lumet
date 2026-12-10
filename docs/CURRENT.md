@@ -30,14 +30,16 @@ NEF → RW2 的运行数据已补齐。`template_assets.py` 保留格式签名�
 
 | 责任 | 当前代码 |
 | --- | --- |
-| 桌面入口（启动 Studio，`--cli` 与 `--self-test`） | `converter/app.py` |
-| Studio 原生 macOS 壳（`pywebview` WKWebView、原生对话框/拖放、安全退出） | `converter/studio_app.py` |
-| Studio 暗房 WebGL2 前端（单图调色/分屏/网格检片/LUT 库/批次报告） | `converter/web/` |
+| 纯数据契约（`LumixRawFrame`、裁切/镜头/EXIF 结构、`kelvin_position`、sidecar 校验） | `converter/lumix_raw_contract.py` |
+| 跨品牌 RAW 转换层（三轴注册表：来源适配器 / 目标松下规格与通用 RW2 容器 / 插件化映射策略；独立 CLI `python -m raw_converter`） | `converter/raw_converter/`、`converter/encode_pana8.cpp` |
+| 松下原厂显影与预览层（`LumixModelRegistry`、`rw2_reader`、`Developer`、`PreviewEngine`、Metal 着色器；独立 CLI `python -m raw_developer` 仅接受松下 RW2） | `converter/raw_developer/`、`converter/jpeg_export.py` |
+| 组合编排层（统一调度原生松下 RAW 与待转换外部 RAW 的预览与三种导出形态；统一 CLI `python -m workflow`） | `converter/workflow.py` |
+| 桌面入口（启动 Studio，`--cli` 转发 `raw_converter`，`--develop` 转发 `workflow`，`--self-test`） | `converter/app.py` |
+| Studio 原生 macOS 壳（`pywebview` WKWebView、动态扩展名对话框/拖放、安全退出） | `converter/studio_app.py` |
+| Studio 暗房 WebGL2 前端（按后端 `capabilities` 动态注册松下机型 WB 校准、格调与目标机型选择） | `converter/web/` |
 | Studio 本地 HTTP/SSE、队列撤销、逐张导出与停止 | `converter/studio_server.py` |
-| Studio 格调包、线性预览纹理与 CPU 颜色对照 | `converter/raw_developer/preview.py` |
 | Studio 托管 LUT、预设与设置 | `converter/studio_store.py` |
-| 校准/白平衡、裁切、编码调度、回读、原片哈希和安全发布 | `converter/converter.py` |
-| RW2 元数据、裁切字段、预览与文件组装 | `converter/rw2.py`、`encode_pana8.cpp` |
+| 旧版 Zf→S5M2 兼容薄门面 | `converter/converter.py`、`converter/rw2.py` |
 | 系统工具和路径差异、诊断、平台打包 | `platform_support.py`、`diagnostics.py`、两个 `.spec`、`windows/`（均在 `converter/`） |
 
 离线运行使用随附的 profiles/templates；`prepare_assets.py` 是依赖原始色卡拟合数据的一次性来源脚本，不是日常构建前置条件。本地历史研究脚本与过程文档已于 2026-12-10 清理（保留 Git 历史与 `work/venv/` 运行环境）。
@@ -84,6 +86,14 @@ Stage 2 P2 将恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射接入
 - 支持按选择导出 `仅 JPG` / `RW2 + JPG` / `仅 RW2`，同名文件可自动编号或跳过报错。批次结束时弹窗确认结果，并列出失败照片、错误原因与返回调色的入口。
 - 本轮验证：98 项全套测试通过；`impeccable detect` 对 `converter/web/` 0 告警；真实 `1400×900` 浏览器验收通过单图分屏、双 LUT 实时渲染、同步到全部、清空确认/Esc 复位、网格视图与毛玻璃 LUT 库；真实 24MP 竖幅 NEF 经 `StudioSession` 端到端导出 `自然 + 双 LUT + EV/WB` 4000×6000 sRGB JPG 通过（9.89s，临时 RW2 自动清理）。
 - 2026-12-09 整包重建与验收：已使用 `work/venv`（PyInstaller 6.22.3）按 `converter/Zf2Lumix.spec` 重建 `converter/dist/Zf2Lumix.app`（arm64，222 MB，内置最新 `encode_pana8`、`raw-developer-runner`、`wb-calibration.json`、全部 Metal 着色器与 `web/` 前端），`/Users/jay/Applications/Zf2Lumix.app` 软链指向该构建。成品独立通过 `codesign --verify --deep --strict`、`--self-test`、无 `PYTHONPATH` 启动 Studio HTTP 服务、NEF/RW2 预览及真实 `jpg_only` Metal 导出（6000×4000 sRGB ICC，2.86s，无中间 RW2 落盘）；已清理 `converter/build`、`converter/dist/Zf2Lumix`、`work/windows-wheels` 及 `outputs/` 下旧构建/历史验证目录（保留原片、模板备份、`outputs/github-release`、历史对照报告与测试夹具 `iso800_S5M2.RW2`），清理后 74 项测试与 `stage_release.py` 371 文件校验全部通过。源码运行入口仍为 `PYTHONPATH=converter work/venv/bin/python converter/app.py`；桌面窗口交互点击验收仍待实机打开 `.app` 复核。
+
+## 跨品牌转换与松下显影三层解耦（2026-12-10）
+
+- 源码已完成三层架构解耦：`converter/lumix_raw_contract.py` 定义零依赖纯契约 `LumixRawFrame` / `LumixRawMetadata` / `SensorCrop` / `LensCalibrationData` 与 `kelvin_position` / `verify_neutral_conversion_sidecar`；`converter/raw_converter/` 独立承载来源相机适配器（`NikonZfAdapter`）、目标松下容器与规格（通用 `rw2_container.py` + `S5M2Rw2Writer`）、插件化色彩映射策略（`ColorMapperStrategy` + `DualIlluminantMatrixMapper`）和三轴注册表（`ConverterRegistry`），对外输出物理 `.RW2`（`convert_to_rw2`）或纯松下中间帧（`convert_to_frame`）；`converter/raw_developer/` 彻底移除对 `converter` / `rw2` / `encode_pana8` 的依赖，引入 `LumixCameraProfile` / `LumixModelRegistry`（首批注册 `DC-S5M2`）与 `rw2_reader.py`，仅接受原生松下 `.RW2` 或 `LumixRawFrame`；`converter/workflow.py` 作为唯一组合层承接多格式编排、缓存预览、三种导出形态与 Studio 能力下发。
+- `converter/encode_pana8.cpp`（及重编后的本机 arm64 `converter/encode_pana8`）已移除 Zf/S5M2 固定尺寸上限，通过向后兼容的 V2 参数头支持 4 种 Bayer 相位与通用信号缩放/位深，并新增独立多条带编码命令 `--encode` 供任意映射策略复用；`reference_frontend.metal` 同步支持 `bayerXor` 参数。
+- Studio 后端与前端（`studio_server.py`、`studio_store.py`、`studio_app.py`、`web/wb_model.js`、`preview.js`、`app.js`、`index.html`）改为由 `PhotoWorkflow.capabilities()` 与响应头 `X-Camera-Model` 动态驱动，支持按松下机型注册 WB 校准、格调表及目标机型选择。
+- 源码验证（2026-12-10）：99 项全套单元测试通过（含 `test_architecture_boundaries.py` 静态 AST 与独立子进程零依赖检查、16 种跨 Bayer 相位 C++/NumPy 对照、模拟第二品牌来源与第二松下机型端到端测试、Node.js 多机型 WB 校准对照）；全部 7 项重构前 24MP 真实样片黄金基线（日光/暖光 NEF 转 RW2 全样本、NEF/原生 RW2 全尺寸 `RGBA16F` 预览纹理、NEF `jpg_only` 与 `rw2_and_jpg`、原生 RW2 标准双 LUT 及 ISO100 V-Log Metal 导出）逐比特 SHA-256 一致；`app.py --self-test` 通过。
+- 2026-12-10 打包配置清理与整包重建：按用户要求移除 `release/manifest.json`、`tools/stage_release.py`、`tools/tests/test_stage_release.py` 与旧 `converter/Zf2Lumix-desktop.spec`；更新 `converter/Zf2Lumix.spec`、`converter/Zf2Lumix-windows.spec`（自动收集 `raw_converter` / `raw_developer` 子模块、`photoStyleLUT` 资源与 `lumix_raw_contract` / `workflow`）并新增 `converter/hook-workflow.py` 覆盖第三方同名 PyInstaller hook。已使用 `work/venv` 重建 `converter/dist/Zf2Lumix.app`（arm64，218 MB，清理中间 `build/` 与 `dist/Zf2Lumix/`）并将 `/Users/jay/Applications/Zf2Lumix.app` 软链更新指向该成品。无 `PYTHONPATH` 下成品独立通过 `codesign --verify --deep --strict`、`--self-test`、`--cli` 真实 NEF 转 RW2（24,080,064 样本 SHA-256 与基线一致）、`--develop --output-mode jpg_only` 真实 6000×4000 sRGB Metal 导出（无中间 RW2 落盘）以及 `--no-open` Studio `/api/bootstrap` 能力与 16 种格调校验；桌面窗口实机交互点击验收仍待打开 `.app` 复核。
 
 当前实现以上述后端源码与 [RAW 显影说明](../converter/raw_developer/README.md) 为准。
 

@@ -8,6 +8,7 @@ import webbrowser
 
 from studio_server import StudioServer, StudioSession, resolve_bundle
 from studio_store import StudioStore
+from workflow import PhotoWorkflow
 
 
 def parse_args(argv=None):
@@ -23,7 +24,8 @@ def parse_args(argv=None):
 
 
 class StudioNativeAPI:
-    def __init__(self, window=None):
+    def __init__(self, window=None, *, extensions=None):
+        self._extensions = extensions or PhotoWorkflow().supported_extensions()
         self._window = window
 
     def _pick(self, *, folder=False, multiple=False, types=()):
@@ -33,7 +35,8 @@ class StudioNativeAPI:
         return list(paths or ())
 
     def pick_photo_files(self):
-        return self._pick(multiple=True, types=('RAW (*.nef;*.rw2)',))
+        patterns = ';'.join('*' + ext for ext in self._extensions)
+        return self._pick(multiple=True, types=(f'RAW ({patterns})',))
 
     def pick_photo_folder(self):
         return self._pick(folder=True)
@@ -108,7 +111,7 @@ def _native_window(url, session, debug, initial):
     from PyObjCTools import AppHelper
     from AppKit import NSEvent
 
-    bridge = StudioNativeAPI()
+    bridge = StudioNativeAPI(extensions=session.workflow.supported_extensions())
     window = webview.create_window('Zf2Lumix Studio', url, js_api=bridge, width=1400, height=900,
                                    min_size=(926, 620), background_color='#121212')
     bridge._window = window

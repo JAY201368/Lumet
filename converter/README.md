@@ -16,6 +16,16 @@ clang++ -std=c++17 -O3 -pthread encode_pana8.cpp -o encode_pana8
 CLI:
 
 ```sh
+# Standalone cross-camera RAW → Lumix RW2 conversion
+PYTHONPATH=. .venv/bin/python -m raw_converter /path/to/NEF-or-folder -o /path/to/output
+
+# Pure Lumix RW2 development → JPEG (no converter dependency)
+PYTHONPATH=. .venv/bin/python -m raw_developer photo.RW2 -o /path/to/output --style natural
+
+# Unified cross-camera conversion + Lumix development workflow
+PYTHONPATH=. .venv/bin/python -m workflow photo.NEF -o /path/to/output --output-mode jpg_only --style natural
+
+# Legacy Nikon Zf → S5M2 CLI facade (delegates to raw_converter)
 .venv/bin/python converter.py /path/to/NEF-or-folder -o /path/to/output
 ```
 
@@ -59,13 +69,17 @@ The conversion key remains depressed while running; its mechanical indicator and
 
 Start with the repository [long-term memory index](../MEMORY.md) and [maintenance instructions](../AGENTS.md). [CURRENT.md](../docs/CURRENT.md) owns module navigation, open validation and evidence limits. Historical tests, package signatures and running-process statements do not establish current runtime status.
 
-## RAW development backend
+## RAW development & decoupled architecture
 
-The RAW developer API, CLI, and Studio support NEF/RW2 → 16 S5M2 photo styles → up to two 33³ cube LUTs with independent strengths → JPEG. The independent macOS Metal pipeline reads the S5M2 tables and low-ISO calibration bundled in the local RAW developer directory. See the [RAW developer guide](raw_developer/README.md) for verification, neutral lens handling, and phone-rendering comparisons.
+The codebase separates cross-camera RAW conversion (`raw_converter/`), native Lumix RAW development (`raw_developer/`), and multi-format orchestration (`workflow.py`) around the zero-dependency `lumix_raw_contract.py` (`LumixRawFrame`).
+
+- `raw_converter/` registers source camera adapters, target Lumix specs/writers, and pluggable color-mapping strategies (with Nikon Zf → DC-S5M2 built in). It produces either verified `.RW2` files or in-memory `LumixRawFrame` objects with zero dependency on `raw_developer`.
+- `raw_developer/` registers Lumix body profiles (`LumixModelRegistry`, with `DC-S5M2` built in) and develops native `.RW2` files or `LumixRawFrame` objects through Photo Styles and up to two 33³ `.cube` LUTs to JPEG, with zero dependency on `raw_converter` or `encode_pana8`. See the [RAW developer guide](raw_developer/README.md).
+- `workflow.py` (`PhotoWorkflow`) composes both layers for Studio and unified CLI runs.
 
 ## Studio backend
 
-From the `converter/` directory, run `python -m raw_developer photo.NEF -o /existing/output --output-mode jpg_only --collision rename --exposure -0.5 --wb-temp 25 --wb-tint 10`. Exposure uses EV from −3 to +3. Both relative white-balance controls range from −100 to +100. The CLI defaults to `rw2_and_jpg` and reports a JPEG filename collision as an error. Studio defaults to `jpg_only` and allocates numbered names on collision. JPEG-only NEF export cleans up its intermediate RW2 and sidecar. RW2-only export accepts an existing RW2 as a completed skip.
+From the `converter/` directory, run `python -m workflow photo.NEF -o /existing/output --output-mode jpg_only --collision rename --exposure -0.5 --wb-temp 25 --wb-tint 10` (or `python -m raw_developer photo.RW2 -o /existing/output` for native Lumix RW2 only). Exposure uses EV from −3 to +3. Both relative white-balance controls range from −100 to +100. The workflow CLI defaults to `rw2_and_jpg` and reports a JPEG filename collision as an error. Studio defaults to `jpg_only` and allocates numbered names on collision. JPEG-only conversion passes a `LumixRawFrame` directly into `Developer.develop_frame()` without writing an intermediate RW2. RW2-only export accepts an existing RW2 as a completed skip.
 
 A shell can create `studio_server.StudioServer()`, call `start()` for the loopback URL and call `stop()` on close. Send the instance token in `X-Studio-Token` to `/api/bootstrap` for the queue, settings, assets and batch state. EventSource clients use `/api/events?token=…`. Stop requests finish the active photo. The managed LUT copies, presets and settings live under `~/Library/Application Support/Zf2Lumix/`.
 

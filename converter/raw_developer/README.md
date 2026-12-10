@@ -1,39 +1,56 @@
-# 独立 RAW 显影后端
+# 独立松下 RAW 显影后端
 
-入口为 `Developer.render`（RW2）和 `Developer.render_file`（NEF/RW2）。实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出。Studio 的后台导出调用同一后端。
+入口为 `Developer.develop_rw2`（别名 `Developer.render`，处理原生松下 RW2）与 `Developer.develop_frame`（处理符合 `lumix_raw_contract.LumixRawFrame` 契约的纯松下中间帧）。本模块按 `LumixModelRegistry` 路由松下机型配置（内置 `DC-S5M2`），实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出，**对跨品牌转换层 `raw_converter` 与 `encode_pana8` 零依赖**。
+
+跨品牌来源 RAW（如 Nikon Zf `.NEF`）的转换与显影组合流程由上层 `workflow.PhotoWorkflow`（`python -m workflow`）与 Studio 编排调用。
 
 ## 使用
 
 从仓库根目录执行，输出目录须已存在：
 
 ```sh
-PYTHONPATH=converter python3 -m raw_developer Samples/nef/daylight/iso800.nef \
+# 1. 纯松下 RW2 显影（仅依赖 raw_developer）
+PYTHONPATH=converter python3 -m raw_developer Samples/rw2/daylight/iso800.rw2 \
   -o /absolute/output --style natural \
   --lut /absolute/first.cube --strength 0.37 \
   --lut /absolute/second.cube --strength 0.63
+
+# 2. 跨品牌 RAW 转换 + 显影统一工作流（workflow 编排 raw_converter 与 raw_developer）
+PYTHONPATH=converter python3 -m workflow Samples/nef/daylight/iso800.nef \
+  -o /absolute/output --output-mode jpg_only --style natural \
+  --lut /absolute/first.cube --strength 0.37
 ```
 
-省略 LUT 参数即可仅应用照片格调。浓度范围 0–1，省略所有 `--strength` 时每层默认为 1；提供浓度时须与 LUT 个数一致。`--sharpness`、`--noise-reduction` 为 0–100，默认均为 50；`--quality` 为 1–100、默认 95。进度写入 stderr，成功后的 JSON 审计写入 stdout，可重定向保存。输出为原名 `.jpg`，存在时拒绝覆盖。
+省略 LUT 参数即可仅应用照片格调。浓度范围 0–1，省略所有 `--strength` 时每层默认为 1；提供浓度时须与 LUT 个数一致。`--sharpness`、`--noise-reduction` 为 0–100，默认均为 50；`--quality` 为 1–100、默认 95。进度写入 stderr，成功后的 JSON 审计写入 stdout，可重定向保存。输出为原名 `.jpg`，默认存在时拒绝覆盖（可用 `--collision rename` 自动编号）。
 
 ```python
 from pathlib import Path
 from raw_developer import Developer, RenderOptions, LUTLayer
+from workflow import PhotoWorkflow
 
+# 纯松下 RW2 显影
 developer = Developer()
-styles = developer.styles()  # 仅返回本机资源完整的格调
-report = developer.render_file(
-    Path('/absolute/input.NEF'), Path('/absolute/output'),
+styles = developer.styles('DC-S5M2')  # 仅返回本机资源完整的格调
+report = developer.develop_rw2(
+    Path('/absolute/native.RW2'), Path('/absolute/output/native.jpg'),
     RenderOptions(photo_style='natural', luts=(
         LUTLayer(Path('/absolute/first.cube'), 0.37),
         LUTLayer(Path('/absolute/second.cube'), 0.63),
     )),
     progress=print,
 )
+
+# 跨品牌 RAW 转换并显影（直通 LumixRawFrame 或同时产出 RW2）
+workflow = PhotoWorkflow()
+result = workflow.process_file(
+    Path('/absolute/input.NEF'), Path('/absolute/output'),
+    RenderOptions(photo_style='natural'),
+    output_mode='jpg_only',
+    progress=print,
+)
 ```
 
-直接 RW2 导出可使用 `developer.render(source, destination, options)` 指定 JPG 文件名。接口同步运行，不访问 GUI；调用者应使用后台线程并自行转发进度。返回审计包含原片/输出/格调数据/LUT 哈希、有效镜头策略、ISO、裁切与降噪参数。`rw2_and_jpg` 模式在显影失败时保留已生成的 RW2 及转换记录。
-
-从 NEF 仅导出 JPG 时，为 `render_file` 指定 `output_mode='jpg_only'`。后端通过 `encode_pana8 --map` 直接将映射后的 14 位马赛克交给共用的 Metal 管线，跳过 RW2 编码、落盘和回读。相同参数下，两种输出模式的 JPG 解码像素逐值一致。直通审计以 `conversion.direct_bypass=True` 标记此路径。
+接口同步运行，不访问 GUI；调用者应使用后台线程并自行转发进度。返回审计包含机型、原片/输出/格调数据/LUT 哈希、有效镜头策略、ISO、裁切与降噪参数。`workflow` 的 `rw2_and_jpg` 模式在显影失败时保留已生成的 RW2 及转换记录；`jpg_only` 模式由 `raw_converter.convert_to_frame(region='full_shell')` 生成 `LumixRawFrame` 后直通 `Developer.develop_frame()`，跳过 RW2 编码、落盘和回读，与 `rw2_and_jpg` 的 JPG 解码像素逐值一致。
 
 ## 白平衡与曝光
 
