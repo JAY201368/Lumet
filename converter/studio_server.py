@@ -11,6 +11,7 @@ import re
 import secrets
 import sys
 import threading
+from tempfile import TemporaryDirectory
 from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import uuid4
@@ -583,7 +584,7 @@ class _Handler(BaseHTTPRequestHandler):
                     html = tag + html
             body = html.encode()
         types = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-                 '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml'}
+                 '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'}
         self._send(200, body, types.get(file.suffix) or mimetypes.guess_type(file.name)[0] or 'application/octet-stream')
 
     def _events(self, session):
@@ -738,6 +739,17 @@ class _Handler(BaseHTTPRequestHandler):
             route = path[5:].split('/')
             if self.command == 'GET':
                 return self._get(route, query, studio.session)
+            if self.command == 'POST' and route == ['luts', 'upload']:
+                name = query.get('name', '')
+                length = int(self.headers.get('Content-Length', '0'))
+                if Path(name).name != name or Path(name).suffix.lower() != '.cube':
+                    raise ValueError('请选择 .cube 文件')
+                if not 0 < length <= 16*1024*1024:
+                    raise ValueError('Cube file must be between 1 byte and 16 MiB')
+                with TemporaryDirectory() as directory:
+                    file = Path(directory) / name
+                    file.write_bytes(self.rfile.read(length))
+                    return self._json(studio.session.store.import_luts([file], from_upload=True))
             return self._json(self._mutate(route, self._body(), studio.session))
         except (BrokenPipeError, ConnectionResetError):
             return

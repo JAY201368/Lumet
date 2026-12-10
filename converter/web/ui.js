@@ -6,6 +6,14 @@ export function element(tag, className, text) {
     return el;
 }
 const paths = {
+    grip:'m7 6-4 4 4 4 M13 6l4 4-4 4',
+    capture:'M3 7V3h4m6 0h4v4m0 6v4h-4m-6 0H3v-4 M7 10h6m-3-3v6',
+    snapshot:'M2 4h16v12H2z M6.5 13l3.5-7 3.5 7 M8 11h4',
+    swap:'M2 6h15l-3-3 M18 14H3l3 3',
+    histogram:'M2 16h16 M4 13v-3m3 3V5m3 8V3m3 10V8m3 5v-3',
+    zebra:'M2 4h16v12H2z M2 11l7-7m-5 12L16 4m-5 12 7-7',
+    meter:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M10 1v5m0 8v5M1 10h5m8 0h5',
+    pipette:'m3 13 8-8 4 4-8 8H3z M10 4l6 6m-3-5 3-3 2 2-3 3',
     camera:'M2 6h4l1.5-2.5h5L14 6h4v10H2z M13 10.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
     single:'M2 4h16v12H2z M5 13l3-4 3 3 2-2 3 3',grid:'M2 3h6v6H2z M12 3h6v6h-6z M2 12h6v5H2z M12 12h6v5h-6z',
     import:'M10 2v9m-3-3 3 3 3-3 M3 10v6h14v-6',folder:'M2 5h6l2 2h8v9H2z',

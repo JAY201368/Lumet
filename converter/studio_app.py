@@ -80,6 +80,16 @@ def dropped_paths(event):
             if f.get('pywebviewFullPath')]
 
 
+def native_drop_payload(window, event):
+    paths = dropped_paths(event)
+    if not paths:
+        raise ValueError('未能读取拖入文件的路径，请使用导入按钮。')
+    x, y = float(event.get('clientX', 0)), float(event.get('clientY', 0))
+    target = window.evaluate_js(f'window.__studioDropTarget?.({x}, {y}) || {{}}')
+    photos, luts = _drop_paths(paths, target.get('zone'))
+    return {'target': target, 'paths': {'photo_files': photos, 'lut_files': luts}}
+
+
 def _shortcut_command(key, flags, *, cmd_flag, shift_flag, modifier_mask):
     key = (key or '').lower()
     masked = flags & modifier_mask
@@ -134,7 +144,7 @@ def _native_window(url, session, debug, initial):
 
     bridge = StudioNativeAPI(extensions=session.workflow.supported_extensions())
     window = webview.create_window('Lumet Studio', url, js_api=bridge, width=1400, height=900,
-                                   min_size=(926, 620), background_color='#121212')
+                                   min_size=(926, 620), background_color='#0e0f10')
     bridge._window = window
 
     def deliver(payload):
@@ -147,14 +157,7 @@ def _native_window(url, session, debug, initial):
 
     def on_drop(event):
         try:
-            x, y = float(event.get('clientX', 0)), float(event.get('clientY', 0))
-            lut_zone = window.evaluate_js(
-                f'Boolean(document.elementFromPoint({x}, {y})?.closest("[data-lut-zone]"))')
-            paths = dropped_paths(event)
-            if not paths:
-                raise ValueError('未能读取拖入文件的路径，请使用导入按钮。')
-            photos, luts = _drop_paths(paths, lut_zone)
-            deliver({'paths': {'photo_files': photos, 'lut_files': luts}})
+            deliver(native_drop_payload(window, event))
         except Exception as exc:
             deliver({'error': str(exc)})
 

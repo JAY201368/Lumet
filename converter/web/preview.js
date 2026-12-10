@@ -1,10 +1,49 @@
 import {StudioGLRenderer} from './webgl_renderer.js';
-import {$, element, clamp} from './ui.js';
-import {defaultAsShotWbForModel, wbCalcForModel} from './wb_model.js';
+import {$, element, clamp, notice} from './ui.js';
+import {histogram,drawHistogram,drawLoupe} from './scopes.js';
+import {decodeFloat16,solveNeutralWbSliders,defaultAsShotWbForModel, wbCalcForModel} from './wb_model.js';
 
 function ratioHeader(value, length) {
     const ratios = value?.split(',').map(Number);
     return ratios?.length === length && ratios.every(v => Number.isFinite(v) && v > 0) ? ratios : undefined;
+}
+
+let reference;
+export function createReferenceBase() {
+    if (reference) return reference;
+    const w=180,h=120,data=new Uint16Array(w*h*4);
+    const patches=[[.69,.39,.25],[.36,.17,.10],[.10,.24,.07],[.47,.30,.08],
+        [.48,.07,.04],[.05,.32,.23],[.07,.13,.46],[.39,.12,.28],[.55,.48,.09]];
+    const half=v=>{
+        if (v===0) return 0;
+        const e=Math.floor(Math.log2(v));
+        return ((e+15)<<10)+Math.round((v/2**e-1)*1024);
+    };
+    for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+        let rgb;
+        if (y<48) {
+            const t=(x/w+y/48)/2;
+            rgb=[.06+.51*t,.19+.49*t,.44+.39*t];
+        } else if (y<86) rgb=patches[Math.floor(x*patches.length/w)];
+        else rgb=Array(3).fill(.18*2**(-4+6*Math.floor(x/15)/11));
+        const at=(y*w+x)*4;
+        for (let c=0;c<3;c++) data[at+c]=half(rgb[c]);
+        data[at+3]=0x3c00;
+    }
+    return reference={w,h,outW:w,outH:h,data,iso:100,sourceStyle:1,weight:0,green:1,cameraModel:'DC-S5M2'};
+}
+
+export function sampleLinear(base,[u,v]) {
+    const data=base.data instanceof Uint16Array ? base.data : new Uint16Array(base.data);
+    const cx=clamp(Math.floor(u*base.w),0,base.w-1), cy=clamp(Math.floor(v*base.h),0,base.h-1);
+    const rgb=[0,0,0];
+    for (let dy=-2;dy<=2;dy++)
+        for (let dx=-2;dx<=2;dx++) {
+            const y=clamp(cy+dy,0,base.h-1), x=clamp(cx+dx,0,base.w-1);
+            const at=(y*base.w+x)*4;
+            for (let c=0;c<3;c++) rgb[c]+=decodeFloat16(data[at+c]);
+        }
+    return rgb.map(value=>value/25);
 }
 
 class AssetCache {
@@ -47,11 +86,12 @@ export class Preview {
         });
         this.resize = new ResizeObserver(entries=>{
             for (const e of entries) {
-                if (e.target === $('stage')) this.frame();
+                if (e.target === $('stage') || e.target === $('hud')) this.frame();
                 else this.invalidateThumb(e.target);
             }
         });
         this.resize.observe($('stage'));
+        this.resize.observe($('hud'));
         const canvas = $('stage-canvas');
         try { this.renderer = new StudioGLRenderer(canvas); }
         catch (err) { this.diagnostic = err.message; }
@@ -62,6 +102,8 @@ export class Preview {
         });
         canvas.addEventListener('webglcontextrestored',()=>{
             this.renderer = new StudioGLRenderer(canvas);
+            this.renderer.clipping=$('toggle-clipping').getAttribute('aria-pressed')==='true';
+            this.renderer.split=$('split').getAttribute('aria-pressed')==='true';
             this.diagnostic = '';
             this.key = '';
             this.load(this.photo,this.bundle);
@@ -92,7 +134,7 @@ export class Preview {
             const kelvin = Number(header('As-Shot-Kelvin') ?? NaN), dbb = Number(header('As-Shot-Dbb') ?? NaN);
             const fallback = Number.isFinite(kelvin) && Number.isFinite(dbb)
                 ? undefined : wbCalcForModel(cameraModel, wbAnchors).wbToKelvin(...asShotWb);
-            return {data,w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
+            return {data:new Uint16Array(data),w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
                 weight:+header('Style-Weight'),iso:+header('ISO'),sourceStyle:+header('Source-Style'),
                 asShotWb,wbAnchors,asShotKelvin:Number.isFinite(kelvin) ? kelvin : fallback[0],
                 asShotDbb:Number.isFinite(dbb) ? dbb : fallback[1]};
@@ -116,7 +158,7 @@ export class Preview {
         });
     }
     async scene(photo,size,bundle) {
-        const recipe = photo.recipe, base = await this.base(photo,size);
+        const recipe = photo.recipe, base = photo.reference || await this.base(photo,size);
         bundle = this.bundleForModel(base.cameraModel);
         const baselineId = bundle.styles.some(s=>s.id==='standard') ? 'standard' : bundle.styles[0]?.id;
         const [style, baseline, lut1, lut2] = await Promise.all([
@@ -132,11 +174,22 @@ export class Preview {
         box.replaceChildren();
         if (text) box.append(element('h2','',loading?'正在读取 RAW':'无法显示预览'),element('p','',text));
         $('hud').hidden = Boolean(text) || !this.photo;
-        $('split-ui').hidden = $('hud').hidden || !this.renderer?.split;
+        if ($('hud').hidden) {
+            $('stage').classList.remove('zoomed');
+            this.setInfoOpen(false);
+        }
+        this.syncScopes();
+        if (text || !this.photo) {this.setPicking(false);this.pointer=null;$('spot-loupe').hidden=true;}
     }
     async load(photo,bundle) {
         this.bundle = bundle;
         const changed = this.photo?.id !== photo?.id;
+        if (changed) {
+            this.setPicking(false);
+            this.pointer=null;
+            if (this.renderer) { this.renderer.holdMode=null; this.renderer.splitRef='original'; }
+        }
+        if (changed) this.measured=null;
         this.photo = photo;
         $('empty-state').hidden = Boolean(photo);
         if (!photo || this.diagnostic) {
@@ -152,7 +205,8 @@ export class Preview {
             return;
         }
         const r = photo.recipe;
-        const key = JSON.stringify([photo.id,r.source_camera,r.target_model,needsConversion(photo) ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id]);
+        const snapshot = this.snapshotFor?.(photo.id);
+        const key = JSON.stringify([photo.id,r.source_camera,r.target_model,needsConversion(photo) ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id,snapshot]);
         if (key === this.key) {
             if (this.renderer.scene) this.renderer.scene.recipe = r;
             this.frame();
@@ -167,7 +221,9 @@ export class Preview {
             this.message(photo.name,true);
         }
         try {
-            const scene = await this.scene(photo,'full',bundle);
+            const [scene,compare] = await Promise.all([this.scene(photo,'full',bundle),
+                snapshot ? this.scene({...photo,recipe:snapshot},'full',bundle) : null]);
+            scene.compare=compare;
             if (seq !== this.sequence) return;
             scene.recipe = this.photo.recipe;
             this.renderer.scene = scene;
@@ -183,15 +239,60 @@ export class Preview {
             this.notifyStatus(photo.id,true);
         }
     }
+    setInfoOpen(open) {
+        $('preview-info-popover').hidden=!open;
+        $('preview-info').setAttribute('aria-expanded',open);
+    }
+    updateSafeInsets() {
+        const compact=this.renderer.canvas.clientWidth<=720;
+        const pad=compact?18:34, hud=$('hud');
+        const bottom=hud.hidden ? pad : hud.offsetHeight+(compact?18:32);
+        this.renderer.safeInsets={top:pad,right:pad,bottom,left:pad};
+        $('stage').style.setProperty('--stage-pad-bottom',bottom+'px');
+    }
     frame() {
         if (this.pending || !this.renderer?.scene) return;
         this.pending = requestAnimationFrame(()=>{
             this.pending = 0;
             if (!this.renderer.scene || $('stage').hidden) return;
+            this.updateSafeInsets();
             this.renderer.render();
+            $('stage').classList.toggle('zoomed',this.renderer.zoom>this.renderer.fit+1e-4);
             this.syncDivider();
+            this.syncScopes();
+            if (!$('histogram-panel').hidden) this.measureHistogram();
+            this.updateLoupe();
             $('zoom').value = Math.round((this.renderer.zoom ?? this.renderer.fit)*100)+'%';
         });
+    }
+    measureHistogram() {
+        const renderer=this.renderer,scene=renderer.scene;
+        const mode=renderer.holdMode || 'graded';
+        const split=renderer.split && !renderer.holdMode;
+        const {minX,maxX}=renderer.imageBounds(false);
+        const cut=split ? clamp((renderer.splitX-minX)/(maxX-minX),0,1) : 0;
+        const key=JSON.stringify([mode,scene.recipe,split && renderer.splitRef,cut]);
+        if (this.measured?.scene!==scene || this.measured.key!==key) {
+            const sample=renderer.sampleAnalysis(mode);
+            if (split && cut>0) {
+                const ref=renderer.sampleAnalysis(renderer.splitRef);
+                const n=Math.round(cut*sample.w);
+                for (let y=0;y<sample.h;y++) {
+                    // Route changes in Snapshot A can produce a differently sized probe.
+                    const row=Math.floor((y+.5)*ref.h/sample.h)*ref.w;
+                    if (ref.w===sample.w) {
+                        sample.data.set(ref.data.subarray(row*4,(row+n)*4),y*sample.w*4);
+                        continue;
+                    }
+                    for (let x=0;x<n;x++) {
+                        const i=(row+Math.floor((x+.5)*ref.w/sample.w))*4;
+                        sample.data.set(ref.data.subarray(i,i+4),(y*sample.w+x)*4);
+                    }
+                }
+            }
+            this.measured={scene,key,bins:histogram(sample.data)};
+        }
+        drawHistogram(this.measured.bins,renderer.clipping);
     }
     syncDivider() {
         const {minX,maxX,minY,maxY} = this.renderer.imageBounds();
@@ -204,7 +305,11 @@ export class Preview {
     }
     observe(canvas,photo) {
         canvas.photo = photo;
-        canvas.parentElement.classList.add('decoding');
+        if (this.renderer) canvas.parentElement.classList.add('decoding');
+        else {
+            canvas.nextElementSibling.hidden=false;
+            canvas.nextElementSibling.title=this.diagnostic;
+        }
         this.observer.observe(canvas);
         this.resize.observe(canvas);
         this.invalidateThumb(canvas);
@@ -236,14 +341,14 @@ export class Preview {
                             this.renderer.renderThumbnailToCanvas(s.base,s.style,s.lut1,s.lut2,s.recipe,canvas);
                             canvas.nextElementSibling.hidden = true;
                             canvas.parentElement.classList.remove('decoding');
-                            this.notifyStatus(photo.id,false);
+                            if (!canvas.library) this.notifyStatus(photo.id,false);
                         }
                     } catch (err) {
                         if (canvas.thumbKey === key) {
                             canvas.nextElementSibling.hidden = false;
                             canvas.nextElementSibling.title = err.message;
                             canvas.parentElement.classList.remove('decoding');
-                            this.notifyStatus(photo.id,true);
+                            if (!canvas.library) this.notifyStatus(photo.id,true);
                         }
                     }
                     this.busy = false;
@@ -253,21 +358,69 @@ export class Preview {
             } finally { this.busy = false; }
         },40);
     }
-    hold(value) {
-        if (!this.renderer) return;
-        this.renderer.hold = value;
-        $('hold').setAttribute('aria-pressed',value);
-        $('split-ui').hidden = value || !this.renderer.split || !$('hud').offsetWidth;
+    canvasToImageUv(clientX,clientY) {
+        if (!this.renderer?.scene) return null;
+        const rect=this.renderer.canvas.getBoundingClientRect();
+        const x=(clientX-rect.left)/rect.width, y=(clientY-rect.top)/rect.height;
+        // The unclipped bounds retain the image origin under zoom and pan.
+        const {minX,maxX,minY,maxY}=this.renderer.imageBounds(false);
+        if (x<0 || x>1 || y<0 || y>1 || x<minX || x>maxX || y<minY || y>maxY) return null;
+        return [(x-minX)/(maxX-minX),(y-minY)/(maxY-minY)];
+    }
+    syncScopes() {
+        const r=this.renderer, hidden=$('hud').hidden;
+        $('split-ui').hidden=hidden || !r?.split || Boolean(r.holdMode);
+        $('split-ref').textContent=r?.splitRef==='snapshot'?'快照 A':'原片基准';
+        $('split-ref').disabled=!r?.scene?.compare;
+        $('histogram-panel').hidden=hidden || !this.histogramOpen;
+        $('hold').setAttribute('aria-pressed',r?.holdMode==='original');
+        $('snap-hold').setAttribute('aria-pressed',r?.holdMode==='snapshot');
+    }
+    holdMode(mode,value) {
+        const r=this.renderer;
+        if (!r || (value && (!r.scene || (mode==='snapshot' && !r.scene.compare)))) return;
+        if (!value && r.holdMode!==mode) return;
+        r.holdMode=value?mode:null;
+        this.syncScopes();
         this.frame();
+    }
+    hold(value) { this.holdMode('original',value); }
+    holdSnapshot(value) { this.holdMode('snapshot',value); }
+    setPicking(value) {
+        this.wbPicking=value;
+        $('wb-picker').setAttribute('aria-pressed',value);
+        $('picker-tip').hidden=!value;
+        $('stage-canvas').classList.toggle('picking',value);
+        if (value) $('spot-loupe').hidden=true;
+    }
+    updateLoupe() {
+        const uv=this.pointer && this.canvasToImageUv(...this.pointer);
+        if (!uv || this.panning || this.wbPicking || !(this.loupeActive || this.altHover)) {
+            $('spot-loupe').hidden=true;
+            return;
+        }
+        drawLoupe(this.renderer,uv,this.pointer);
+    }
+    scheduleLoupe() {
+        if (!this.loupeFrame) this.loupeFrame=requestAnimationFrame(()=>{
+            this.loupeFrame=0;
+            this.updateLoupe();
+        });
     }
     gestures() {
         const canvas = $('stage-canvas'), r = ()=>this.renderer;
         const zoom = (factor,point)=>{
-            if (!r()?.scene) return;
-            const old = r().zoom ?? r().fit;
-            const next = factor === null ? r().fit : clamp(factor,r().fit,Math.max(8,r().fit));
-            if (point) r().pan = r().pan.map((v,i)=>point[i]+(v-point[i])*next/old);
-            r().zoom = next === r().fit ? null : next;
+            const renderer=r();
+            if (!renderer?.scene) return;
+            this.updateSafeInsets();
+            const {fit,centerX,centerY}=renderer.imageGeometry();
+            const old=renderer.zoom ?? fit;
+            renderer.zoom=factor===null ? null : clamp(factor,Math.min(1,fit*.35),Math.max(8,fit));
+            if (factor===null) renderer.pan=[0,0];
+            else if (point) {
+                const center=[(centerX-.5)*canvas.clientWidth,(centerY-.5)*canvas.clientHeight];
+                renderer.pan=center.map((v,i)=>point[i]+(v-point[i])*renderer.zoom/old);
+            }
             this.frame();
         };
         $('fit').onclick = ()=>zoom(null);
@@ -284,17 +437,74 @@ export class Preview {
         let pinch;
         canvas.addEventListener('gesturestart',e=>{e.preventDefault(); if (r()?.scene) pinch = r().zoom ?? r().fit;});
         canvas.addEventListener('gesturechange',e=>{e.preventDefault(); if (pinch) zoom(pinch*e.scale);});
+        $('toggle-histogram').onclick=()=>{
+            this.histogramOpen=!this.histogramOpen;
+            $('toggle-histogram').setAttribute('aria-pressed',this.histogramOpen);
+            this.syncScopes();this.frame();
+        };
+        $('toggle-clipping').onclick=$('shadow-clip').onclick=$('highlight-clip').onclick=()=>{
+            r().clipping=!r().clipping;
+            $('toggle-clipping').setAttribute('aria-pressed',r().clipping);
+            this.frame();
+        };
+        $('toggle-loupe').onclick=()=>{
+            this.loupeActive=!this.loupeActive;
+            $('toggle-loupe').setAttribute('aria-pressed',this.loupeActive);
+            this.scheduleLoupe();
+        };
+        const alt=e=>{
+            if (this.altHover===e.altKey) return;
+            this.altHover=e.altKey;
+            if (this.pointer) this.scheduleLoupe();
+        };
+        window.addEventListener('keydown',alt);
+        window.addEventListener('keyup',alt);
+        canvas.onpointerleave=()=>{this.pointer=null;$('spot-loupe').hidden=true;};
         let pan;
         canvas.onpointerdown = e=>{
-            if (e.button !== 0 || !r()?.zoom) return;
+            if (e.button!==0 || !r()?.scene) return;
+            if (this.wbPicking) {
+                const uv=this.canvasToImageUv(e.clientX,e.clientY);
+                if (!uv) return;
+                this.setPicking(false);
+                const solution=solveNeutralWbSliders(sampleLinear(r().scene.base,uv),r().scene.base);
+                if (solution) this.onNeutral(solution);
+                else notice('该区域过暗、高光已剪切或超出白平衡校准范围，请另选中性灰。');
+                return;
+            }
+            const {ex,ey}=r().imageGeometry();
+            if (ex<=1 && ey<=1) return;
+            this.panning=true;
+            $('spot-loupe').hidden=true;
             pan = [e.clientX-r().pan[0],e.clientY-r().pan[1]];
             canvas.setPointerCapture(e.pointerId);
         };
-        canvas.onpointermove = e=>{ if (pan) {r().pan=[e.clientX-pan[0],e.clientY-pan[1]];this.frame();} };
-        canvas.onlostpointercapture = ()=>pan=null;
-        $('hold').onpointerdown = e=>{e.currentTarget.setPointerCapture(e.pointerId);this.hold(true);};
-        $('hold').onlostpointercapture = ()=>this.hold(false);
-        window.addEventListener('blur',()=>this.hold(false));
+        canvas.onpointermove=e=>{
+            this.pointer=[e.clientX,e.clientY];
+            this.altHover=e.altKey;
+            if (pan) {r().pan=[e.clientX-pan[0],e.clientY-pan[1]];this.frame();}
+            else if (this.loupeActive || this.altHover || !$('spot-loupe').hidden) this.scheduleLoupe();
+        };
+        canvas.onlostpointercapture=()=>{pan=null;this.panning=false;this.scheduleLoupe();};
+        for (const [id,mode] of [['hold','original'],['snap-hold','snapshot']]) {
+            const b=$(id);
+            b.onpointerdown=e=>{if (e.button===0) {b.setPointerCapture(e.pointerId);this.holdMode(mode,true);}};
+            b.onlostpointercapture=()=>this.holdMode(mode,false);
+            for (const type of ['keydown','keyup']) b.addEventListener(type,e=>{
+                if (e.key===' ' || e.key==='Enter') {
+                    e.preventDefault();e.stopPropagation();this.holdMode(mode,type==='keydown');
+                }
+            });
+            b.onblur=()=>this.holdMode(mode,false);
+        }
+        window.addEventListener('blur',()=>{
+            this.hold(false);this.holdSnapshot(false);this.altHover=false;
+            this.pointer=null;this.scheduleLoupe();
+        });
+        $('split-ref').onclick=()=>{
+            r().splitRef=r().splitRef==='original'?'snapshot':'original';
+            this.syncScopes();this.frame();
+        };
         const splitAt = x=>{
             const {minX,maxX} = r().imageBounds();
             r().splitX = clamp(x,minX,maxX);
@@ -308,11 +518,30 @@ export class Preview {
             splitAt(r().splitX);
         };
         const move = e=>splitAt((e.clientX-canvas.getBoundingClientRect().left)/canvas.clientWidth);
-        $('divider').onpointerdown = e=>{e.currentTarget.setPointerCapture(e.pointerId);move(e);};
+        let recenter=0;
+        $('divider').onpointerdown = e=>{
+            cancelAnimationFrame(recenter);
+            e.currentTarget.setPointerCapture(e.pointerId);move(e);
+        };
         $('divider').onpointermove = e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)) move(e);};
+        $('divider').ondblclick=()=>{
+            const {minX,maxX}=r().imageBounds();
+            cancelAnimationFrame(recenter);
+            const center=(minX+maxX)/2, start=r().splitX;
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) {splitAt(center);return;}
+            const time=performance.now(),scene=r().scene;
+            const step=now=>{
+                if (scene!==r().scene || !r().split) return;
+                const t=clamp((now-time)/180,0,1);
+                splitAt(center+(start-center)*(1-t)**3);
+                if (t<1) recenter=requestAnimationFrame(step);
+            };
+            recenter=requestAnimationFrame(step);
+        };
         $('divider').onkeydown = e=>{
             if (['ArrowLeft','ArrowRight'].includes(e.key)) {
                 const {minX,maxX} = r().imageBounds();
+                cancelAnimationFrame(recenter);
                 const step = Math.max(.005,(maxX-minX)*.02);
                 e.stopPropagation();e.preventDefault();splitAt(r().splitX+(e.key==='ArrowLeft'?-step:step));
             }

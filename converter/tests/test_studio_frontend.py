@@ -16,7 +16,7 @@ from raw_converter import HOME
 from workflow import PhotoWorkflow
 from raw_developer import adjustment_gains
 from raw_developer.reference_wb import DEFAULT_S5M2_ANCHORS, pack_anchors, s5m2_wb_calc
-from studio_app import StudioNativeAPI, _shortcut_command, dropped_paths, parse_args, route_drop
+from studio_app import StudioNativeAPI, _shortcut_command, dropped_paths, native_drop_payload, parse_args, route_drop
 from studio_server import StudioServer, StudioSession
 from studio_store import StudioStore, default_recipe
 
@@ -71,6 +71,28 @@ class FrontendContract(unittest.TestCase):
             for key in ('src', 'href'):
                 if key in attrs:
                     self.assertTrue(attrs[key].startswith('/web/'))
+
+    def test_darkroom_controls(self):
+        page = Page()
+        page.feed((HOME/'web/index.html').read_text())
+        ids = [attrs['id'] for _, attrs in page.tags if 'id' in attrs]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertLessEqual({'wb-field', 'wb-picker', 'wb-kelvin', 'histogram-panel', 'spot-loupe',
+                              'snap-capture', 'snap-hold', 'snap-swap', 'snap-clear', 'split-ref', 'swap-luts',
+                              'preview-info', 'preview-info-popover',
+                              'toggle-histogram', 'toggle-clipping', 'toggle-loupe', 'library-source'}, set(ids))
+
+    def test_browser_cube_upload_and_duplicate(self):
+        data = b'LUT_3D_SIZE 33\n' + b'0.25 0.5 0.75\n' * 33**3
+        request = Request(self.url+'api/luts/upload?name=slot.cube', data=data,
+                          headers={'X-Studio-Token': self.server.token, 'Content-Type': 'application/octet-stream'})
+        with urlopen(request) as response:
+            first, = json.load(response)['imported']
+        with urlopen(request) as response:
+            duplicate, = json.load(response)['duplicates']
+        self.assertEqual(first['id'], duplicate['id'])
+        self.assertEqual(first['filename'], 'slot.cube')
+        self.assertEqual(first['source_path'], '')
 
     def test_camera_pipeline_and_rejection_controls(self):
         html = (HOME/'web/index.html').read_text()
@@ -136,6 +158,16 @@ class FrontendContract(unittest.TestCase):
 
 
 class NativeBridgeContract(unittest.TestCase):
+    def test_native_drop_preserves_slot_and_photo_at_pointer(self):
+        window = Mock()
+        for slot in ('lut1', 'lut2'):
+            target = {'slot': slot, 'zone': True, 'photoId': 'frame-2'}
+            window.evaluate_js.return_value = target
+            payload = native_drop_payload(window, {'clientX': 85, 'clientY': 122,
+                'dataTransfer': {'files': [{'pywebviewFullPath': '/tmp/look.cube'}]}})
+            window.evaluate_js.assert_called_with('window.__studioDropTarget?.(85.0, 122.0) || {}')
+            self.assertEqual(payload, {'target': target, 'paths': {'photo_files': [], 'lut_files': ['/tmp/look.cube']}})
+
     def test_edit_shortcut_command(self):
         cmd, shift, option, control, caps_lock = 1, 2, 4, 8, 16
         cases = [('a', cmd, ('a', False, 'selectAll')),
@@ -240,6 +272,73 @@ class NativeBridgeContract(unittest.TestCase):
                              {lut2_id: 'plain'});
             assert.deepEqual(lutSelectionPatch('lut2', std, {lut1_id: 'vlog', lut1_enabled: false, lut2_id: null}, luts, bundle),
                              {lut2_id: 'std', photo_style: 'standard'});
+        """
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_stage_geometry_and_pixel_picking(self):
+        script = """
+            import assert from 'node:assert/strict';
+            import {StudioGLRenderer} from './web/webgl_renderer.js';
+            import {Preview} from './web/preview.js';
+            globalThis.window={devicePixelRatio:2};
+            const r=Object.create(StudioGLRenderer.prototype);
+            r.canvas={width:1200,height:800,clientWidth:600,clientHeight:400,
+                getBoundingClientRect:()=>({left:10,top:20,width:600,height:400})};
+            r.scene={base:{outW:2400,outH:1600}};
+            r.safeInsets={top:18,left:18,right:18,bottom:62};
+            r.pan=[0,0];r.zoom=null;
+            const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);
+            const uv=(x,y)=>Preview.prototype.canvasToImageUv.call({renderer:r},x,y);
+            near(r.fit,.4);
+            let bounds=r.imageBounds(false);
+            near(bounds.minY*400,18);near(bounds.maxY*400,338);
+            assert.equal(uv(310,25),null);
+            near(uv(310,198)[1],.5);
+            r.zoom=r.fit*.35;
+            bounds=r.imageBounds(false);
+            near(bounds.maxX-bounds.minX,.28);near(bounds.maxY-bounds.minY,.28);
+            near(uv(310,198)[0],.5);near(uv(310,198)[1],.5);
+            r.zoom=1;r.pan=[999,-999];
+            bounds=r.imageBounds(false);
+            near(bounds.minX,0);near(bounds.maxY,1);
+            near(uv(310,220)[0],.25);near(uv(310,220)[1],.75);
+            r.zoom=null;r.safeInsets={top:0,left:0,right:0,bottom:0};
+            assert.deepEqual(r.imageBounds(false),{minX:0,maxX:1,minY:0,maxY:1});
+        """
+        subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, check=True)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_darkroom_wb_roundtrip_and_half_float(self):
+        script = """
+            import assert from 'node:assert/strict';
+            import {evaluateWbDisplay,solveNeutralWbSliders,adjustmentGains,decodeFloat16} from './web/wb_model.js';
+            import {createReferenceBase,sampleLinear} from './web/preview.js';
+            import {histogram} from './web/scopes.js';
+            assert.equal(evaluateWbDisplay().asShotKelvin,5350);
+            for (const base of [{},{asShotWb:[588/256,353/256]}]) {
+                for (const [t,d] of [[0,0],[-65,-22],[42,0],[36,47],[-70,20],[80,-40]]) {
+                    const view=evaluateWbDisplay(t,d,base), g=adjustmentGains(0,t,d,base);
+                    const rgb=[.18/g.wbR,.18,.18/g.wbB];
+                    const solved=solveNeutralWbSliders(rgb,base);
+                    assert.deepEqual([solved.wb_temp,solved.wb_tint],[t,d]);
+                    assert.ok(Math.abs(solved.targetKelvin-view.targetKelvin)<=1);
+                    assert.equal(view.modified,Boolean(t||d));
+                }
+            }
+            for (const rgb of [[.001,.2,.3],[.2,.97,.4],[NaN,.2,.2],[Infinity,1,1],[-.2,1,1]])
+                assert.equal(solveNeutralWbSliders(rgb),null);
+            for (const [bits,value] of [[0,0],[32768,-0],[1,2**-24],[0x400,2**-14],[0x3c00,1],
+                [0xc000,-2],[0x7bff,65504],[0xfc00,-Infinity],[0x7c00,Infinity],[0x7e00,NaN]])
+                assert.ok(Object.is(decodeFloat16(bits),value));
+            const base=createReferenceBase();
+            assert.equal(createReferenceBase(),base);
+            assert.equal(base.data.length,180*120*4);
+            assert.ok(sampleLinear(base,[.99,.99]).every(v=>v>.71 && v<.73));
+            const h=histogram(new Uint8Array([1,1,1,255,254,0,0,255,25,90,2,255,3,4,5,255]));
+            assert.equal(h.shadows,25);assert.equal(h.highlights,25);
+            for (const b of h.bins) assert.equal(b.reduce((a,v)=>a+v),4);
         """
         run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)

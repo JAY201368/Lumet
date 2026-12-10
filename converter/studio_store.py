@@ -192,7 +192,7 @@ class StudioStore:
                 self._save('lut_library', library)
             return sorted(library, key=lambda v: (v['favorite'], v['imported_at']), reverse=True)
 
-    def import_luts(self, paths):
+    def import_luts(self, paths, *, from_upload=False):
         imported, duplicates, rejected = [], [], []
         with self._lock:
             library = self.list_luts()
@@ -224,7 +224,8 @@ class StudioStore:
                                 raise ValueError('LUT ID collision')
                             managed = self.luts / (lut_id + '.cube')
                             record = dict(id=lut_id, name=resolve_lut_name(cube.title, file.stem), filename=file.name,
-                                          source_path=str(file.resolve()), managed_file=managed.name, sha256=sha,
+                                          source_path='' if from_upload else str(file.resolve()),
+                                          managed_file=managed.name, sha256=sha,
                                           size=33, domain_min=list(cube.domain_min), domain_max=list(cube.domain_max),
                                           favorite=False, default_style=None, imported_at=_now())
                             os.replace(snapshot, managed)

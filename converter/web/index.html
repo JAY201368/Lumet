@@ -19,14 +19,45 @@
     <section id="stage" aria-label="单图调色">
       <canvas id="stage-canvas" aria-label="RAW 实时预览"></canvas>
       <div id="empty-state" class="stage-center">
-        <svg class="camera" viewBox="0 0 100 76" aria-hidden="true"><path d="M8 24v-9h12m60 0h12v9M8 52v9h12m60 0h12v-9"/><path d="M22 29h9l4-7h22l5 7h12a3 3 0 0 1 3 3v22H22z"/><circle cx="49" cy="40" r="11"/><circle cx="49" cy="40" r="6.5"/><path d="M66 34h4M25 24h7"/></svg>
+        <svg class="focusing-screen" viewBox="0 0 228 138" aria-hidden="true">
+          <path class="gate-corners" d="M8 27V8h25m162 0h25v19m0 84v19h-25m-162 0H8v-19"/>
+          <rect x="17" y="17" width="194" height="104" rx="2"/>
+          <path class="thirds" d="M81 17v104m66-104v104M17 52h194M17 86h194"/>
+          <circle cx="114" cy="69" r="31"/><circle cx="114" cy="69" r="24"/>
+          <path class="focus-index" d="M87 82l52-26m-49 29 49-25M114 28v11m0 60v11M74 69h10m60 0h10"/>
+          <path d="M22 121v-5m9 5v-3m9 3v-3m9 3v-5m9 5v-3m9 3v-3m9 3v-5"/>
+        </svg>
         <h1>拖入 RAW 照片开始调色</h1>
         <div class="actions"><button class="primary" data-pick="photo_files" data-icon="import">选择照片文件</button><button data-pick="photo_folder" data-icon="folder">选择文件夹</button></div>
+        <small class="import-hint"><kbd>⌘ O</kbd> 导入照片</small>
         <div id="readiness" class="readiness"></div>
       </div>
       <div id="stage-message" class="stage-center" role="status" hidden></div>
-      <div id="split-ui" hidden><span>原片基准</span><span>当前调色</span><div id="divider" tabindex="0" role="slider" aria-label="分屏位置" aria-valuemin="0" aria-valuemax="100"></div></div>
-      <div class="hud" id="hud" hidden><button id="hold" data-icon="compare">对比原图</button><button id="split" data-icon="split">分屏对比</button><i></i><button id="fit">适配</button><button id="actual">100%</button><button id="minus" aria-label="缩小" data-icon="minus"></button><output id="zoom"></output><button id="plus" aria-label="放大" data-icon="plus"></button><i></i><span class="preview-info" tabindex="0" title="曝光、白平衡、照片格调与双层 33³ LUT 与导出同源；全尺寸六段降噪与锐化于导出时在 Metal GPU 执行" data-icon="info">实时色彩预览</span></div>
+      <div id="split-ui" hidden><button id="split-ref" disabled>原片基准</button><span>当前调色</span><div id="divider" tabindex="0" role="slider" aria-label="分屏位置" aria-valuemin="0" aria-valuemax="100"><b data-icon="grip"></b></div></div>
+      <section id="histogram-panel" class="optical-panel" aria-label="直方图" hidden>
+        <header><strong>直方图</strong><span class="channels" aria-label="红 绿 蓝 亮度"><b>R</b> <b>G</b> <b>B</b> Y</span></header>
+        <canvas id="histogram-canvas" aria-label="RGB 与亮度分布"></canvas>
+        <div class="clip-pills"><button id="shadow-clip">暗部 0.0%</button><button id="highlight-clip">高光 0.0%</button></div>
+      </section>
+      <div id="picker-tip" hidden>点击画面中的中性灰区域校准白平衡（Esc 取消）</div>
+      <div id="spot-loupe" class="optical-panel" hidden><div class="loupe-lens"><canvas id="loupe-patch" width="13" height="13"></canvas></div>
+        <div class="meter"><strong id="meter-zone"></strong><span id="meter-original"></span><span id="meter-graded"></span></div></div>
+      <div class="hud" id="hud" hidden>
+        <button id="hold" data-icon="compare" title="对比原图（空格）">对比原图</button><button id="split" data-icon="split" title="分屏对比（S）">分屏对比</button>
+        <button id="snap-capture" data-icon="capture" title="定格 A">定格 A</button><button id="snap-hold" data-icon="snapshot" title="对比 A（按住 A）" hidden>对比 A</button><button id="snap-swap" data-icon="swap" title="换回 A" hidden>换回 A</button><button id="snap-clear" data-icon="close" title="取消定格 A" aria-label="取消定格 A" hidden></button><i></i>
+        <button id="toggle-histogram" data-icon="histogram" title="直方图（H）" aria-controls="histogram-panel" aria-pressed="false">直方图</button><button id="toggle-clipping" data-icon="zebra" title="斑马纹（J）" aria-pressed="false">斑马纹</button><button id="toggle-loupe" data-icon="meter" title="测光（M）" aria-pressed="false">测光</button><i></i>
+        <button id="fit">适配</button><button id="actual">100%</button><button id="minus" aria-label="缩小" data-icon="minus"></button><output id="zoom"></output><button id="plus" aria-label="放大" data-icon="plus"></button>
+        <button id="preview-info" class="preview-info" type="button" aria-label="实时预览与快捷键说明" title="实时预览与快捷键说明" aria-expanded="false" aria-controls="preview-info-popover" data-icon="info"></button>
+      </div>
+      <aside id="preview-info-popover" class="optical-panel" aria-label="实时预览说明" tabindex="0" hidden>
+        <p><strong>实时色彩同源</strong>曝光、白平衡、16 种照片格调与双层 33³ LUT 与导出共用色彩管线。</p>
+        <p><strong>导出阶段执行</strong>全尺寸六段降噪与清晰度锐化于导出时在 Metal GPU 执行。</p>
+        <ul class="preview-shortcuts" aria-label="预览快捷键">
+          <li><kbd>空格</kbd>对比原图</li><li><kbd>S</kbd>分屏</li>
+          <li><kbd>A</kbd>对比快照 A</li><li><kbd>H</kbd>直方图</li>
+          <li><kbd>J</kbd>斑马纹</li><li><kbd>M / ⌥</kbd>测光</li>
+        </ul>
+      </aside>
     </section>
     <section id="grid-view" aria-label="网格检片" hidden><div class="filterbar"><div class="segments" id="grid-filters"></div><div class="actions"><button data-selection="all">全选</button><button data-selection="invert">反选</button><button data-selection="none">取消选择</button></div></div><div id="grid"></div><p id="grid-empty" class="quiet" hidden>没有符合条件的照片</p></section>
     <section id="filmstrip" aria-label="胶片队列"><header><button id="collapse" data-icon="chevron" aria-expanded="true" aria-label="收起胶片带"></button><strong id="queue-count">0 张照片</strong><button data-selection="all">全选</button><div class="spacer"></div><button id="undo-queue" hidden>撤销队列操作</button><button id="remove" hidden>移除选中</button><button id="clear" class="danger" disabled>清空</button></header><div id="frames"></div></section>
@@ -44,15 +75,18 @@
         <p id="pipeline-empty">导入 RAW 后自动解析源机型</p>
       </section>
       <section><h2 data-icon="aperture">照片格调</h2><div id="style-group" class="segments stretch"></div><div id="styles"></div><div id="style-notice" hidden></div></section>
-      <section data-lut-zone><div class="section-title"><h2 data-icon="layers">33³ 3D LUT</h2><div class="actions"><button data-pick="lut_files" data-icon="plus">导入 .cube</button><button data-open="library">管理库</button></div></div><div id="slots"></div></section>
-      <section><h2 data-icon="sliders">曝光与白平衡</h2><div id="adjustments"></div></section>
+      <section data-lut-zone><div class="section-title"><h2 data-icon="layers">33³ LUT</h2><div class="actions"><button id="swap-luts" data-icon="swap" disabled>互换</button><button data-pick="lut_files" data-icon="plus">导入 .cube</button><button data-open="library">管理库</button></div></div><div id="slots"></div></section>
+      <section><h2 data-icon="sliders">曝光与白平衡</h2><div id="exposure"></div>
+        <div class="wb-header"><output id="wb-kelvin" aria-label="物理色温"></output><div class="actions"><button id="wb-picker" data-icon="pipette" aria-pressed="false">吸管</button><button id="wb-toggle" data-icon="meter" aria-expanded="false" aria-controls="wb-pad">靶盘</button></div></div>
+        <div id="wb-pad" hidden><button id="wb-field" aria-label="白平衡靶盘，左右调色温，上下调色调，双击复位"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0v100M0 50h100"/><line id="wb-vector" x1="50" y1="50" x2="50" y2="50"/></svg><i id="wb-puck"></i><span class="cold">冷</span><span class="warm">暖</span><span class="green">绿</span><span class="magenta">洋红</span></button></div>
+        <div id="adjustments"></div></section>
       <details id="advanced"><summary><strong data-icon="sliders">高级显影与校准</strong><span id="advanced-summary"></span></summary><div class="advanced-body"><div id="conversion-profile"><label>跨机型颜色校准</label><div class="segments stretch" id="profiles"></div></div><div id="detail-sliders"></div><label>同名文件</label><div id="collision" class="segments stretch"></div></div></details>
     </div>
     <footer id="export-console"><div id="modes" class="segments stretch"></div><div class="output-row"><span class="secondary">输出目录</span><span id="output-path" class="path"></span><button data-pick="output_dir" data-icon="folder" title="选择输出目录" aria-label="选择输出目录"></button><button id="open-output" data-icon="external" title="打开输出目录" aria-label="打开输出目录"></button></div>
     <div id="export-progress" hidden><div class="row"><span id="progress-label"></span><output id="percent"></output></div><progress max="1" value="0"></progress><button class="danger" id="stop">停止</button></div><button id="export" class="primary" data-icon="export" disabled><span>开始导出（0 张）</span></button></footer>
   </aside>
 </main>
-<dialog id="lut-library-overlay" class="overlay" data-lut-zone aria-labelledby="library-heading"><header><button data-back data-icon="back">返回</button><h1 id="library-heading">33³ LUT 库</h1><button data-pick="lut_files" data-icon="plus">导入 .cube 文件</button><button data-pick="lut_folder" data-icon="folder">导入文件夹</button></header><div class="overlay-tools"><input type="search" id="lut-search" aria-label="搜索 LUT" placeholder="搜索名称或文件名"><div id="lut-filters" class="segments"></div></div><div id="library-list" class="overlay-list"></div></dialog>
+<dialog id="lut-library-overlay" class="overlay" data-lut-zone aria-labelledby="library-heading"><header><button data-back data-icon="back">返回</button><h1 id="library-heading">33³ LUT 库</h1><button data-pick="lut_files" data-icon="plus">导入 .cube 文件</button><button data-pick="lut_folder" data-icon="folder">导入文件夹</button></header><div class="overlay-tools"><input type="search" id="lut-search" aria-label="搜索 LUT" placeholder="搜索名称或文件名"><span id="library-source" class="mono"></span><div id="lut-filters" class="segments"></div></div><div id="library-list" class="overlay-list"></div></dialog>
 <dialog id="photo-import-dialog" class="small-dialog" aria-labelledby="photo-import-title"><h2 id="photo-import-title">部分照片未能导入</h2><p id="photo-import-summary" class="dialog-summary"></p><ul id="photo-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="lut-import-dialog" class="small-dialog" aria-labelledby="lut-import-title"><h2 id="lut-import-title">部分 LUT 未能导入</h2><p id="lut-import-summary" class="dialog-summary"></p><ul id="lut-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="batch-report-overlay" class="small-dialog export-result-dialog" aria-labelledby="report-heading"><h2 id="report-heading">导出完成</h2><p id="report-summary" class="dialog-summary"></p><div id="report-list" class="overlay-list export-failed-list" hidden></div><div class="actions"><button type="button" id="report-directory" data-icon="folder">打开输出目录</button><div class="spacer"></div><button type="button" class="primary" data-back autofocus>确定</button></div></dialog>

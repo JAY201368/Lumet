@@ -417,3 +417,44 @@ export function adjustmentGains(exposureEv = 0, wbTemp = 0, wbTint = 0, baseInfo
     const {wbR, wbB} = wbCalcForModel(cameraModel, wbAnchors).evaluate(asShotWb, {wbTemp, wbTint, wbKelvin, wbDbb});
     return {brightness, wbR, wbB};
 }
+
+export function evaluateWbDisplay(wbTemp = 0, wbTint = 0, baseInfo = {}) {
+    const model = baseInfo.cameraModel || 'DC-S5M2';
+    const shot = baseInfo.asShotWb || defaultAsShotWbForModel(model);
+    const {asShotKelvin,targetKelvin,asShotDbb,targetDbb} =
+        wbCalcForModel(model,baseInfo.wbAnchors).evaluate(shot,{wbTemp,wbTint});
+    return {asShotKelvin:Math.round(asShotKelvin), targetKelvin:Math.round(targetKelvin),
+        asShotDbb,targetDbb,modified:wbTemp !== 0 || wbTint !== 0};
+}
+
+function inverseSlider(target, origin, low, high, tolerance) {
+    if (Math.abs(target-origin) < tolerance) return 0;
+    const span = target > origin ? Math.max(0,high-origin) : Math.max(0,origin-low);
+    return span ? Math.round(Math.max(-100,Math.min(100,(target-origin)*100/span))) || 0 : 0;
+}
+
+export function solveNeutralWbSliders(rgbLinear, baseInfo = {}) {
+    const [r,g,b] = rgbLinear;
+    if (![r,g,b].every(Number.isFinite) || Math.min(r,g,b)<0.004 || Math.max(r,g,b)>0.96) return null;
+    const model = baseInfo.cameraModel || 'DC-S5M2';
+    const shot = baseInfo.asShotWb || defaultAsShotWbForModel(model);
+    const calc = wbCalcForModel(model,baseInfo.wbAnchors);
+    try {
+        const [k,d] = calc.wbToKelvin(g/r*shot[0],g/b*shot[1]);
+        const [k0,d0] = calc.wbToKelvin(...shot);
+        if (!Number.isFinite(k) || !Number.isFinite(d)) return null;
+        return {wb_temp:inverseSlider(k,Math.fround(k0),2000,9000,1),
+            wb_tint:inverseSlider(d,Math.fround(d0),-.05,.05,.0001),targetKelvin:Math.round(k)};
+    } catch (error) {
+        if (error instanceof RangeError) return null;
+        throw error;
+    }
+}
+
+export function decodeFloat16(bits) {
+    const sign = bits & 0x8000 ? -1 : 1;
+    const exponent = (bits >> 10) & 31, fraction = bits & 1023;
+    if (!exponent) return sign * fraction * 2**-24;
+    if (exponent === 31) return fraction ? NaN : sign * Infinity;
+    return sign * (1 + fraction/1024) * 2**(exponent-15);
+}
