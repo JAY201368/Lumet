@@ -16,7 +16,7 @@ from raw_converter import HOME
 from workflow import PhotoWorkflow
 from raw_developer import adjustment_gains
 from raw_developer.reference_wb import DEFAULT_S5M2_ANCHORS, pack_anchors, s5m2_wb_calc
-from studio_app import StudioNativeAPI, dropped_paths, parse_args, route_drop
+from studio_app import StudioNativeAPI, _shortcut_command, dropped_paths, parse_args, route_drop
 from studio_server import StudioServer, StudioSession
 from studio_store import StudioStore, default_recipe
 
@@ -55,11 +55,13 @@ class FrontendContract(unittest.TestCase):
         self.assertTrue({'main', 'nav', 'aside', 'footer', 'header'} <= {tag for tag, _ in page.tags})
         ids = {attrs.get('id') for _, attrs in page.tags}
         self.assertTrue({'stage-canvas', 'filmstrip', 'inspector', 'lut-library-overlay', 'batch-report-overlay',
-                         'export-console', 'grid-view', 'advanced', 'empty-state', 'target-model', 'style-model-badge'} <= ids)
+                         'export-console', 'grid-view', 'advanced', 'empty-state', 'target-model'} <= ids)
+        self.assertTrue(ids.isdisjoint({'style-model-badge', 'preset', 'preset-dialog', 'save-preset'}))
+        self.assertNotIn('组合预设', ''.join(page.visible_text))
         self.assertNotIn('bundle-path', ids)
         self.assertNotIn('LUMIX Lab 资源', ''.join(page.visible_text))
         self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←×➕]|Lorem ipsum|TODO')
-        for name, mime in [('styles.css', 'text/css; charset=utf-8'), ('aperture.svg', 'image/svg+xml'),
+        for name, mime in [('styles.css', 'text/css; charset=utf-8'), ('lumet-mark.svg', 'image/svg+xml'),
                            *((p.name, 'text/javascript; charset=utf-8') for p in (HOME/'web').glob('*.js'))]:
             with self.subTest(name=name), urlopen(self.url+'web/'+name) as response:
                 self.assertEqual(response.status, 200)
@@ -70,10 +72,38 @@ class FrontendContract(unittest.TestCase):
                 if key in attrs:
                     self.assertTrue(attrs[key].startswith('/web/'))
 
+    def test_camera_pipeline_and_rejection_controls(self):
+        html = (HOME/'web/index.html').read_text()
+        pipeline = html.split('<section id="camera-pipeline">', 1)[1].split('</section>', 1)[0]
+        page = Page()
+        page.feed(pipeline)
+        controls = {attrs['id']: attrs for tag, attrs in page.tags if tag == 'select'}
+        self.assertEqual(set(controls), {'source-camera', 'target-model'})
+        for attrs in controls.values():
+            self.assertNotIn('disabled', attrs)
+        self.assertIn('id="pipeline-native"', pipeline)
+        self.assertIn('原生松下 RAW，无需转换', pipeline)
+        self.assertEqual(html.count('id="target-model"'), 1)
+        self.assertNotIn('target-model-field', html)
+        self.assertLess(html.index(pipeline), html.index('id="style-group"'))
+        self.assertIn('id="photo-import-dialog" class="small-dialog"', html)
+        app = (HOME/'web/app.js').read_text()
+        for control in ('source-camera', 'target-model'):
+            self.assertIn(f"$('{control}').onchange", app)
+        self.assertIn("selectDialog('photo-import-dialog')", app)
+        self.assertIn("query.set('source_camera'", (HOME/'web/preview.js').read_text())
+
+    def test_history_shortcut_wiring(self):
+        app = (HOME/'web/app.js').read_text()
+        self.assertRegex(app, r'if \(e\.shiftKey\)\s*\{\s*if \(state\.can_redo\) guard\(runHistory\)\(\'history/redo\'\)')
+        self.assertIn("guard(runHistory)('history/undo')", app)
+        self.assertIn('await mutate(endpoint)', app)
+
     def test_report_snapshots_recipe_and_normalizes_warnings(self):
         source = self.root/'测试.NEF'
         source.touch()
-        photo = self.session.import_paths([source])['added'][0]
+        with patch.object(self.session.workflow, 'inspect_photo_meta', return_value=dict(source_camera='nikon_zf', camera='NIKON Z f')):
+            photo = self.session.import_paths([source])['added'][0]
         self.session.update_recipes([photo['id']], dict(photo_style='natural', wb_temp=25))
         self.process.return_value = dict(output='file.rw2', warnings=['A', 'B'],
                                                                    conversion=dict(warnings=['B', 'C']))
@@ -106,6 +136,19 @@ class FrontendContract(unittest.TestCase):
 
 
 class NativeBridgeContract(unittest.TestCase):
+    def test_edit_shortcut_command(self):
+        cmd, shift, option, control, caps_lock = 1, 2, 4, 8, 16
+        cases = [('a', cmd, ('a', False, 'selectAll')),
+                 ('z', cmd, ('z', False, 'undo')),
+                 ('z', cmd | shift, ('z', True, 'redo')),
+                 ('Z', cmd | shift | caps_lock, ('z', True, 'redo')),
+                 ('z', cmd | option, None), ('z', cmd | control, None), ('a', cmd | shift, None),
+                 ('z', shift, None), ('x', cmd, None), (None, cmd, None)]
+        for key, flags, expected in cases:
+            with self.subTest(key=key, flags=flags):
+                self.assertEqual(_shortcut_command(key, flags, cmd_flag=cmd, shift_flag=shift,
+                                                   modifier_mask=cmd | shift | option | control), expected)
+
     def test_arguments(self):
         args = parse_args(['a.NEF', 'b.RW2', '--no-open', '--port', '12345', '--store-dir', '/tmp/store', '--debug'])
         self.assertEqual(args.paths, ['a.NEF', 'b.RW2'])
@@ -151,6 +194,55 @@ class NativeBridgeContract(unittest.TestCase):
         for path in (HOME/'web').glob('*.js'):
             with self.subTest(path=path.name):
                 subprocess.run(['node', '--check', str(path)], check=True, capture_output=True)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_lut_selection_default_style_stacking(self):
+        script = """
+            import assert from 'node:assert/strict';
+            import {lutSelectionPatch} from './web/ui.js';
+            const bundle = {available: true, styles: [{id: 'standard'}, {id: 'natural'}, {id: 'vlog'}]};
+            const std = {id: 'std', default_style: 'standard'};
+            const nat = {id: 'nat', default_style: 'natural'};
+            const vlog = {id: 'vlog', default_style: 'vlog'};
+            const plain = {id: 'plain', default_style: null};
+            const luts = [std, nat, vlog, plain];
+
+            // Single LUT applies its own default_style.
+            assert.deepEqual(lutSelectionPatch('lut1', vlog, {lut1_id: null, lut2_id: null}, luts, bundle),
+                             {lut1_id: 'vlog', photo_style: 'vlog'});
+            assert.deepEqual(lutSelectionPatch('lut1', plain, {lut1_id: null, lut2_id: null}, luts, bundle),
+                             {lut1_id: 'plain'});
+            assert.deepEqual(lutSelectionPatch('lut1', null, {lut1_id: 'vlog', lut2_id: 'nat'}, luts, bundle),
+                             {lut1_id: null});
+
+            // Stacked: one standard + one non-standard always picks the non-standard style.
+            assert.deepEqual(lutSelectionPatch('lut2', std, {lut1_id: 'vlog', lut1_enabled: true, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'std', photo_style: 'vlog'});
+            assert.deepEqual(lutSelectionPatch('lut2', vlog, {lut1_id: 'std', lut1_enabled: true, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'vlog', photo_style: 'vlog'});
+            assert.deepEqual(lutSelectionPatch('lut1', std, {lut1_id: 'vlog', lut2_id: 'nat', lut2_enabled: true}, luts, bundle),
+                             {lut1_id: 'std', photo_style: 'natural'});
+            assert.deepEqual(lutSelectionPatch('lut1', nat, {lut1_id: null, lut2_id: 'std', lut2_enabled: true}, luts, bundle),
+                             {lut1_id: 'nat', photo_style: 'natural'});
+
+            // Stacked: both non-standard keeps the earlier-added (other slot) LUT's default style.
+            assert.deepEqual(lutSelectionPatch('lut2', nat, {lut1_id: 'vlog', lut1_enabled: true, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'nat', photo_style: 'vlog'});
+            assert.deepEqual(lutSelectionPatch('lut1', vlog, {lut1_id: null, lut2_id: 'nat', lut2_enabled: true}, luts, bundle),
+                             {lut1_id: 'vlog', photo_style: 'natural'});
+
+            // Stacked: both standard -> standard; other without default_style -> new style; other disabled -> new style.
+            assert.deepEqual(lutSelectionPatch('lut2', std, {lut1_id: 'std', lut1_enabled: true, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'std', photo_style: 'standard'});
+            assert.deepEqual(lutSelectionPatch('lut2', nat, {lut1_id: 'plain', lut1_enabled: true, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'nat', photo_style: 'natural'});
+            assert.deepEqual(lutSelectionPatch('lut2', plain, {lut1_id: 'vlog', lut1_enabled: true, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'plain'});
+            assert.deepEqual(lutSelectionPatch('lut2', std, {lut1_id: 'vlog', lut1_enabled: false, lut2_id: null}, luts, bundle),
+                             {lut2_id: 'std', photo_style: 'standard'});
+        """
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
     def test_registered_model_matches_python_wb(self):

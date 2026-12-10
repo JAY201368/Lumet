@@ -1,4 +1,4 @@
-# Zf2Lumix Windows x64
+# Lumet Windows x64
 
 目标平台：Windows 10/11 x64（Intel / AMD）。Windows ARM64 原生版本未提供。
 
@@ -12,7 +12,7 @@
 2. Visual Studio 2022 Build Tools，选择「使用 C++ 的桌面开发」，包含 MSVC x64 工具及 Windows SDK。
 3. 将本包解压到本地 NTFS 磁盘。双击 `build-windows.cmd`。首次构建会联网安装锁定版本的 Python 依赖。构建时会从官方 SourceForge 下载 ExifTool 13.59 x64，连同 Perl 运行库一起打包，无需另装 Perl。下载失败时可按文末说明手动放置。
 
-构建完成得到 `dist/Zf2Lumix-Windows-x64.zip`。把它复制给使用者；解压后双击其中 `Zf2Lumix.exe`。必须保留整个文件夹，包括 `_internal`。使用者不需要 Python、Perl、编译器或联网。
+构建完成得到 `dist/Lumet-Windows-x64.zip`。把它复制给使用者；解压后双击其中 `Lumet.exe`。必须保留整个文件夹，包括 `_internal`。使用者不需要 Python、Perl、编译器或联网。
 
 若要同时执行真实照片验收，在终端运行：
 
@@ -29,7 +29,7 @@ py -3.12 windows/build.py --sample "D:\照片\样本.NEF"
 命令行入口：
 
 ```powershell
-.\Zf2Lumix.exe --cli "D:\照片" -o "D:\输出"
+.\Lumet.exe --cli "D:\照片" -o "D:\输出"
 ```
 
 这是窗口应用，命令行不保证显示控制台日志；每张照片的 JSON 包含转换与校验记录，退出码表示成功或失败。

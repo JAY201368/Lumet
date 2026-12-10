@@ -3,7 +3,7 @@ import rawpy  # Shared module retained for callers patching rawpy.imread through
 
 from platform_support import encoder_path, exiftool_command, run_tool
 from raw_converter import (HOME, VERSION, STAGE_FRACTIONS, ConversionOptions, collect_sources,
-                           convert_to_rw2, default_registry, sha)
+                           convert_to_rw2, default_registry, probe_source, sha)
 from raw_converter.__main__ import cli
 from raw_converter.assets_loader import load_profile
 from raw_converter.mappers import dual_illuminant_matrix as calibration
@@ -25,7 +25,7 @@ source_levels = _source.source_levels
 
 
 def metadata(path):
-    return _source.read_metadata(path, home=HOME)
+    return probe_source(path, home=HOME)[1]
 
 
 def anchors(iso):

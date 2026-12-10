@@ -158,7 +158,7 @@ class DeveloperContractTests(unittest.TestCase):
             source = Path(directory) / 'renamed.RW2'
             options = RenderOptions()
             sidecar = source.with_suffix('.json')
-            report = dict(converter='Zf2Lumix', output_sha256='actual', lens_policy='neutral')
+            report = dict(converter='Lumet', output_sha256='actual', lens_policy='neutral')
             sidecar.write_text(json.dumps(report))
             effective, reason = _effective_lens_options(source, 'actual', options)
             self.assertFalse(effective.lens_correction)

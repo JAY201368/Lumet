@@ -1,125 +1,219 @@
 <!doctype html>
+<!-- impeccable-disable overused-font -- Instrument Serif is required by the Studio showcase brief. -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eeebe3">
-  <meta name="description" content="Zf2Lumix 将 Nikon Zf 的 14 位 NEF 转为 S5M2 兼容 RW2。浏览真实桌面界面、胶片队列、校准旋钮与纸质检片记录。">
-  <meta property="og:title" content="Zf2Lumix">
-  <meta property="og:description" content="Nikon Zf · 14-bit NEF → S5M2-compatible RW2">
-  <meta property="og:image" content="https://jay201368.github.io/zf2lumix/assets/interface.png">
+  <meta name="theme-color" content="#121212">
+  <meta name="description" content="Lumet Studio 将跨相机 RAW 转为松下兼容 RW2，支持松下照片格调、双层 33³ LUT 和 Metal 全尺寸 JPEG 导出。">
+  <meta property="og:title" content="Lumet Studio">
+  <meta property="og:description" content="Nikon Zf NEF、S5M2 RW2 与全尺寸 Metal 显影。运行于 macOS Apple Silicon。">
+  <meta property="og:image" content="https://jay201368.github.io/zf2lumix/assets/icon.png">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon.png">
   <link rel="stylesheet" href="style.css">
-  <title>Zf2Lumix · 界面与操作</title>
   <script src="showcase.js" defer></script>
+  <title>Lumet Studio · RAW 显影工作台</title>
 </head>
 <body>
-  <a class="skip-link" href="#interface">跳到界面展示</a>
+  <a class="skip-link" href="#main">跳到正文</a>
   <header class="site-header wrap">
-    <a class="brand" href="#top" aria-label="Zf2Lumix 首页"><img src="assets/icon.png" width="32" height="32" alt="">Zf2Lumix</a>
+    <a class="brand" href="#main"><img src="assets/icon.png" width="28" height="28" alt="">Lumet</a>
     <nav aria-label="主导航">
-      <a href="#interface">界面</a>
-      <a href="#controls">操作</a>
-      <a href="https://github.com/JAY201368/zf2lumix">GitHub <span aria-hidden="true">↗</span></a>
-      <a class="nav-download" href="#download">下载 <span aria-hidden="true">↓</span></a>
+      <a href="#pipeline">管线</a>
+      <a href="#accuracy">原厂还原</a>
+      <a href="#studio">Studio</a>
+      <a class="external" href="https://github.com/JAY201368/zf2lumix">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+      <a class="primary" href="#start">获取与运行</a>
     </nav>
   </header>
 
-  <main id="top">
-    <section class="intro wrap" aria-labelledby="product-title">
-      <div class="intro-title">
-        <p class="eyebrow">NIKON Zf / S5M2 RW2</p>
-        <h1 id="product-title">Zf2Lumix</h1>
+  <main id="main" tabindex="-1">
+    <section class="hero wrap" id="studio" aria-labelledby="product-title">
+      <div class="hero-intro">
+        <h1 id="product-title">Lumet</h1>
+        <p>从 Nikon Zf 14-bit NEF 到 S5M2 兼容 RW2，再到 16 种松下照片格调与双层 33³ LUT 实时调色及 Metal 全尺寸导出。离线运行于 macOS Apple Silicon。</p>
       </div>
-      <div class="intro-notes">
-        <p>14 位 NEF → RW2<br>本机转换，供 LUMIX Lab 导入。</p>
-        <a class="text-link" href="https://github.com/JAY201368/zf2lumix/releases/latest">macOS 下载 <span aria-hidden="true">↗</span></a>
-      </div>
+      <figure class="studio-figure">
+        <div class="viewfinder" data-layout="grading" id="studio-frame">
+          <div class="schematic" id="studio-placeholder">
+            <div class="studio-outline" aria-hidden="true">
+              <div class="wire-toolbar"><i></i><i></i><i></i></div>
+              <div class="wire-stage">
+                <div class="wire-canvas"><span></span></div>
+                <div class="wire-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="wire-inspector"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="wire-filmstrip"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="wire-library"><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="capture-label">
+              <span class="capture-state">实机截图待补</span>
+              <code id="studio-image-path">docs/assets/studio-grading.png</code>
+              <span id="studio-image-note">单图暗房视图，加载 NEF，开启自然格调与双层 LUT。</span>
+            </div>
+          </div>
+          <button class="studio-image" type="button" id="studio-image" aria-label="放大实机截图" aria-haspopup="dialog" hidden></button>
+        </div>
+        <figcaption class="view-controls">
+          <div class="view-switch" id="view-switch" role="group" aria-label="切换 Studio 视图" hidden>
+            <button type="button" data-view="grading" aria-pressed="true" aria-controls="studio-frame">单图暗房调色</button>
+            <button type="button" data-view="split" aria-pressed="false" aria-controls="studio-frame">分屏原图对比</button>
+            <button type="button" data-view="grid" aria-pressed="false" aria-controls="studio-frame">网格检片</button>
+            <button type="button" data-view="lut" aria-pressed="false" aria-controls="studio-frame">33³ LUT 库</button>
+          </div>
+          <span class="capture-meta" id="studio-image-meta" role="status">Studio 布局示意 · 建议 2800×1800</span>
+        </figcaption>
+      </figure>
+      <noscript><p class="fallback">当前显示单图布局和全部管线说明。启用 JavaScript 后可切换视图和拖动对照线。<a href="guide.md#展示页素材">查看全部素材路径</a></p></noscript>
     </section>
 
-    <section class="interface wrap" id="interface" aria-label="实际界面展示">
-      <div class="screen-stage">
-        <a id="screen-link" href="assets/interface.png" target="_blank" rel="noopener" aria-label="打开胶片队列原图">
-          <img id="screen" src="assets/interface.png" width="1960" height="1600" alt="Zf2Lumix 胶片队列，包含照片、输出目录、颜色校准旋钮和转换键" fetchpriority="high">
-        </a>
+    <section class="section wrap" id="pipeline" aria-labelledby="pipeline-title">
+      <h2 id="pipeline-title">从 Zf RAW 到松下成片的完整管线</h2>
+      <div class="pipeline-switch" id="pipeline-switch" role="group" aria-label="查看处理阶段" hidden>
+        <button type="button" aria-pressed="true" aria-controls="stage-raw"><span class="step">01</span><span>RAW 输入与 Bayer 校准</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+        <button type="button" aria-pressed="false" aria-controls="stage-linear"><span class="step">02</span><span>线性显影与白平衡</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+        <button type="button" aria-pressed="false" aria-controls="stage-style"><span class="step">03</span><span>照片格调与双层 LUT</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+        <button type="button" aria-pressed="false" aria-controls="stage-export"><span class="step">04</span><span>Metal 细节与输出</span></button>
       </div>
-      <div class="screen-controls">
-        <div class="view-selector" role="group" aria-label="切换界面截图">
-          <button type="button" data-view="interface" aria-pressed="true">胶片队列</button>
-          <button type="button" data-view="converting" aria-pressed="false">转换进度</button>
-          <button type="button" data-view="records" aria-pressed="false">冲印记录</button>
-          <button type="button" data-view="detail" aria-pressed="false">检片详情</button>
-        </div>
-        <p class="capture-note">macOS 实际截图 <span aria-hidden="true">·</span> 点击画面放大</p>
+      <div class="pipeline-readout">
+        <article id="stage-raw">
+          <h3>NEF / RW2 输入与 Bayer 校准</h3>
+          <p>12/14 位 Nikon Zf NEF 保持 Bayer 像素对齐，支持全幅 6000×4000、方形 4000×4000 和 DX 3968×2640。Profiles 2.0.0 按两种光源与八个实测 ISO 锚点校准，包含 ISO 800、高光顶端 6% 滚降及中性镜头策略。也可直接导入原生 DC-S5M2 RW2。</p>
+        </article>
+        <article id="stage-linear">
+          <h3>14 位线性去马赛克、光学与白平衡</h3>
+          <p>去马赛克后，原生 RW2 在全传感器 14 位线性 RGB 中校正横向色差与畸变。NEF 和校验通过的中性 RW2 自动关闭校正。可调曝光 ±3 EV，白平衡使用 S5M2 <code>IslZWBCalc</code> 和 LUMIX Lab 3.1.0 色温、色调滑块映射。</p>
+        </article>
+        <article id="stage-style">
+          <h3>16 种 S5M2 照片格调与双层 33³ LUT</h3>
+          <p>使用 S5M2 格调表、低／高色温混合及低 ISO 预曲线，包含 V-Log、L.ClassicNeo 和 Leica Monochrome。WebGL2 预览与 Metal 导出共用色彩运算，支持 0–2 层 <code>.cube</code> LUT，每层独立调整 0–100% 浓度。</p>
+        </article>
+        <article id="stage-export">
+          <h3>Metal 全尺寸细节处理与安全输出</h3>
+          <p>色度降噪、六段亮度降噪和锐化后，依序应用 LUT，再截断至 8 位、裁切并转换方向，写入 4:4:4 sRGB ICC JPEG。「仅 JPG」通过 <code>encode_pana8 --map</code> 直通，实测与「RW2 + JPG」解码像素差为 0。发布前核对原片哈希，输出以硬链接原子发布。</p>
+        </article>
       </div>
-      <p id="view-caption" class="view-caption" aria-live="polite">导入、拖放、多选。照片与边字一起滚动。</p>
-      <noscript><p class="view-caption"><a href="assets/converting.png">转换进度</a> · <a href="assets/records.png">冲印记录</a> · <a href="assets/detail.png">检片详情</a></p></noscript>
+      <dl class="output-strip" aria-label="输出模式与 M1 Pro 实测耗时">
+        <div><dt>仅 JPG <span class="numeric">1.98 s</span></dt><dd>日光 ISO 800 全幅 NEF 直出 6000×4000 JPG</dd></div>
+        <div><dt>RW2 + JPG <span class="numeric">3.21 s</span></dt><dd>同一 NEF 输出 RW2、JSON 审计与全幅 JPG</dd></div>
+        <div><dt>仅 RW2 <span class="numeric">1.11–1.20 s</span></dt><dd>全幅 RW2、JSON 审计，含回读与发布。方形 <span class="keep-together">0.82 s</span></dd></div>
+      </dl>
+      <p class="instrument-note">以上耗时在 Apple M1 Pro 上测得。原生 RW2 可直接显影为 JPG。</p>
     </section>
 
-    <section class="controls-section" id="controls" aria-labelledby="controls-title">
-      <div class="wrap">
-        <div class="section-heading">
-          <h2 id="controls-title">旋钮与按键</h2>
-          <p>自动 / 日光 / 暖光</p>
-        </div>
-        <div class="control-pair">
-          <figure>
-            <div class="control-image dial" role="img" aria-label="实际界面中的三挡颜色校准旋钮与点阵显示"></div>
-            <figcaption><h3>颜色校准</h3><p>拖动、滚轮或方向键。释放后吸附到挡位。</p></figcaption>
-          </figure>
-          <figure>
-            <div class="control-image timer" role="img" aria-label="实际转换中的机械指针、下沉按键与进度显示"></div>
-            <figcaption><h3>转换</h3><p>按键下沉，指针与 LCD 随真实进度更新。</p></figcaption>
-          </figure>
-        </div>
+    <section class="section wrap" id="accuracy" aria-labelledby="accuracy-title">
+      <h2 id="accuracy-title">对松下原厂效果的还原精度</h2>
+      <p class="table-hint">横向滑动查看样本与条件</p>
+      <div class="table-scroll" role="region" aria-label="实测结果，可横向滚动" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">测量项目</th><th scope="col">结果</th><th scope="col">样本与条件</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">RAW 像素回读</th><td>24,080,064 样本差异 = <strong>0</strong></td><td>全幅 NEF→RW2 经双轮 LibRaw 回读。Studio 的 NEF 与对应 RW2 预览纹理逐字节一致。</td></tr>
+            <tr><th scope="row">色卡色彩校准 <span>profiles 2.0.0</span></th><td>ΔE00 中位数 <strong>0.175–0.331</strong></td><td>日光 ISO 100/200/400/800/1600、暖光 ISO 100/400/800，标准／自然／鲜艳／人像格调的 24 色块拟合检查。</td></tr>
+            <tr><th scope="row">微反差与细节保持</th><td><strong>100.56%–100.86%</strong></td><td>四张明暗色卡实拍。归一化亮度拉普拉斯能量对比原生像素对照。</td></tr>
+            <tr><th scope="row">原厂显影对照 · 标准</th><td>RGB MAE <strong>1.450</strong> · RMSE 2.083</td><td>ISO 800、6000×4000、质量 95、sRGB JPEG，全幅对比 LUMIX Lab 手机导出。</td></tr>
+            <tr><th scope="row">原厂显影对照 · 自然</th><td>RGB MAE <strong>1.388</strong> · RMSE 2.002</td><td>同一全幅条件下的自然格调。</td></tr>
+            <tr><th scope="row">原生 RW2 预览镜头校正</th><td>MAE <strong>33.150 → 4.135</strong></td><td>日光 ISO 800、标准格调，1536×1024 CPU 预览对比同尺寸手机 JPG。校正后 RMSE 8.622。</td></tr>
+            <tr><th scope="row">Metal 显影与直通效率</th><td><strong>0.96 s</strong> 显影 · <strong>1.98 s</strong> 仅 JPG</td><td>M1 Pro 实测。<code>--prune-intermediates</code> 将 Metal 写入量从 4.67 GB 降至 144 MB，末级缓冲 SHA-256 一致。</td></tr>
+          </tbody>
+        </table>
       </div>
+      <details class="evidence">
+        <summary>测试条件与证据边界</summary>
+        <p>ΔE00 0.175–0.331 来自校准色卡的拟合检查。颜色映射可推广到任意场景是工作假设。全幅手机对照覆盖 ISO 800 的标准和自然样本，比较 Metal 导出与 LUMIX Lab 手机导出的解码 RGB 像素。</p>
+        <p>原生 RW2 镜头结果取自 1536×1024 CPU 预览。Metal 写盘测试使用日光 ISO 800 原生 RW2，Metal 阶段由 7.18 s 降至 0.96 s，runner 峰值约 1.44 GiB。末级缓冲的 SHA-256 与 JPEG 解码像素均一致。</p>
+      </details>
+
+      <figure class="comparison">
+        <div class="comparison-frame" id="comparison-frame">
+          <div class="comparison-layer" id="reference-layer" aria-hidden="true"></div>
+          <div class="comparison-layer comparison-left" id="export-layer" aria-hidden="true"></div>
+          <span class="comparison-caption">Lumet 导出</span>
+          <span class="comparison-caption">LUMIX Lab 原厂对照</span>
+          <div class="comparison-message" id="comparison-message">
+            <span class="capture-state">实拍对照待补</span>
+            <code>docs/assets/compare-original.png</code>
+            <span>等宽并排放置两张同源、同格调、同裁切的成片。</span>
+          </div>
+          <div class="comparison-line" aria-hidden="true"></div>
+          <div class="comparison-grip" aria-hidden="true" id="comparison-grip" hidden>
+            <svg viewBox="0 0 24 24"><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></svg>
+          </div>
+          <input type="range" id="comparison-divider" role="slider" min="0" max="100" value="50" aria-label="Lumet 导出画面比例" aria-valuetext="50%" hidden>
+        </div>
+        <figcaption class="comparison-note">
+          <span id="comparison-status">对照布局示意 · 同一画面坐标</span>
+          <a href="guide.md#展示页素材">对照照片与截图放置说明</a>
+        </figcaption>
+      </figure>
     </section>
 
-    <section class="records-section wrap" aria-labelledby="records-title">
-      <div class="records-copy">
-        <h2 id="records-title">冲印记录</h2>
-        <p>纸签展开批次。<br>从缩略图到详情，再定位回胶片。</p>
-        <dl class="shortcut-list">
-          <div><dt>导入</dt><dd>⌘ + O</dd></div>
-          <div><dt>移除 / 撤销</dt><dd>Delete / ⌘ Z</dd></div>
-          <div><dt>冲印记录</dt><dd>⌘ + I</dd></div>
-          <div><dt>收起</dt><dd>Esc</dd></div>
+    <section class="section wrap" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">Lumet Studio 桌面工作台</h2>
+      <div class="workflow">
+        <dl class="workflow-steps">
+          <div><dt>实时预览</dt><dd>用 WebGL2 在 Retina 画布上调整曝光、白平衡、格调与 LUT。可缩放平移、按住看原图、拖动分屏，或切到网格检片。</dd></div>
+          <div><dt>批量调色</dt><dd>导入文件、文件夹或从 Finder 拖放。逐张微调，也可应用到选中或同步到全部，并撤销同步与队列操作。</dd></div>
+          <div><dt>本地 LUT 库</dt><dd>逐文件校验 33³ <code>.cube</code>，支持收藏、改名和默认格调。在检查器里悬停试色，可保存组合或全参数预设。</dd></div>
+          <div><dt>安全导出</dt><dd>清空、停止和删除库项目需原地二次确认。停止时先完成正在导出的照片。</dd></div>
         </dl>
-      </div>
-      <a class="paper-screen" href="assets/records.png" target="_blank" rel="noopener" aria-label="放大冲印记录截图">
-        <img src="assets/records.png" width="1960" height="1600" alt="全窗纸质登记页与三列照片清单" loading="lazy">
-      </a>
-    </section>
-
-    <section class="files-section wrap" aria-labelledby="files-title">
-      <div class="section-heading"><h2 id="files-title">文件与画面</h2><p>原片保留 · 逐张校验</p></div>
-      <div class="file-flow" aria-label="NEF 输入经校准、编码和回读生成 RW2 与 JSON">
-        <div class="file-label"><span class="file-extension">.NEF</span><span>Nikon Zf / 14 bit</span></div>
-        <div class="flow-middle"><span>校准 · 编码 · 回读</span><span class="flow-line" aria-hidden="true">→</span></div>
-        <div class="file-label"><span class="file-extension">.RW2</span><span>S5M2 兼容 RAW</span></div>
-        <div class="file-label audit-file"><span class="file-extension">.json</span><span>参数、裁切与校验记录</span></div>
-      </div>
-      <div class="format-row">
-        <div><span class="frame-ratio landscape" aria-hidden="true"></span><span><strong>6000 × 4000</strong><small>全幅有效画面</small></span></div>
-        <div><span class="frame-ratio square" aria-hidden="true"></span><span><strong>4000 × 4000</strong><small>1∶1 机内裁切</small></span></div>
-        <p>按源裁切保留构图。<br>输出重名时另存。</p>
+        <div class="workflow-reference">
+          <h3>快捷键</h3>
+          <dl class="shortcuts">
+            <div><dt><kbd>⌘ O</kbd></dt><dd>导入照片</dd></div>
+            <div><dt><kbd>Space</kbd> / <kbd>\</kbd></dt><dd>按住对比原图</dd></div>
+            <div><dt><kbd>⌘ Z</kbd></dt><dd>撤销队列操作</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>退出试色、复位确认或关闭弹窗</dd></div>
+          </dl>
+          <h3>16 种 S5M2 照片格调</h3>
+          <ul class="style-list">
+            <li>标准</li><li>鲜艳</li><li>自然</li><li>单色</li><li>风景</li><li>人像</li><li>L.单色</li><li>Like709</li>
+            <li>L.单色D</li><li>平坦</li><li>V-Log</li><li>电影风格D2</li><li>电影风格V2</li><li>L.单色S</li><li>L.ClassicNeo</li><li>Leica Monochrome</li>
+          </ul>
+        </div>
       </div>
     </section>
 
-    <section class="download-section" id="download" aria-labelledby="download-title">
-      <div class="wrap download-inner">
-        <div class="download-title"><img src="assets/icon.png" width="64" height="64" alt=""><div><h2 id="download-title">Zf2Lumix</h2><p>1.0.1 · macOS Apple Silicon</p></div></div>
-        <div class="download-actions"><a class="download-button" href="https://github.com/JAY201368/zf2lumix/releases/latest">下载 macOS 版 <span aria-hidden="true">↓</span></a><a href="https://github.com/JAY201368/zf2lumix/blob/main/docs/guide.md">使用与构建 <span aria-hidden="true">↗</span></a></div>
-        <p class="release-note">本地签名 · 已包含 Python 与转换依赖</p>
-        <details>
-          <summary>兼容性与验证范围</summary>
-          <p>支持 Nikon Zf 的 14 位 RGGB NEF。输出磁盘需支持硬链接，macOS 建议本地 APFS。既有 LUMIX Lab 对照覆盖 ISO800 标准格调样本。内嵌预览由 LibRaw 生成。</p>
-          <a href="https://github.com/JAY201368/zf2lumix/blob/main/docs/guide.md#兼容性与验证范围">查看完整说明 ↗</a>
-        </details>
+    <section class="section wrap" id="start" aria-labelledby="start-title">
+      <div class="start-layout">
+        <div>
+          <h2 id="start-title"><span class="display">Lumet 1.0.1</span></h2>
+          <p>macOS Apple Silicon · 离线运行</p>
+          <p class="source-note">完整 Studio 需要本地显影资源、Python 3.12、<code>clang++</code> 与 Swift 工具链。从完整工作区的根目录执行。</p>
+          <pre tabindex="0" aria-label="Studio 源码运行命令"><code>cd converter
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+clang++ -std=c++17 -O3 -pthread encode_pana8.cpp -o encode_pana8
+python app.py</code></pre>
+          <pre tabindex="0" aria-label="NEF 转换命令"><code>python converter.py /path/to/photo.NEF -o /path/to/output</code></pre>
+        </div>
+        <div class="start-links">
+          <a class="primary external" href="https://github.com/JAY201368/zf2lumix/releases">前往 Releases <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+          <p>公开下载包提供 NEF → RW2 转换。</p>
+          <ul>
+            <li><a class="external" href="guide.md">使用与构建指南 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+            <li><a class="external" href="raw-development.md">RAW 显影与导出文档 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+            <li><a class="external" href="https://github.com/JAY201368/zf2lumix/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+          </ul>
+        </div>
       </div>
     </section>
   </main>
-  <footer class="wrap site-footer"><span>Zf2Lumix</span><div><a href="https://github.com/JAY201368/zf2lumix">源码</a><a href="https://github.com/JAY201368/zf2lumix/blob/main/LICENSE">MIT</a><a href="https://github.com/JAY201368/zf2lumix/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明</a></div></footer>
+
+  <footer class="site-footer wrap">
+    <a class="brand" href="#main">Lumet</a>
+    <nav aria-label="页脚">
+      <a href="https://github.com/JAY201368/zf2lumix">GitHub</a>
+      <a href="https://github.com/JAY201368/zf2lumix/blob/main/LICENSE">MIT License</a>
+      <a href="https://github.com/JAY201368/zf2lumix/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明</a>
+      <a href="assets/fonts/OFL-Instrument-Serif.txt">字体许可</a>
+    </nav>
+  </footer>
+  <dialog class="zoom-dialog" id="studio-zoom" aria-label="Studio 实机截图">
+    <form method="dialog"><button type="submit" autofocus>关闭 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button></form>
+    <div id="zoom-image"></div>
+  </dialog>
 </body>
 </html>

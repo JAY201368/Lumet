@@ -2,7 +2,7 @@
 
 ## Project license scope
 
-The project's original source code is licensed under the MIT License in the repository-root `LICENSE` (copyright notice: Zf2Lumix contributors). Third-party code, fonts and other third-party components retain their own licenses and notices below; the project MIT License does not replace them.
+The project's original source code is licensed under the MIT License in the repository-root `LICENSE` (copyright notice: Lumet contributors). Third-party code, fonts and other third-party components retain their own licenses and notices below; the project MIT License does not replace them.
 
 The source selection includes `assets/profiles.json`, the project's sample-fitted color matrices and numeric white-balance references, as project calibration data under MIT. S5M2 target metadata is in `assets/targets/DC-S5M2/spec.json`. The sanitized RW2 compatibility templates described below are in `assets/targets/DC-S5M2/templates/`. Manufacturer software and other third-party works retain their own licenses.
 

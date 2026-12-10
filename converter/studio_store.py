@@ -4,6 +4,7 @@ from functools import lru_cache
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from threading import RLock
@@ -35,10 +36,10 @@ def resolve_lut_name(title, fallback_stem):
     return title
 
 
-def default_recipe(target_model='DC-S5M2'):
-    return dict(target_model=target_model, profile='auto', photo_style='standard', lut1_id=None, lut1_strength=1., lut1_enabled=True,
-                lut2_id=None, lut2_strength=1., lut2_enabled=True, exposure_ev=0., wb_temp=0., wb_tint=0.,
-                sharpness=50., noise_reduction=50.)
+def default_recipe(target_model='DC-S5M2', source_camera=None):
+    return dict(source_camera=source_camera, target_model=target_model, profile='auto', photo_style='standard',
+                lut1_id=None, lut1_strength=1., lut1_enabled=True, lut2_id=None, lut2_strength=1., lut2_enabled=True,
+                exposure_ev=0., wb_temp=0., wb_tint=0., sharpness=50., noise_reduction=50.)
 
 
 def _string(value, field):
@@ -54,6 +55,9 @@ def validate_recipe(patch, *, converter_registry=None, developer_registry=None):
     recipe.update(patch)
     developer_registry = developer_registry or default_model_registry()
     converter_registry = converter_registry or PhotoWorkflow().converter_registry
+    source = recipe['source_camera']
+    if source is not None and (not isinstance(source, str) or source not in converter_registry.sources):
+        raise ValueError('Unknown source_camera')
     target = _string(recipe['target_model'], 'target_model')
     if developer_registry.has(target):
         models = [developer_registry.get(target)]
@@ -80,8 +84,8 @@ def validate_recipe(patch, *, converter_registry=None, developer_registry=None):
 
 
 def default_settings():
-    return dict(output_dir=str(Path.home() / 'Pictures/Zf2Lumix'), output_mode='jpg_only',
-                collision='rename', jpeg_quality=95, lumix_bundle='')
+    return dict(output_dir=str(Path.home() / 'Pictures/Lumet'), output_mode='jpg_only',
+                collision='rename', jpeg_quality=95, lumix_bundle='', default_target_model='')
 
 
 def validate_settings(patch):
@@ -89,6 +93,8 @@ def validate_settings(patch):
         raise ValueError('Unknown settings field or invalid patch')
     for key, value in patch.items():
         if key == 'output_dir':
+            _string(value, key)
+        elif key == 'default_target_model' and value != '':
             _string(value, key)
         elif key == 'lumix_bundle' and not isinstance(value, str):
             raise ValueError('lumix_bundle must be a string')
@@ -104,11 +110,46 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _migrate_legacy_store(root):
+    legacy = root.with_name('Zf2Lumix')
+    tables = ('lut_library.json', 'presets.json', 'settings.json')
+    pending = root / '.migrating-legacy'
+    if any((root / name).exists() for name in tables) and not pending.exists():
+        return
+    if not any((legacy / name).is_file() for name in tables):
+        return
+    root.mkdir(parents=True, exist_ok=True)
+    pending.touch()
+    # Publish only complete files. After interruption, resume without replacing user data.
+    with TemporaryDirectory(dir=root) as staging:
+        def copy_missing(src, dst):
+            if Path(dst).exists():
+                return
+            snapshot = Path(staging) / 'copy'
+            shutil.copy2(src, snapshot)
+            try:
+                os.link(snapshot, dst)
+            except FileExistsError:
+                pass
+            snapshot.unlink()
+
+        if (legacy / 'luts').is_dir():
+            shutil.copytree(legacy / 'luts', root / 'luts', dirs_exist_ok=True, copy_function=copy_missing)
+        for name in tables:
+            if (legacy / name).is_file():
+                copy_missing(legacy / name, root / name)
+    pending.unlink(missing_ok=True)
+
+
 class StudioStore:
     def __init__(self, root_dir=None, *, converter_registry=None, developer_registry=None):
         self.converter_registry = converter_registry
         self.developer_registry = developer_registry or default_model_registry()
-        self.root = Path(root_dir or Path.home() / 'Library/Application Support/Zf2Lumix').expanduser()
+        if root_dir is None:
+            self.root = Path.home() / 'Library/Application Support/Lumet'
+            _migrate_legacy_store(self.root)
+        else:
+            self.root = Path(root_dir).expanduser()
         self.luts = self.root / 'luts'
         self.luts.mkdir(parents=True, exist_ok=True)
         self._lock = RLock()
@@ -275,6 +316,7 @@ class StudioStore:
             if 'photo_style' not in data:
                 raise ValueError('photo_style is required')
             preset = validate_recipe(data, converter_registry=self.converter_registry, developer_registry=self.developer_registry)
+            preset.pop('source_camera', None)
             preset.pop('profile')
             preset.pop('target_model')
             preset.update(id=uuid4().hex, name=name, created_at=_now())
@@ -293,6 +335,9 @@ class StudioStore:
     def get_settings(self):
         with self._lock:
             settings = {**default_settings(), **self._load('settings')}
+            if settings.get('output_dir') == str(Path.home() / 'Pictures/Zf2Lumix'):
+                settings['output_dir'] = default_settings()['output_dir']
+                self._save('settings', settings)
             if settings.get('lumix_bundle') == LEGACY_DEFAULT_BUNDLE:
                 settings['lumix_bundle'] = ''
             return settings

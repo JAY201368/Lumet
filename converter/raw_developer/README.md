@@ -68,17 +68,15 @@ Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZW
 
 ## 环境与镜头策略
 
-- 当前显影实现要求 macOS Metal；开发运行需要可用的 Swift 编译器，首次运行缓存独立 runner。macOS `.spec` 已加入 runner 编译及 Metal/JSON 数据打包配置，尚未执行整包构建验证。Windows 原有 NEF 转换能力不受影响，但新增显影没有 Windows 实现。
+- 当前显影实现要求 macOS Metal；开发运行需要可用的 Swift 编译器，首次运行缓存独立 runner。macOS `Lumet.spec` 已包含 runner 编译及 Metal/JSON 数据打包配置。Windows 原有 NEF 转换能力不受影响，但显影目前没有 Windows 实现。
 - 默认使用 `converter/raw_developer/` 内置的 16 套 S5M2 照片格调表与 `low-iso-prelut.json` 低 ISO 校准曲线。源码运行、命令行与本地 macOS 整包均可直接使用。可通过 `Developer(bundle=...)` 或 `--bundle` 指定外部资源目录。外部目录缺少校准 JSON 时，后端读取经 SHA-256 验证的框架数据，版本不匹配时会报错。
 - 当前接受 DC-S5M2 兼容、14 位 RGGB 的 RW2 及 Nikon Zf 的 NEF。缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
-- NEF 显影沿用 neutral 策略，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Zf2Lumix`、`output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
+- NEF 显影沿用 neutral 策略，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Lumet`（兼容旧署名 `Zf2Lumix`），且 `output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
 - Studio 原生 RW2 预览用完整传感器坐标，在缩放前对 Bayer 四像素合成的线性 RGB 应用畸变和横向色差校正。经哈希验证的 neutral 转换 RW2 与 NEF 沿用原有预览取样，纹理逐字节一致。预览元数据以 `lens_corrected` 标记是否应用校正。
 - 输入不修改，同名文件（含悬空链接）不覆盖；JPG 在同目录临时写入、回读校验后硬链接发布。显影以 `runner.swift --prune-intermediates` 运行，Metal 中间缓冲留在内存中，最后一次读取完成即释放。全尺寸样片的 runner 实测峰值内存约 1.44 GiB，仅写入约 144 MB 的末级缓冲，省下约 4.53 GB 的中间输出写入。省略该参数可保留每级输出供研究检查。
 
-## 验证与边界（2026-11-01）
+## 精度与边界
 
-针对性接口/JPEG 测试 9 项通过。真实 ISO800 NEF → RW2 → 自然 JPG 通过，RAW 全样本回读差异为 0、裁切校验通过；再打开 RW2，JPG 解码像素完全一致且无模板校正。文件哈希可能因 ICC 创建时间不同而变化。原生 ISO6400 V-Log 完成导出；ISO100 自然格调以 37%/63% 叠加两层测试 LUT，完整导出通过。三种输出均回读验证为6000×4000、方向1且带ICC。该ISO100样片的源格调不触发低ISO预曲线，因此这次整图验证没有覆盖预曲线启用分支（其已有受控运算对照）。
-
-2026-11-01 的 ISO800 标准/自然手机对照中，质量 95 JPG 的全幅 RGB 平均绝对误差分别为 2.36 和 2.33。2026-12-09 调整镜头顺序与量化后，同一 RW2 和手机参考的全幅 RGB MAE / RMSE 分别降至 1.450 / 2.083（标准）和 1.388 / 2.002（自然）。两张导出均为 6000×4000 sRGB JPEG。镜头有效矩形在其他输入上的行为，以及更多格调、ISO 和场景的手机对照仍待验证。
+ISO 800 标准与自然格调对照 LUMIX Lab 手机导出（6000×4000、质量 95 sRGB JPEG）的全幅 RGB MAE / RMSE 分别为 1.450 / 2.083（标准）和 1.388 / 2.002（自然）。镜头有效矩形在其他输入上的行为，以及更多格调、ISO 和场景的对照仍待补充。
 
 原厂资源与派生校准数据的来源边界见 [第三方声明](../THIRD_PARTY_NOTICES.md)。

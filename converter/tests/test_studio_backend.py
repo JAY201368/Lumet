@@ -1,6 +1,7 @@
 """Studio wire formats, RAW color parity, publication and session lifecycle."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
+from dataclasses import replace
 from http.client import HTTPConnection
 import json
 from pathlib import Path
@@ -33,7 +34,7 @@ from raw_developer.reference_raw_state import s5m2_cnv2_brightness
 from raw_developer.reference_style import read_psl1
 from raw_developer.reference_tone import tone_curve
 from raw_developer.reference_wb import DEFAULT_S5M2_AS_SHOT_WB, s5m2_wb_calc
-from studio_server import JPEG_STAGES, StudioServer, StudioSession, collect_studio_inputs, default_recipe
+from studio_server import JPEG_STAGES, MAX_HISTORY, StudioServer, StudioSession, collect_studio_inputs, default_recipe
 from studio_store import StudioStore, resolve_lut_name
 
 STYLES_DIR = DEFAULT_BUNDLE / 'photoStyleLUT/S5M2'
@@ -446,7 +447,7 @@ class StoreTests(TempCase):
                 self.store.save_preset({'name': 'no', 'photo_style': 'standard', **patch_data})
         old = self.store.get_settings()
         for patch_data in ({'jpeg_quality': True}, {'jpeg_quality': 101}, {'output_dir': ''}, {'collision': 'replace'},
-                           {'output_mode': 'both'}, {'lumix_bundle': 1}, {'lumix_bundle': None},
+                           {'default_target_model': 123}, {'default_target_model': ' '}, {'output_mode': 'both'}, {'lumix_bundle': 1}, {'lumix_bundle': None},
                            {'lumix_bundle': False}, {'unknown': False}):
             with self.assertRaises(ValueError):
                 self.store.update_settings(patch_data)
@@ -458,6 +459,29 @@ class StoreTests(TempCase):
         self.assertEqual(reopened.list_presets(), [preset])
         self.assertTrue(reopened.delete_preset(preset['id']))
         self.assertEqual(self.store.list_presets(), [])
+
+    def test_non_destructive_brand_migration(self):
+        with patch.object(Path, 'home', return_value=self.root):
+            legacy = StudioStore(self.root/'Library/Application Support/Zf2Lumix')
+            lut = legacy.import_luts([make_cube(self.root/'look.cube')])['imported'][0]
+            preset = legacy.save_preset(dict(name='Look', photo_style='natural', lut1_id=lut['id']))
+            old_output = self.root/'Pictures/Zf2Lumix'
+            legacy.update_settings(dict(output_dir=str(old_output), jpeg_quality=88))
+            before = {p.relative_to(legacy.root): p.read_bytes() for p in legacy.root.rglob('*') if p.is_file()}
+            root = legacy.root.with_name('Lumet')
+            root.mkdir()
+            migrated = StudioStore()
+            self.assertEqual(migrated.root, root)
+            self.assertEqual(migrated.get_settings()['output_dir'], str(self.root/'Pictures/Lumet'))
+            self.assertEqual(json.loads((root/'settings.json').read_bytes())['jpeg_quality'], 88)
+            self.assertEqual(migrated.list_presets(), [preset])
+            self.assertEqual(migrated.list_luts(), [lut])
+            self.assertEqual(migrated.lut_path(lut['id']).read_bytes(), legacy.lut_path(lut['id']).read_bytes())
+            custom = str(self.root/'custom output')
+            migrated.update_settings(dict(output_dir=custom))
+            self.assertEqual(StudioStore().get_settings()['output_dir'], custom)
+            self.assertEqual(before, {p.relative_to(legacy.root): p.read_bytes() for p in legacy.root.rglob('*') if p.is_file()})
+            self.assertEqual(StudioStore(self.root/'isolated').list_presets(), [])
 
     def test_legacy_default_bundle_migrates_on_read(self):
         path = self.store.root / 'settings.json'
@@ -483,6 +507,14 @@ class ServerTests(TempCase):
         self.photos = [self.root/'a.nEf', self.root/'b.RW2']
         for p in self.photos:
             p.touch()
+        inspect = workflow.inspect_photo_meta
+        def fixture_meta(path, **kwargs):
+            if path == self.photos[0]:
+                return dict(source_camera='nikon_zf', camera='NIKON Z f')
+            if path == self.photos[1]:
+                return dict(camera_model='DC-S5M2', camera='DC-S5M2')
+            return inspect(path, **kwargs)
+        self.enterContext(patch.object(workflow, 'inspect_photo_meta', side_effect=fixture_meta))
 
     def call(self, method, route, data=None, *, token=True, status=200, extra=None):
         conn = HTTPConnection('127.0.0.1', self.server.port, timeout=15)
@@ -510,6 +542,8 @@ class ServerTests(TempCase):
         self.assertEqual(state['queue'], [])
         self.assertEqual(state['settings']['output_mode'], 'jpg_only')
         self.assertFalse(state['can_undo_queue'])
+        self.assertFalse(state['can_undo'])
+        self.assertFalse(state['can_redo'])
         self.assertIsNone(state['batch_report'])
         self.call('POST', '/api/export/start', {}, status=400)
         web = self.root/'web'
@@ -524,6 +558,207 @@ class ServerTests(TempCase):
             self.call('GET', '/web/%2e%2e/store/settings.json', token=False, status=404)
             self.assertNotIn(self.server.token, index.read_text())
 
+    def test_import_checks_exact_exif_and_continues_after_rejections(self):
+        # ExifTool reads real TIFF EXIF tags, independently of the filename.
+        def nef(name, model):
+            path = self.root/name
+            tags = Image.Exif()
+            if model:
+                tags[272] = model
+            tags[34855] = 800
+            Image.new('L', (2, 2)).save(path, format='TIFF', exif=tags)
+            return path
+
+        unknown = nef('unknown.NEF', 'NIKON Z 8')
+        missing = nef('missing.NEF', '')
+        valid = nef('registered.NEF', 'NIKON Z f')
+        rw2 = self.root/'unregistered.RW2'
+        model = b'DC-S9\0'
+        rw2.write_bytes(struct.pack('<4sIHHHII', b'IIU\0', 8, 1, 0x110, 2, len(model), 22) + model)
+        corrupt = self.root/'corrupt.RW2'
+        corrupt.touch()
+        text = self.root/'unsupported.txt'
+        text.touch()
+        errors = [unknown, missing, rw2, corrupt, text]
+        result = self.call('POST', '/api/queue/import', dict(paths=[str(p) for p in [*errors, valid]]))
+        self.assertEqual(result['unsupported'], [str(text), *map(str, errors[:-1])])
+        reasons = {item['name']: item['reason'] for item in result['rejected']}
+        self.assertEqual({item['path'] for item in result['rejected']}, set(map(str, errors)))
+        self.assertEqual(reasons[unknown.name], '不支持的源相机机型：NIKON Z 8（当前未注册该机型的转换配置）')
+        self.assertEqual(reasons[missing.name], '无法从 EXIF 识别源相机机型，当前不支持此 RAW 文件')
+        self.assertEqual(reasons[rw2.name], '不支持的松下机身：DC-S9')
+        self.assertEqual(reasons[text.name], '不支持的文件格式（.txt）')
+        self.assertTrue(reasons[corrupt.name])
+        photo, = result['added']
+        self.assertEqual((photo['detected_camera'], photo['detected_source_camera'], photo['recipe']['source_camera']),
+                         ('NIKON Z f', 'nikon_zf', 'nikon_zf'))
+
+    def test_manual_route_preview_export_and_mixed_queue_undo(self):
+        from raw_converter.sources.nikon_zf import NikonZfAdapter
+        from raw_converter.targets.s5m2 import S5M2Rw2Writer
+
+        class OtherSource(NikonZfAdapter):
+            source_id = 'second_nef'
+            def matches_metadata(self, exif):
+                return exif.get('Model') == 'Second body'
+
+        class OtherTarget(S5M2CameraProfile):
+            model_id = 'DC-TEST'
+
+        flow = self.session.workflow
+        reg = flow.converter_registry
+        other = OtherSource()
+        reg.register_source(other)
+        target = S5M2Rw2Writer()
+        target.spec = replace(target.spec, model_id=OtherTarget.model_id)
+        reg.register_target(target)
+        flow.developer_registry.register(OtherTarget())
+        fields = dict(Model='NIKON Z f', ISO=800, Orientation=1)
+        self.enterContext(patch.object(NikonZfAdapter, 'read_metadata', return_value=fields))
+        self.assertFalse(other.matches_metadata(fields))
+        source = self.root/'tiny.NEF'
+        source.touch()
+        raw = SimpleNamespace(white_level=4095, raw_pattern=np.array([[0, 1], [3, 2]]),
+            camera_whitebalance=[2., 1., 1.25, 1.], black_level_per_channel=[240]*4,
+            rgb_xyz_matrix=target.spec.xyz_to_cam, raw_image_visible=np.arange(1024, dtype=np.uint16).reshape(32,32),
+            sizes=SimpleNamespace(width=32, height=32, left_margin=0, top_margin=0,
+                                  crop_left_margin=0, crop_top_margin=0, crop_width=32, crop_height=32, pixel_aspect=1))
+        self.enterContext(patch('rawpy.imread', return_value=nullcontext(raw)))
+        self.session.settings(dict(default_target_model=OtherTarget.model_id))
+        photo, native = self.session.import_paths([source, self.photos[1]])['added']
+        self.assertEqual(photo['recipe']['target_model'], OtherTarget.model_id)
+        ids = [photo['id'], native['id']]
+        self.assertEqual(flow.inspect_photo_meta(source, source_camera=other.source_id)['source_camera'], other.source_id)
+        endpoint = '/api/photo/'+photo['id']
+        headers, first = self.call('GET', endpoint+'/preview?size=thumb')
+        self.assertEqual(headers['X-Source-Camera'], 'nikon_zf')
+        override = {**photo['recipe'], 'source_camera': other.source_id}
+        changed, unchanged = self.session.update_recipes(ids, override, record_undo=True)['queue']
+        self.assertEqual(changed['source_camera'], other.source_id)
+        self.assertEqual(changed['detected_source_camera'], 'nikon_zf')
+        self.assertEqual(unchanged, native)
+        self.assertIsNone(native['recipe']['source_camera'])
+        self.assertEqual(native['recipe']['target_model'], 'DC-S5M2')
+        headers, second = self.call('GET', endpoint+'/preview?size=thumb')
+        self.assertEqual((headers['X-Source-Camera'], headers['X-Pair-Tier'], headers['X-Strategy']),
+                         (other.source_id, 'pcs', 'pcs_matrix'))
+        self.assertNotEqual(first, second)
+        detail = self.call('GET', endpoint+'/meta')
+        self.assertTrue(detail['source_camera_overridden'])
+        self.assertEqual((detail['source_camera'], detail['strategy'], detail['pair_tier'], detail['calibration_quality']),
+                         (other.source_id, 'pcs_matrix', 'pcs', 'pcs_libraw_fallback'))
+        headers, restored = self.call('GET', endpoint+'/preview?size=thumb&source_camera=nikon_zf')
+        self.assertEqual((headers['X-Source-Camera'], restored), ('nikon_zf', first))
+        self.assertEqual(self.call('GET', endpoint+'/meta?source_camera=nikon_zf')['pair_tier'], 'sensor_family_pair')
+        with self.assertRaisesRegex(ValueError, 'Unknown source_camera'):
+            self.session.update_recipes(ids, dict(source_camera='unknown'))
+        self.assertEqual(self.session.update_recipes(ids, dict(source_camera=None))['queue'][0], changed)
+        self.process.side_effect = PhotoWorkflow.process_file.__get__(flow)
+        with patch.object(raw_converter, 'convert_to_rw2', return_value=(self.root/'out.RW2', {})) as convert:
+            self.session.start_export(dict(output_dir=str(self.root), output_mode='rw2_only'))
+            self.session.worker.join(5)
+        self.assertEqual(self.session.batch_report['counts']['success'], 2)
+        self.assertEqual(convert.call_args.args[2].source_camera, other.source_id)
+        self.assertEqual([c.kwargs['source_camera'] for c in self.process.call_args_list], [other.source_id, None])
+        self.assertEqual(self.session.undo_recipes()['queue'], [photo, native])
+        self.assertEqual(self.call('POST', '/api/history/undo')['queue'], [changed, native])
+        self.assertEqual(self.call('POST', '/api/history/undo')['queue'], [photo, native])
+        self.assertEqual(self.call('POST', '/api/history/redo')['queue'], [changed, native])
+
+    def test_multi_step_recipe_history_and_new_branch(self):
+        initial = self.session.import_paths(self.photos[:1])['queue']
+        ids = [initial[0]['id']]
+        snapshots = [initial]
+        for patch_data in [{'exposure_ev': .5}, {'photo_style': 'monochrome'}, initial[0]['default_recipe']]:
+            result = self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch=patch_data))
+            self.assertTrue(result['can_undo'])
+            self.assertFalse(result['can_redo'])
+            snapshots.append(result['queue'])
+        self.assertEqual(snapshots[-1], initial)
+        for expected in reversed(snapshots[:-1]):
+            restored = self.call('POST', '/api/history/undo')
+            self.assertEqual(restored['queue'], expected)
+            self.assertTrue(restored['can_redo'])
+        for expected in snapshots[1:]:
+            self.assertEqual(self.call('POST', '/api/history/redo')['queue'], expected)
+        self.assertFalse(self.call('POST', '/api/history/redo')['can_redo'])
+        self.assertTrue(self.call('POST', '/api/history/undo')['can_redo'])
+        branch = self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch={'wb_tint': 40}))
+        self.assertFalse(branch['can_redo'])
+        self.assertEqual(self.call('POST', '/api/history/redo')['queue'], branch['queue'])
+
+    def test_no_op_recipe_edit_does_not_change_history(self):
+        photo = self.session.import_paths(self.photos[:1])['added'][0]
+        ids = [photo['id']]
+        self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch={'exposure_ev': .5}))
+        self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch={'exposure_ev': .5}))
+        self.assertEqual(self.call('POST', '/api/history/undo')['queue'], [photo])
+        no_op = self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch={'exposure_ev': 0}, record_undo=True))
+        self.assertTrue(no_op['can_redo'])
+        self.assertTrue(no_op['can_undo_recipes'])
+        self.assertTrue(self.call('POST', '/api/queue/recipes/undo')['can_redo'])
+        self.assertEqual(self.call('POST', '/api/history/redo')['queue'][0]['recipe']['exposure_ev'], .5)
+
+    def test_queue_history_import_remove_and_clear(self):
+        first = self.call('POST', '/api/queue/import', dict(paths=[str(self.photos[0])]))['queue']
+        both = self.call('POST', '/api/queue/import', dict(paths=[str(self.photos[1])]))['queue']
+        second = self.call('POST', '/api/queue/remove', dict(photo_ids=[first[0]['id']]))['queue']
+        cleared = self.call('POST', '/api/queue/clear')
+        self.assertEqual(cleared['queue'], [])
+        self.assertTrue(cleared['can_undo_queue'])
+        self.assertEqual(self.call('POST', '/api/queue/undo')['queue'], second)
+        for expected in ([], second, both, first, []):
+            restored = self.call('POST', '/api/history/undo')
+            self.assertEqual(restored['queue'], expected)
+            self.assertFalse(restored['can_undo_queue'])
+        self.assertFalse(restored['can_undo'])
+        for expected in (first, both, second, [], second):
+            restored = self.call('POST', '/api/history/redo')
+            self.assertEqual(restored['queue'], expected)
+        self.assertFalse(restored['can_redo'])
+
+    def test_batch_sync_history(self):
+        photos = self.session.import_paths(self.photos)['queue']
+        ids = [p['id'] for p in photos]
+        patch_data = {'exposure_ev': -.75, 'photo_style': 'natural'}
+        before = self.session.update_recipes(ids[:1], patch_data)['queue']
+        synced = self.call('POST', '/api/queue/recipes', dict(photo_ids=ids, patch=patch_data, record_undo=True))
+        self.assertTrue(synced['can_undo_recipes'])
+        self.assertTrue(all(p['customized'] for p in synced['queue']))
+        undone = self.call('POST', '/api/history/undo')
+        self.assertEqual(undone['queue'], before)
+        self.assertFalse(undone['can_undo_recipes'])
+        self.assertEqual(self.call('POST', '/api/history/redo')['queue'], synced['queue'])
+
+    def test_history_limit(self):
+        ids = [self.session.import_paths(self.photos[:1])['added'][0]['id']]
+        for value in range(1, MAX_HISTORY + 2):
+            self.session.update_recipes(ids, {'wb_tint': value - 50})
+        for _ in range(MAX_HISTORY):
+            restored = self.session.undo_history()
+        self.assertFalse(restored['can_undo'])
+        self.assertEqual(restored['queue'][0]['recipe']['wb_tint'], -49)
+        for _ in range(MAX_HISTORY):
+            restored = self.session.redo_history()
+        self.assertFalse(restored['can_redo'])
+        self.assertEqual(restored['queue'][0]['recipe']['wb_tint'], MAX_HISTORY - 49)
+
+    def test_deleted_lut_is_removed_from_both_history_stacks(self):
+        photo = self.session.import_paths(self.photos[:1])['added'][0]
+        ids = [photo['id']]
+        lut_id = self.store.import_luts([make_cube(self.root/'look.cube')])['imported'][0]['id']
+        self.session.update_recipes(ids, {'lut1_id': lut_id})
+        self.session.update_recipes(ids, {'lut2_id': lut_id})
+        self.session.update_recipes(ids, {'exposure_ev': .5})
+        self.call('POST', '/api/history/undo')
+        deleted = self.call('DELETE', '/api/luts/' + lut_id)
+        self.assertEqual(deleted['queue'], [photo])
+        self.assertEqual(self.call('POST', '/api/history/undo')['queue'], [photo])
+        self.assertEqual(self.call('POST', '/api/history/redo')['queue'], [photo])
+        redone = self.call('POST', '/api/history/redo')['queue'][0]
+        self.assertEqual(redone['recipe'], {**photo['recipe'], 'exposure_ev': .5})
+        self.assertTrue(redone['customized'])
+
     def test_queue_and_recipe_undo_preset_scopes_and_validation(self):
         (self.root/'unknown.txt').touch()
         valid, other = collect_studio_inputs([self.root, self.photos[1]])
@@ -536,6 +771,7 @@ class ServerTests(TempCase):
         preset = self.call('POST', '/api/presets', dict(name='Mono', photo_style='monochrome', exposure_ev=-.5))
         self.assertEqual(self.call('GET', '/api/presets'), [preset])
         self.assertNotIn('target_model', preset)
+        self.assertNotIn('source_camera', preset)
         self.assertNotIn('profile', preset)
         for scope, ev in [('look', 0), ('full', -.5)]:
             q = self.call('POST', '/api/queue/apply-preset', dict(photo_ids=ids, preset_id=preset['id'], scope=scope))
@@ -674,7 +910,8 @@ class ServerTests(TempCase):
             self.assertTrue(start['export_state']['running'])
             self.assertTrue(entered.wait(5))
             for path, payload in [('export/start', {}), ('queue/clear', {}), ('queue/remove', {'photo_ids': ids}),
-                                  ('queue/recipes', {'photo_ids': ids, 'patch': {}})]:
+                                  ('queue/recipes', {'photo_ids': ids, 'patch': {}}),
+                                  ('history/undo', {}), ('history/redo', {})]:
                 self.call('POST', '/api/'+path, payload, status=409)
             self.assertTrue(self.call('POST', '/api/export/stop')['export_state']['stopping'])
             self.assertTrue(self.session.export_state['running'])

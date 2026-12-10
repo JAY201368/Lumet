@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="studio-token" content="">
-<title>Zf2Lumix Studio</title>
-<link rel="stylesheet" href="/web/styles.css"><link rel="icon" href="/web/aperture.svg">
+<title>Lumet Studio</title>
+<link rel="stylesheet" href="/web/styles.css"><link rel="icon" href="/web/lumet-mark.svg">
 <script type="module" src="/web/app.js"></script>
 </head>
 <body>
 <header class="workspace-bar">
-  <div class="brand"><img src="/web/aperture.svg" alt="">Zf2Lumix</div>
+  <div class="brand"><img src="/web/lumet-mark.svg" alt="">Lumet</div>
   <nav class="segments view-switch" aria-label="工作区视图"><button data-view="single" data-icon="single" aria-pressed="true">单图调色</button><button data-view="grid" data-icon="grid">网格检片</button></nav>
   <div class="identity-wrap"><button id="identity" class="identity mono" hidden aria-haspopup="dialog"></button></div>
   <nav class="tools" aria-label="工作区工具"><button data-pick="photo_files" data-icon="import">导入照片</button><button data-pick="photo_folder" data-icon="folder">导入文件夹</button><i></i><button data-open="library" data-icon="layers"><span id="library-title">LUT 库</span></button></nav>
@@ -21,7 +21,6 @@
       <div id="empty-state" class="stage-center">
         <svg class="camera" viewBox="0 0 100 76" aria-hidden="true"><path d="M8 24v-9h12m60 0h12v9M8 52v9h12m60 0h12v-9"/><path d="M22 29h9l4-7h22l5 7h12a3 3 0 0 1 3 3v22H22z"/><circle cx="49" cy="40" r="11"/><circle cx="49" cy="40" r="6.5"/><path d="M66 34h4M25 24h7"/></svg>
         <h1>拖入 RAW 照片开始调色</h1>
-        <p>在暗房中调整照片格调、曝光与 LUT，然后批量导出。</p>
         <div class="actions"><button class="primary" data-pick="photo_files" data-icon="import">选择照片文件</button><button data-pick="photo_folder" data-icon="folder">选择文件夹</button></div>
         <div id="readiness" class="readiness"></div>
       </div>
@@ -35,21 +34,29 @@
   <aside id="inspector" aria-label="调色与导出">
     <header class="scope"><h2 id="scope">尚未选择照片</h2><div class="actions"><button id="apply-selected">应用到选中</button><button id="sync">同步到全部</button><button id="undo-sync" hidden>撤销同步</button><button id="reset">重置单张</button></div></header>
     <div class="inspector-scroll">
-      <section><div class="section-title"><h2 data-icon="preset">组合预设</h2><button id="save-preset" data-icon="plus">保存</button></div><div class="row"><select id="preset" aria-label="组合预设"></select><select id="preset-scope" aria-label="预设应用范围"><option value="look">格调 + LUT</option><option value="full">全部参数</option></select></div></section>
-      <section><h2 data-icon="aperture">照片格调 <small id="style-model-badge"></small></h2><div id="style-group" class="segments stretch"></div><div id="styles"></div><div id="style-notice" hidden></div></section>
+      <section id="camera-pipeline">
+        <div class="section-title"><h2 data-icon="camera">RAW 转换</h2><small id="pipeline-tier" class="pipeline-tier"></small></div>
+        <div id="pipeline-route" hidden>
+          <select id="source-camera" aria-label="源 RAW 相机"></select><span aria-hidden="true">→</span><select id="target-model" aria-label="目标 Lumix 机型"></select>
+        </div>
+        <div id="pipeline-exif-note" hidden><button id="pipeline-exif" aria-haspopup="dialog"></button><button id="restore-exif" hidden>恢复 EXIF</button></div>
+        <div id="pipeline-native" hidden>原生松下 RAW，无需转换 <button id="native-model" aria-haspopup="dialog"></button></div>
+        <p id="pipeline-empty">导入 RAW 后自动解析源机型</p>
+      </section>
+      <section><h2 data-icon="aperture">照片格调</h2><div id="style-group" class="segments stretch"></div><div id="styles"></div><div id="style-notice" hidden></div></section>
       <section data-lut-zone><div class="section-title"><h2 data-icon="layers">33³ 3D LUT</h2><div class="actions"><button data-pick="lut_files" data-icon="plus">导入 .cube</button><button data-open="library">管理库</button></div></div><div id="slots"></div></section>
       <section><h2 data-icon="sliders">曝光与白平衡</h2><div id="adjustments"></div></section>
-      <details id="advanced"><summary><strong data-icon="sliders">高级显影与校准</strong><span id="advanced-summary"></span></summary><div class="advanced-body"><label id="target-model-field" hidden>目标 Lumix 机型 <select id="target-model"></select></label><label>跨机型颜色校准 <small>仅非松下 RAW 生效</small></label><div class="segments stretch" id="profiles"></div><div id="detail-sliders"></div><label>同名文件</label><div id="collision" class="segments stretch"></div></div></details>
+      <details id="advanced"><summary><strong data-icon="sliders">高级显影与校准</strong><span id="advanced-summary"></span></summary><div class="advanced-body"><div id="conversion-profile"><label>跨机型颜色校准</label><div class="segments stretch" id="profiles"></div></div><div id="detail-sliders"></div><label>同名文件</label><div id="collision" class="segments stretch"></div></div></details>
     </div>
     <footer id="export-console"><div id="modes" class="segments stretch"></div><div class="output-row"><span class="secondary">输出目录</span><span id="output-path" class="path"></span><button data-pick="output_dir" data-icon="folder" title="选择输出目录" aria-label="选择输出目录"></button><button id="open-output" data-icon="external" title="打开输出目录" aria-label="打开输出目录"></button></div>
     <div id="export-progress" hidden><div class="row"><span id="progress-label"></span><output id="percent"></output></div><progress max="1" value="0"></progress><button class="danger" id="stop">停止</button></div><button id="export" class="primary" data-icon="export" disabled><span>开始导出（0 张）</span></button></footer>
   </aside>
 </main>
 <dialog id="lut-library-overlay" class="overlay" data-lut-zone aria-labelledby="library-heading"><header><button data-back data-icon="back">返回</button><h1 id="library-heading">33³ LUT 库</h1><button data-pick="lut_files" data-icon="plus">导入 .cube 文件</button><button data-pick="lut_folder" data-icon="folder">导入文件夹</button></header><div class="overlay-tools"><input type="search" id="lut-search" aria-label="搜索 LUT" placeholder="搜索名称或文件名"><div id="lut-filters" class="segments"></div></div><div id="library-list" class="overlay-list"></div></dialog>
+<dialog id="photo-import-dialog" class="small-dialog" aria-labelledby="photo-import-title"><h2 id="photo-import-title">部分照片未能导入</h2><p id="photo-import-summary" class="dialog-summary"></p><ul id="photo-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="lut-import-dialog" class="small-dialog" aria-labelledby="lut-import-title"><h2 id="lut-import-title">部分 LUT 未能导入</h2><p id="lut-import-summary" class="dialog-summary"></p><ul id="lut-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="batch-report-overlay" class="small-dialog export-result-dialog" aria-labelledby="report-heading"><h2 id="report-heading">导出完成</h2><p id="report-summary" class="dialog-summary"></p><div id="report-list" class="overlay-list export-failed-list" hidden></div><div class="actions"><button type="button" id="report-directory" data-icon="folder">打开输出目录</button><div class="spacer"></div><button type="button" class="primary" data-back autofocus>确定</button></div></dialog>
 <dialog id="path-dialog" aria-labelledby="path-title" class="small-dialog"><form><h2 id="path-title"></h2><label for="paths" id="path-label">本机路径，每行一项</label><textarea id="paths" rows="4" required spellcheck="false" autofocus></textarea><div class="actions"><button type="button" data-back>取消</button><button class="primary">确定</button></div></form></dialog>
-<dialog id="preset-dialog" aria-label="保存组合预设" class="small-dialog"><form><h2>保存组合预设</h2><label for="preset-name">预设名称</label><input id="preset-name" required maxlength="100" autofocus><div class="actions"><button type="button" class="danger" id="delete-preset">删除预设</button><div class="spacer"></div><button type="button" data-back>取消</button><button class="primary">保存</button></div></form></dialog>
 <dialog id="exif" aria-label="EXIF 与拍摄信息" class="small-dialog"><header><h2>EXIF &amp; 拍摄信息</h2><button data-back data-icon="close" aria-label="关闭"></button></header><dl></dl></dialog>
 <div id="context" role="menu" hidden></div>
 <div id="lut-menu" class="lut-menu" role="listbox" tabindex="-1" hidden></div>

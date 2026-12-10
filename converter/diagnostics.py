@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 from platform_support import encoder_path, exiftool_command, run_tool
 
 
-def self_test(report_path):
+def self_test(report_path=None):
     from raw_converter import HOME, VERSION
     result = {'version': VERSION, 'checks': {}, 'ok': False}
     try:
@@ -35,7 +35,7 @@ def self_test(report_path):
         if proc.returncode or not proc.stdout.strip():
             raise RuntimeError('ExifTool: ' + proc.stderr)
         result['checks']['exiftool_version'] = proc.stdout.strip()
-        with tempfile.TemporaryDirectory(prefix='Zf2Lumix 中文 ') as td:
+        with tempfile.TemporaryDirectory(prefix='Lumet 中文 ') as td:
             td = Path(td)
             (td / '测试.u16').write_bytes(b'\x00\x02' * 4)
             (td / '表.txt').write_text(''.join(f'5 {i}\n' for i in range(17)))
@@ -50,5 +50,9 @@ def self_test(report_path):
         result['ok'] = True
     except Exception:
         result['error'] = traceback.format_exc()
-    Path(report_path).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
+    report = json.dumps(result, ensure_ascii=False, indent=2)
+    if report_path is None:
+        print(report)
+    else:
+        Path(report_path).write_text(report, encoding='utf-8')
     return 0 if result['ok'] else 1

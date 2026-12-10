@@ -67,7 +67,8 @@ class ContractTests(unittest.TestCase):
             check = lambda: contract.verify_neutral_conversion_sidecar(path, 'abc')
             self.assertFalse(check())
             neutral = dict(output_sha256='abc', lens_policy='neutral')
-            for origin in (dict(converter='Zf2Lumix'), dict(converter='raw_converter'),
+            self.assertEqual(rc.CONVERTER_NAME, 'Lumet')
+            for origin in (dict(converter=rc.CONVERTER_NAME), dict(converter='Zf2Lumix'), dict(converter='raw_converter'),
                            dict(schema='lumix-raw-conversion/v1')):
                 side.write_text(json.dumps(neutral | origin))
                 self.assertTrue(check())
@@ -458,7 +459,8 @@ class RealParityTests(unittest.TestCase):
     def test_full_shell_and_active_crop_match_decoded_rw2(self):
         with tempfile.TemporaryDirectory() as directory:
             out, report = rc.convert_to_rw2(SAMPLE, directory)
-            frame = rc.convert_to_frame(SAMPLE)
+            frame = rc.convert_to_frame(SAMPLE, rc.ConversionOptions(source_camera='nikon_zf'))
+            self.assertFalse(frame.provenance['source_camera_overridden'])
             active = rc.convert_to_frame(SAMPLE, region='active_crop')
             with rawpy.imread(str(out)) as decoded:
                 pixels = decoded.raw_image

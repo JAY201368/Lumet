@@ -76,6 +76,7 @@ export class Preview {
     base(photo,size) {
         const query = new URLSearchParams({size});
         if (needsConversion(photo)) {
+            if (photo.recipe.source_camera) query.set('source_camera', photo.recipe.source_camera);
             query.set('profile', photo.recipe.profile);
             query.set('target_model', photo.recipe.target_model);
         }
@@ -151,7 +152,7 @@ export class Preview {
             return;
         }
         const r = photo.recipe;
-        const key = JSON.stringify([photo.id,r.target_model,needsConversion(photo) ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id]);
+        const key = JSON.stringify([photo.id,r.source_camera,r.target_model,needsConversion(photo) ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id]);
         if (key === this.key) {
             if (this.renderer.scene) this.renderer.scene.recipe = r;
             this.frame();

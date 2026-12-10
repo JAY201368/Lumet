@@ -118,5 +118,5 @@ def verify_neutral_conversion_sidecar(rw2_path: Path, rw2_sha256: str) -> bool:
         return False
     return (isinstance(report, dict) and report.get('output_sha256') == rw2_sha256
             and report.get('lens_policy') == 'neutral'
-            and (report.get('converter') in ('Zf2Lumix', 'raw_converter')
+            and (report.get('converter') in ('Lumet', 'Zf2Lumix', 'raw_converter')
                  or report.get('schema') == CONVERSION_SIDECAR_SCHEMA))

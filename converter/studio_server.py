@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 from pathlib import Path
+from subprocess import TimeoutExpired
 import queue as queues
 import re
 import secrets
@@ -19,6 +20,9 @@ from platform_support import open_path, run_tool
 from raw_developer import Developer, LUTLayer, RenderOptions
 from workflow import JPEG_STAGES, PhotoWorkflow
 from studio_store import StudioStore, default_recipe, validate_recipe, validate_settings
+
+
+MAX_HISTORY = 100
 
 
 class ConflictError(ValueError):
@@ -87,6 +91,8 @@ class StudioSession:
         self.lock = threading.RLock()
         self.queue = []
         self.undo_queue_snapshot = self.undo_recipe_snapshot = None
+        self._undo_stack = []
+        self._redo_stack = []
         self.export_state = dict(running=False, stopping=False, progress=0., error=None)
         self.batch_report = None
         self.stop_event = threading.Event()
@@ -96,7 +102,13 @@ class StudioSession:
 
     def _queue_state(self):
         return dict(queue=deepcopy(self.queue), can_undo_queue=self.undo_queue_snapshot is not None,
-                    can_undo_recipes=self.undo_recipe_snapshot is not None)
+                    can_undo_recipes=self.undo_recipe_snapshot is not None,
+                    can_undo=bool(self._undo_stack), can_redo=bool(self._redo_stack))
+
+    def _push_history(self, snapshot):
+        self._undo_stack.append(snapshot)
+        del self._undo_stack[:-MAX_HISTORY]
+        self._redo_stack.clear()
 
     def export_status(self):
         with self.lock:
@@ -115,32 +127,29 @@ class StudioSession:
 
     def _new_photo(self, path):
         convertible = self.workflow.requires_conversion(path)
-        target = self.workflow.default_target_model()
-        recipe = default_recipe(target)
+        meta = self.workflow.inspect_photo_meta(path)
         if convertible:
+            source_id = meta['source_camera']
             reg = self.workflow.converter_registry
-            sources = reg.sources_for_extension(path.suffix)
-            if len(sources) > 1:
-                source_id = self.workflow.inspect_photo_meta(path)['source_camera']
-            else:
-                source_id = sources[0].source_id
-            pairs = reg.pairs_for_source(source_id)
-            if pairs:
-                pair = next((p for p in pairs if p.target_model_id == target), pairs[0])
-                recipe['target_model'] = pair.target_model_id
-                modes = reg.mappers[pair.strategy_id].supported_modes
-                if not any(m.id == recipe['profile'] for m in modes):
-                    recipe['profile'] = modes[0].id
+            pairs = {p.target_model_id: p for p in reg.pairs_for_source(source_id)}
+            if not pairs:
+                raise ValueError(f'此源机型没有可用的目标 Lumix 机型：{source_id}')
+            preferred = self.store.get_settings().get('default_target_model')
+            pair = pairs.get(preferred) or pairs.get(self.workflow.default_target_model()) or next(iter(pairs.values()))
+            recipe = default_recipe(pair.target_model_id, source_camera=source_id)
+            modes = reg.mappers[pair.strategy_id].supported_modes
+            if not any(m.id == recipe['profile'] for m in modes):
+                recipe['profile'] = modes[0].id
         else:
             source_id = None
-            if len(self.workflow.developer_registry.list_models()) > 1:
-                recipe['target_model'] = self.workflow.inspect_photo_meta(path)['camera_model']
+            recipe = default_recipe(meta['camera_model'])
         if self.workflow.developer_registry.has(recipe['target_model']):
             camera = self.workflow.developer_registry.get(recipe['target_model'])
             if recipe['photo_style'] not in camera.styles:
                 recipe['photo_style'] = next(iter(camera.styles))
         return dict(id=uuid4().hex, path=str(path), name=path.name, source_kind=path.suffix.lower()[1:],
                     recipe=recipe, requires_conversion=convertible, source_camera=source_id,
+                    detected_source_camera=source_id, detected_camera=meta.get('camera') or meta.get('camera_model'),
                     default_recipe=recipe.copy(), customized=False)
 
     def import_paths(self, paths):
@@ -150,16 +159,25 @@ class StudioSession:
         with self.lock:
             self._idle()
             known = {p['path'] for p in self.queue}
+            rejected = [dict(path=p, name=Path(p).name, reason=f'不支持的文件格式（{Path(p).suffix or "无后缀"}）')
+                        for p in unsupported]
             added = []
             for path in valid:
                 if str(path) in known:
                     skipped.append(str(path))
                     continue
-                added.append(self._new_photo(path))
+                try:
+                    added.append(self._new_photo(path))
+                except (ValueError, OSError, TimeoutExpired) as exc:
+                    reason = '读取 EXIF 拍摄信息超时' if isinstance(exc, TimeoutExpired) else str(exc)
+                    unsupported.append(str(path))
+                    rejected.append(dict(path=str(path), name=path.name, reason=reason))
             if added:
+                self._push_history(deepcopy(self.queue))
                 self.queue.extend(added)
                 self.undo_queue_snapshot = None
-            return dict(added=deepcopy(added), skipped_duplicates=skipped, unsupported=unsupported, **self._queue_state())
+            return dict(added=deepcopy(added), skipped_duplicates=skipped, unsupported=unsupported,
+                        rejected=rejected, **self._queue_state())
 
     def _select(self, ids):
         wanted = set(_array(ids, 'photo_ids'))
@@ -173,6 +191,7 @@ class StudioSession:
             self._idle()
             removed = {p['id'] for p in self._select(photo_ids)}
             if removed:
+                self._push_history(deepcopy(self.queue))
                 self.undo_queue_snapshot = dict(queue=deepcopy(self.queue))
                 self.queue = [p for p in self.queue if p['id'] not in removed]
             return dict(removed_ids=sorted(removed), **self._queue_state())
@@ -181,6 +200,7 @@ class StudioSession:
         with self.lock:
             self._idle()
             if self.queue:
+                self._push_history(deepcopy(self.queue))
                 self.undo_queue_snapshot = dict(queue=deepcopy(self.queue))
                 self.queue.clear()
             self.export_state['error'] = None
@@ -190,13 +210,16 @@ class StudioSession:
         with self.lock:
             self._idle()
             if self.undo_queue_snapshot is not None:
-                self.queue = self.undo_queue_snapshot['queue']
+                previous = self.undo_queue_snapshot['queue']
+                if self.queue != previous:
+                    self._push_history(deepcopy(self.queue))
+                self.queue = previous
                 self.undo_queue_snapshot = None
             return self._queue_state()
 
     @staticmethod
     def _set_recipe(photo, recipe):
-        photo.update(recipe=recipe, customized=recipe != photo['default_recipe'])
+        photo.update(recipe=recipe, source_camera=recipe['source_camera'], customized=recipe != photo['default_recipe'])
 
     def update_recipes(self, photo_ids, patch, *, record_undo=False):
         with self.lock:
@@ -210,12 +233,25 @@ class StudioSession:
             for photo in photos:
                 updated = {**photo['recipe'], **patch}
                 if not photo['requires_conversion']:
+                    updated['source_camera'] = None
                     updated['target_model'] = photo['recipe']['target_model']
+                elif updated['source_camera'] is None:
+                    updated['source_camera'] = photo['recipe']['source_camera']
+                # A full-recipe sync can span models with different style catalogs.
+                models = self.workflow.developer_registry
+                if (record_undo and 'source_camera' in patch and isinstance(updated['target_model'], str)
+                        and models.has(updated['target_model'])):
+                    if not photo['requires_conversion']:
+                        updated['profile'] = photo['recipe']['profile']
+                    style = updated['photo_style']
+                    if (isinstance(style, str) and style not in models.get(updated['target_model']).styles
+                            and any(style in model.styles for model in models.list_models())):
+                        updated['photo_style'] = photo['recipe']['photo_style']
                 validate_recipe(updated, converter_registry=self.workflow.converter_registry,
                                 developer_registry=self.workflow.developer_registry)
                 if photo['requires_conversion']:
                     reg = self.workflow.converter_registry
-                    pair = reg.get_pair(photo['source_camera'], updated['target_model'])
+                    pair = reg.get_pair(updated['source_camera'], updated['target_model'])
                     if updated['profile'] not in {m.id for m in reg.mappers[pair.strategy_id].supported_modes}:
                         raise ValueError('Unknown conversion profile for this camera pair')
                 changes.append((photo, updated))
@@ -224,6 +260,8 @@ class StudioSession:
                     self.store.lut_path(patch[slot])
             if photos and record_undo:
                 self.undo_recipe_snapshot = {p['id']: p['recipe'].copy() for p in photos}
+            if any(photo['recipe'] != updated for photo, updated in changes):
+                self._push_history(deepcopy(self.queue))
             for photo, updated in changes:
                 self._set_recipe(photo, updated)
             return self._queue_state()
@@ -232,10 +270,35 @@ class StudioSession:
         with self.lock:
             self._idle()
             previous = self.undo_recipe_snapshot or {}
-            for p in self.queue:
-                if p['id'] in previous:
-                    self._set_recipe(p, previous[p['id']])
+            changes = [(p, previous[p['id']]) for p in self.queue
+                       if p['id'] in previous and p['recipe'] != previous[p['id']]]
+            if changes:
+                self._push_history(deepcopy(self.queue))
+                for photo, recipe in changes:
+                    self._set_recipe(photo, recipe)
             self.undo_recipe_snapshot = None
+            return self._queue_state()
+
+    def undo_history(self):
+        with self.lock:
+            self._idle()
+            if self._undo_stack:
+                previous = self._undo_stack.pop()
+                self._redo_stack.append(deepcopy(self.queue))
+                del self._redo_stack[:-MAX_HISTORY]
+                self.queue = previous
+                self.undo_queue_snapshot = self.undo_recipe_snapshot = None
+            return self._queue_state()
+
+    def redo_history(self):
+        with self.lock:
+            self._idle()
+            if self._redo_stack:
+                nxt = self._redo_stack.pop()
+                self._undo_stack.append(deepcopy(self.queue))
+                del self._undo_stack[:-MAX_HISTORY]
+                self.queue = nxt
+                self.undo_queue_snapshot = self.undo_recipe_snapshot = None
             return self._queue_state()
 
     def apply_preset(self, photo_ids, preset_id, *, scope='look'):
@@ -259,9 +322,12 @@ class StudioSession:
                 for key in ('lut1_id', 'lut2_id'):
                     if recipe[key] == lut_id:
                         recipe[key] = None
-            for p in [*self.queue, *(self.undo_queue_snapshot or {}).get('queue', [])]:
-                clear_refs(p['recipe'])
-                self._set_recipe(p, p['recipe'])
+            queues = [self.queue, (self.undo_queue_snapshot or {}).get('queue', []),
+                      *self._undo_stack, *self._redo_stack]
+            for snapshot in queues:
+                for photo in snapshot:
+                    clear_refs(photo['recipe'])
+                    self._set_recipe(photo, photo['recipe'])
             for recipe in (self.undo_recipe_snapshot or {}).values():
                 clear_refs(recipe)
             return dict(deleted=True, library=self.store.list_luts(), **self._queue_state())
@@ -353,7 +419,7 @@ class StudioSession:
                 options = RenderOptions(luts=tuple(layers), jpeg_quality=settings['jpeg_quality'],
                                         **{k: recipe[k] for k in ('photo_style', 'exposure_ev', 'wb_temp', 'wb_tint',
                                                                    'sharpness', 'noise_reduction')})
-                jobs.append((photo['path'], target, recipe['profile'], options))
+                jobs.append((photo['path'], recipe.get('source_camera'), target, recipe['profile'], options))
             out = Path(settings['output_dir']).expanduser().resolve()
             out.mkdir(parents=True, exist_ok=True)
             self.stop_event.clear()
@@ -381,7 +447,7 @@ class StudioSession:
         report = self.batch_report
         counts = report['counts']
         stages = STAGE_FRACTIONS if mode == 'rw2_only' else JPEG_STAGES
-        for i, (source, target, profile, options) in enumerate(jobs):
+        for i, (source, source_camera, target, profile, options) in enumerate(jobs):
             item = report['items'][i]
             with self.lock:
                 if self.stop_event.is_set():
@@ -402,8 +468,9 @@ class StudioSession:
                     self.export_state.update(stage=stage, progress=max(self.export_state['progress'], fraction))
                     self._emit('photo_stage', self.export_state)
             try:
-                result = self.workflow.process_file(Path(source), out, options, target_model=target, profile=profile, progress=progress,
-                                               output_mode=mode, collision=collision)
+                result = self.workflow.process_file(Path(source), out, options, source_camera=source_camera,
+                                                    target_model=target, profile=profile, progress=progress,
+                                                    output_mode=mode, collision=collision)
                 if mode != 'rw2_only' and self.export_state['stage'] == '保存 JPG':
                     progress('完成')
                 warnings = [*result.get('warnings', []), *(result.get('conversion') or {}).get('warnings', [])]
@@ -568,22 +635,27 @@ class _Handler(BaseHTTPRequestHandler):
             case ['photo', photo_id, action] if action in ('meta', 'preview'):
                 photo = session.photo(photo_id)
                 path = Path(photo['path'])
-                meta, body = session.workflow.preview_base(path, target_model=query.get('target_model', photo['recipe']['target_model']),
-                                                          profile=query.get('profile', photo['recipe']['profile']),
-                                                          size=query.get('size', 'thumb' if action == 'meta' else 'full'))
+                recipe = photo['recipe']
+                source_camera = query.get('source_camera', recipe.get('source_camera')) if photo['requires_conversion'] else None
+                meta, body = session.workflow.preview_base(
+                    path, source_camera=source_camera, target_model=query.get('target_model', recipe['target_model']),
+                    profile=query.get('profile', recipe['profile']), size=query.get('size', 'thumb' if action == 'meta' else 'full'))
                 if action == 'meta':
                     return self._json({**meta['exif'], **meta})
+                meta['source_header'] = meta.get('source_camera') or ''
                 meta['requires_conversion'] = int(meta['requires_conversion'])
                 meta['out_w'], meta['out_h'] = meta['output_size']
                 meta['as_shot_wb_header'] = ','.join(f'{v:.10g}' for v in meta['as_shot_wb'])
                 meta['as_shot_kelvin_header'] = f"{meta['as_shot_kelvin']:.6f}"
                 meta['as_shot_dbb_header'] = f"{meta['as_shot_dbb']:.8f}"
                 meta['wb_anchors_header'] = ','.join(f'{v:.10g}' for v in meta['wb_anchors'])
-                return self._binary(meta, body, [('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
+                route_headers = [(name, key) for name, key in (('Pair-Tier', 'pair_tier'), ('Strategy', 'strategy'),
+                                  ('Calibration-Quality', 'calibration_quality')) if meta.get(key)]
+                return self._binary(meta, body, [*route_headers, ('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
                     ('Style-Weight', 'style_weight'), ('ISO', 'iso'), ('Source-Style', 'source_style'),
                     ('Ctemp-Tag', 'ctemp_tag'), ('Orientation', 'orientation'), ('Output-Width', 'out_w'),
                     ('Output-Height', 'out_h'), ('Camera-Model', 'camera_model'),
-                    ('Requires-Conversion', 'requires_conversion'), ('Source-Kind', 'source_kind'),
+                    ('Requires-Conversion', 'requires_conversion'), ('Source-Kind', 'source_kind'), ('Source-Camera', 'source_header'),
                     ('As-Shot-Wb', 'as_shot_wb_header'), ('As-Shot-Kelvin', 'as_shot_kelvin_header'),
                     ('As-Shot-Dbb', 'as_shot_dbb_header'), ('Wb-Anchors', 'wb_anchors_header')])
             case ['style', style_id, 'pack']:
@@ -616,6 +688,10 @@ class _Handler(BaseHTTPRequestHandler):
                                               record_undo=data.get('record_undo', False))
             case 'POST', ['queue', 'recipes', 'undo']:
                 return session.undo_recipes()
+            case 'POST', ['history', 'undo']:
+                return session.undo_history()
+            case 'POST', ['history', 'redo']:
+                return session.redo_history()
             case 'POST', ['queue', 'apply-preset']:
                 return session.apply_preset(data.get('photo_ids'), data.get('preset_id'), scope=data.get('scope', 'look'))
             case 'POST', ['luts', 'import']:

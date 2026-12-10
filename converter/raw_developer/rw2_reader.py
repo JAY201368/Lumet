@@ -21,7 +21,10 @@ def read_rw2_metadata(source: Path, *, registry=None, home=None) -> dict:
     metadata = inspect(source)
     entries = metadata['root_ifd']
     tags = {int(name.split()[0], 16): v['value'] for name, v in entries.items() if v}
-    profile = registry.get(tags.get(0x110))
+    model = tags.get(0x110)
+    if not isinstance(model, str) or not registry.has(model):
+        raise ValueError(f'不支持的松下机身：{model or "未知机型"}')
+    profile = registry.get(model)
     if tags.get(15) != profile.pixel_max:
         raise ValueError(f'Unexpected RAW sampling maximum for {profile.model_id}')
     command = exiftool_command(home) + [

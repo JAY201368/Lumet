@@ -16,7 +16,7 @@ class NikonZfAdapter(SourceCameraAdapter):
     default_lens_name = 'Nikon lens'
 
     def matches_metadata(self, exif):
-        return exif.get('Model', '').strip() in ('NIKON Z f', 'NIKON Zf')
+        return isinstance(exif.get('Model'), str) and exif['Model'].strip() in ('NIKON Z f', 'NIKON Zf')
 
     def read_metadata(self, path, *, home):
         fields = ('Make Model ISO Orientation ExposureTime ExposureProgram FNumber FocalLength '
@@ -28,12 +28,11 @@ class NikonZfAdapter(SourceCameraAdapter):
         if result.returncode:
             raise ValueError('无法读取拍摄信息：' + result.stderr.strip())
         exif = json.loads(result.stdout)[0]
-        if not self.matches_metadata(exif):
-            raise ValueError('目前仅支持 Nikon Zf 的 NEF 文件')
         iso = exif.get('ISO')
-        if not isinstance(iso, (int, float)) or not math.isfinite(iso) or not 1 <= iso <= 1000000:
-            raise ValueError('NEF 中没有有效的 ISO 信息')
-        exif['ISO'] = int(iso)
+        if isinstance(iso, (int, float)) and math.isfinite(iso) and 1 <= iso <= 1000000:
+            exif['ISO'] = int(iso)
+        else:
+            exif['ISO'] = None
         if exif.get('Orientation') not in range(1, 9):
             exif['Orientation'] = 1
         return exif
@@ -83,6 +82,8 @@ class NikonZfAdapter(SourceCameraAdapter):
                             SensorCrop(ix + 2*((aw-ow)//4), iy + 2*((ah-oh)//4), ow, oh))
 
     def format_exif_summary(self, exif, path):
+        if exif.get('ISO') is None:
+            raise ValueError('NEF 中没有有效的 ISO 信息')
         seconds = exif.get('ExposureTime')
         shutter = None
         if seconds and seconds > 0:

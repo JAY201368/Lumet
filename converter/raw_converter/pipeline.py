@@ -43,18 +43,33 @@ def probe_source(source, *, registry=None, home=None) -> tuple[SourceCameraAdapt
     registry = registry or default_registry(home)
     source = _source_path(source, registry)
     # Cameras sharing an extension may use different metadata readers.
-    error = None
+    model_error = read_error = None
     for reader in registry.sources_for_extension(source.suffix):
         try:
             exif = reader.read_metadata(source, home=home)
+        except ValueError as exc:
+            read_error = exc
+            continue
+        try:
             adapter = registry.match_source(source, exif)
         except ValueError as exc:
-            error = exc
+            if exif.get('Model') or model_error is None:
+                model_error = exc
             continue
         if adapter is not reader:
             exif = adapter.read_metadata(source, home=home)
+            adapter = registry.match_source(source, exif)
         return adapter, exif, adapter.format_exif_summary(exif, source)
-    raise error
+    raise model_error or read_error
+
+
+def probe_source_as(source, source_id, *, registry=None, home=None) -> tuple[SourceCameraAdapter, dict, PhotoExifSummary]:
+    home = Path(home or HOME)
+    registry = registry or default_registry(home)
+    source = _source_path(source, registry)
+    adapter = registry.get_source(source_id)
+    exif = adapter.read_metadata(source, home=home)
+    return adapter, exif, adapter.format_exif_summary(exif, source)
 
 
 @dataclass
@@ -78,6 +93,7 @@ class _Conversion:
         return dict(self.plan.audit_fields, schema=CONVERSION_SIDECAR_SCHEMA, converter=CONVERTER_NAME,
                     version=VERSION, source=str(self.source), source_sha256=self.source_hash,
                     source_camera=self.adapter.source_id, target_model=self.writer.spec.model_id,
+                    source_camera_overridden=options.source_camera is not None and not self.adapter.matches_metadata(self.exif),
                     pair_id=self.pair.pair_id, pair_tier=self.pair.tier, strategy=self.pair.strategy_id,
                     source_metadata=self.exif,
                     profile_mode=options.mode, ctemp_position=self.plan.ctemp_position,
@@ -107,6 +123,8 @@ def _prepare(source, options, registry, home, status, output_dir=None):
     if options.lens_policy not in ('neutral', 'template'):
         raise ValueError('无效的转换选项')
     candidates = registry.sources_for_extension(source.suffix)
+    if options.source_camera is not None:
+        candidates = [registry.get_source(options.source_camera)]
     selection = _select_mapping(registry, candidates[0], options) if len(candidates) == 1 else None
     status('读取 NEF 与拍摄信息' if source.suffix.lower() == '.nef' else '读取 RAW 与拍摄信息')
     source_hash = sha(source)
@@ -115,7 +133,10 @@ def _prepare(source, options, registry, home, status, output_dir=None):
         if shutil.disk_usage(output_dir).free < 400*1024**2:
             raise ValueError('输出磁盘剩余空间不足 400 MB')
     with ThreadPoolExecutor(max_workers=1) as pool:
-        job = pool.submit(probe_source, source, registry=registry, home=home)
+        if options.source_camera is None:
+            job = pool.submit(probe_source, source, registry=registry, home=home)
+        else:
+            job = pool.submit(probe_source_as, source, options.source_camera, registry=registry, home=home)
         with rawpy.imread(str(source)) as raw:
             # Materialize while the metadata reader is running and LibRaw owns the buffer.
             mosaic = raw.raw_image_visible.copy()
@@ -186,7 +207,7 @@ def publish(tmp, output_dir, stem, report, short_name='S5M2'):
             raise ValueError('无法安全保存输出，请选择支持硬链接的本地磁盘文件夹（Windows 建议使用 NTFS）。') from exc
         try:
             report.update(output=str(out), output_sha256=output_hash)
-            with tempfile.TemporaryDirectory(dir=output_dir, prefix='.zf2lumix-audit-') as directory:
+            with tempfile.TemporaryDirectory(dir=output_dir, prefix='.lumet-audit-') as directory:
                 draft = Path(directory)/'audit.json'
                 draft.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
                 os.link(draft, sidecar)
@@ -208,7 +229,7 @@ def convert_to_rw2(source, output_dir, options=None, *, registry=None, status=la
     c = _prepare(source, options, registry, home, status, output_dir=outdir)
     writer, plan, crop = c.writer, c.plan, c.geometry.output_crop
     wb = plan.target_wb_levels
-    with tempfile.TemporaryDirectory(prefix='.zf2lumix-', dir=outdir) as directory:
+    with tempfile.TemporaryDirectory(prefix='.lumet-', dir=outdir) as directory:
         work_dir = Path(directory)
         shell = writer.load_template(c.template_id)
         prefix, app = shell.prefix, shell.exif_app

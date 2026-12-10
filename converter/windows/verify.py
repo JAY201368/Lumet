@@ -12,7 +12,7 @@ def main():
     parser.add_argument('--app', type=Path, required=True)
     parser.add_argument('--sample', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='Zf2Lumix Windows 中文 ') as td:
+    with tempfile.TemporaryDirectory(prefix='Lumet Windows 中文 ') as td:
         td = Path(td)
         folder = td/'移动后的应用'
         shutil.copytree(args.app.resolve().parent, folder)

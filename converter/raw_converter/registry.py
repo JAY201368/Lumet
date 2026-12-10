@@ -44,7 +44,16 @@ class ConverterRegistry:
         for adapter in self.sources_for_extension(Path(path).suffix):
             if adapter.matches_metadata(exif):
                 return adapter
-        raise ValueError(f'Unsupported source camera {exif.get("Model")!r}')
+        model = exif.get('Model')
+        if isinstance(model, str) and model.strip():
+            raise ValueError(f'不支持的源相机机型：{model.strip()}（当前未注册该机型的转换配置）')
+        raise ValueError('无法从 EXIF 识别源相机机型，当前不支持此 RAW 文件')
+
+    def get_source(self, source_id: str) -> SourceCameraAdapter:
+        try:
+            return self.sources[source_id]
+        except KeyError as exc:
+            raise ValueError(f'Unknown source camera {source_id!r}') from exc
 
     def get_target(self, model_id):
         try:

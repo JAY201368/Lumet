@@ -76,60 +76,79 @@ class PhotoWorkflow:
                     developer_models={p.model_id: dict(self.bundle_status(p.model_id), wb_calibration=p.wb_calibration_data())
                                       for p in self.developer_registry.list_models()})
 
-    def _inspect_source(self, key):
-        adapter, _, summary = raw_converter.probe_source(key[0], registry=self.converter_registry, home=self.home)
+    def _inspect_source(self, key, source_camera=None):
+        args = dict(registry=self.converter_registry, home=self.home)
+        if source_camera is None:
+            adapter, _, summary = raw_converter.probe_source(key[0], **args)
+        else:
+            adapter, _, summary = raw_converter.probe_source_as(key[0], source_camera, **args)
         return dict(summary.as_dict(), source_camera=adapter.source_id)
 
-    def inspect_photo_meta(self, source, *, target_model=None):
+    def inspect_photo_meta(self, source, *, source_camera=None, target_model=None):
         kind = self.classify_path(source)
         if kind == 'native_lumix':
-            return dict(self.preview.inspect_rw2_meta(source), requires_conversion=False)
+            try:
+                meta = self.preview.inspect_rw2_meta(source)
+            except (KeyError, TypeError, IndexError) as exc:
+                raise ValueError('RW2 拍摄信息损坏或缺失') from exc
+            if not self.developer_registry.has(meta['camera_model']):
+                raise ValueError(f'不支持的松下机身：{meta["camera_model"]}')
+            return dict(meta, source_camera=None, requires_conversion=False)
         if kind == 'unsupported':
             raise ValueError('Unsupported RAW extension')
         with self._lock:
-            return dict(self._probe(_file_key(source)), requires_conversion=True,
+            return dict(self._probe(_file_key(source), source_camera), requires_conversion=True,
                         camera_model=target_model or self.default_target_model())
 
-    def _preview_source(self, key, target, profile, size):
+    def _preview_source(self, key, source_camera, target, profile, size):
+        options = ConversionOptions(source_camera=source_camera, target_model=target, mode=profile)
         try:
-            frame = raw_converter.convert_to_frame(key[0], ConversionOptions(target_model=target, mode=profile),
-                                                   region='active_crop', registry=self.converter_registry, home=self.home)
+            frame = raw_converter.convert_to_frame(key[0], options, region='active_crop',
+                                                   registry=self.converter_registry, home=self.home)
         except LibRawError as exc:
             raise ValueError(f'Cannot decode RAW file {key[0].name}: {exc}') from exc
         meta, data = self.preview.preview_from_frame(frame, size=size)
+        audit = frame.provenance or {}
         return dict(meta, profile=profile, requires_conversion=True, target_model=target,
-                    source_camera=(frame.provenance or {}).get('source_camera')), data
+                    source_camera=audit.get('source_camera'), source_camera_overridden=audit.get('source_camera_overridden'),
+                    pair_tier=audit.get('pair_tier'),
+                    strategy=audit.get('strategy'), calibration_quality=audit.get('calibration_quality', audit.get('calibration_tier')),
+                    source_pcs_origin=audit.get('source_pcs_origin'), target_pcs_origin=audit.get('target_pcs_origin')), data
 
-    def preview_base(self, source, *, target_model=None, profile='auto', size='full'):
+    def preview_base(self, source, *, source_camera=None, target_model=None, profile='auto', size='full'):
         if size not in ('full', 'thumb'):
             raise ValueError('Unknown preview size')
         kind = self.classify_path(source)
         if kind == 'native_lumix':
             meta, data = self.preview.preview_rw2(source, size=size)
-            return dict(meta, profile='auto', requires_conversion=False), data
+            return dict(meta, profile='auto', source_camera=None, requires_conversion=False), data
         if kind == 'unsupported':
             raise ValueError('Unsupported RAW extension')
         target = target_model or self.default_target_model()
-        self._validate_conversion(source, target, profile)
+        self._validate_conversion(source, target, profile, source_camera)
         with self._lock:
             cache = self._full if size == 'full' else self._thumb
-            meta, data = cache(_file_key(source), target, profile, size)
+            meta, data = cache(_file_key(source), source_camera, target, profile, size)
             return deepcopy(meta), data
 
     def style_pack(self, style_id, *, camera_model=None, iso=800, source_style=1):
         return self.preview.style_pack(style_id, camera_model=camera_model, iso=iso, source_style=source_style)
 
-    def _validate_conversion(self, source, target, profile):
+    def _validate_conversion(self, source, target, profile, source_camera=None):
         reg = self.converter_registry
         reg.get_target(target)
-        sources = reg.sources_for_extension(Path(source).suffix)
-        pairs = [p for s in sources for p in reg.pairs_for_source(s.source_id) if p.target_model_id == target]
+        if source_camera is not None:
+            reg.get_source(source_camera)
+            pairs = [reg.get_pair(source_camera, target)]
+        else:
+            sources = reg.sources_for_extension(Path(source).suffix)
+            pairs = [p for s in sources for p in reg.pairs_for_source(s.source_id) if p.target_model_id == target]
         if not pairs:
             raise ValueError(f'No conversion pair for {Path(source).suffix} → {target}')
         if not any(m.id == profile for p in pairs for m in reg.mappers[p.strategy_id].supported_modes):
             raise ValueError(f'Unknown conversion profile: {profile}')
 
-    def process_file(self, source, output_directory, options=None, *, target_model=None, profile='auto',
+    def process_file(self, source, output_directory, options=None, *, source_camera=None, target_model=None, profile='auto',
                      progress=None, output_mode='rw2_and_jpg', collision='error'):
         source = Path(source).expanduser().resolve()
         directory = Path(output_directory).expanduser().absolute()
@@ -144,7 +163,7 @@ class PhotoWorkflow:
         if kind == 'unsupported':
             raise ValueError('Unsupported RAW extension')
         if kind == 'convertible':
-            self._validate_conversion(source, target, profile)
+            self._validate_conversion(source, target, profile, source_camera)
         else:
             if target_model:
                 self.developer_registry.get(target_model)
@@ -170,7 +189,7 @@ class PhotoWorkflow:
             return dict(result, output_mode=output_mode, jpg_output=result['output'],
                         rw2_output=str(source) if output_mode == 'rw2_and_jpg' else None)
 
-        conv_opts = ConversionOptions(target_model=target, mode=profile, lens_policy='neutral', include_previews=True)
+        conv_opts = ConversionOptions(source_camera=source_camera, target_model=target, mode=profile)
         def convert_notify(stage):
             if stage != '完成' or output_mode == 'rw2_only':
                 notify(stage)

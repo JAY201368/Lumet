@@ -9,5 +9,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Done: dist\Zf2Lumix-Windows-x64.zip
+echo Done: dist\Lumet-Windows-x64.zip
 pause

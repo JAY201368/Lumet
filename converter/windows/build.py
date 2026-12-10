@@ -50,7 +50,7 @@ def main():
     if not exif.is_file() or not (ROOT/'vendor/exiftool_files').is_dir():
         url = 'https://downloads.sourceforge.net/project/exiftool/exiftool-13.59_64.zip'
         print('Downloading official ExifTool 13.59 x64...', flush=True)
-        with tempfile.TemporaryDirectory(prefix='zf2lumix-exiftool-') as td:
+        with tempfile.TemporaryDirectory(prefix='lumet-exiftool-') as td:
             archive = Path(td)/'exiftool.zip'
             with urllib.request.urlopen(url, timeout=120) as response, archive.open('wb') as target:
                 shutil.copyfileobj(response, target)
@@ -71,17 +71,17 @@ def main():
     run('cl.exe', '/nologo', '/std:c++17', '/O2', '/EHsc', '/MT',
         '/DUNICODE', '/D_UNICODE', 'encode_pana8.cpp', '/Fe:encode_pana8.exe')
     run(python, '-m', 'unittest', 'discover', '-s', 'tests', '-v')
-    run(python, '-m', 'PyInstaller', '--clean', '--noconfirm', 'Zf2Lumix-windows.spec')
+    run(python, '-m', 'PyInstaller', '--clean', '--noconfirm', 'Lumet-windows.spec')
     # Test the packaged runtime, helpers, Tk startup and conversion after relocation.
-    run(python, 'windows/verify.py', '--app', 'dist/Zf2Lumix/Zf2Lumix.exe',
+    run(python, 'windows/verify.py', '--app', 'dist/Lumet/Lumet.exe',
         *(['--sample', args.sample.resolve()] if args.sample else []))
-    app = ROOT / 'dist/Zf2Lumix'
+    app = ROOT / 'dist/Lumet'
     shutil.copy2(ROOT/'WINDOWS.md', app/'WINDOWS.md')
     manifest = {str(p.relative_to(app)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(app.rglob('*')) if p.is_file()}
     (app/'SHA256.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
-    shutil.make_archive(str(ROOT/'dist/Zf2Lumix-Windows-x64'), 'zip', ROOT/'dist', 'Zf2Lumix')
-    print('Built: dist/Zf2Lumix-Windows-x64.zip')
+    shutil.make_archive(str(ROOT/'dist/Lumet-Windows-x64'), 'zip', ROOT/'dist', 'Lumet')
+    print('Built: dist/Lumet-Windows-x64.zip')
     if not args.sample:
         print('No NEF supplied: Windows full conversion remains unverified. Rebuild with --sample path.NEF.')
 

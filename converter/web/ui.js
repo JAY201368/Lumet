@@ -6,13 +6,14 @@ export function element(tag, className, text) {
     return el;
 }
 const paths = {
+    camera:'M2 6h4l1.5-2.5h5L14 6h4v10H2z M13 10.5a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
     single:'M2 4h16v12H2z M5 13l3-4 3 3 2-2 3 3',grid:'M2 3h6v6H2z M12 3h6v6h-6z M2 12h6v5H2z M12 12h6v5h-6z',
     import:'M10 2v9m-3-3 3 3 3-3 M3 10v6h14v-6',folder:'M2 5h6l2 2h8v9H2z',
     layers:'m2 7 8-4 8 4-8 4z M2 10l8 4 8-4 M2 13l8 4 8-4',
     compare:'M1.5 10s3-5.5 8.5-5.5 8.5 5.5 8.5 5.5-3 5.5-8.5 5.5S1.5 10 1.5 10z M12.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z',
     split:'M2 4h16v12H2z M10 2v16',minus:'M4 10h12',plus:'M4 10h12 M10 4v12',
     info:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0z M10 9v5 M10 6v.2',chevron:'m5 12 5-5 5 5',
-    preset:'M3 3h14v14H3z M6 7h8 M6 10h5 M6 13h7',aperture:'m10 2 7 4v8l-7 4-7-4V6z M10 2l5 9 M17 6H8 M17 14l-5-8 M10 18l-5-8 M3 14h9 M3 6l5 8',
+    aperture:'m10 2 7 4v8l-7 4-7-4V6z M10 2l5 9 M17 6H8 M17 14l-5-8 M10 18l-5-8 M3 14h9 M3 6l5 8',
     sliders:'M3 5h5m3 0h6 M3 10h9m3 0h2 M3 15h2m3 0h9 M8 3v4m4 1v4m-6 1v4',
     export:'M10 13V2m-4 4 4-4 4 4 M3 11v6h14v-6',external:'M10 3h7v7m0-7-9 9 M7 4H3v13h13v-4',
     back:'m9 4-6 6 6 6 M3 10h14',close:'m5 5 10 10 M15 5 5 15',
@@ -92,3 +93,17 @@ export function notice(message) {
 export const signed = n => (n>0?'+':'')+n;
 export const frameNumber = n => String(n+1).padStart(2,'0');
 export const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
+export function lutSelectionPatch(slotKey, lut, recipe, luts, bundle) {
+    const patch = {[slotKey+'_id']: lut?.id ?? null};
+    if (!bundle?.available || !lut) return patch;
+    const styleFor = item => bundle.styles?.find(s => s.id === item?.default_style) || null;
+    const newStyle = styleFor(lut);
+    if (!newStyle) return patch;
+    const otherSlot = slotKey === 'lut1' ? 'lut2' : 'lut1';
+    const otherLut = recipe?.[otherSlot+'_enabled'] !== false
+        ? luts?.find(item => item.id === recipe?.[otherSlot+'_id']) || null
+        : null;
+    const otherStyle = styleFor(otherLut);
+    patch.photo_style = (otherStyle && otherStyle.id !== 'standard' ? otherStyle : newStyle).id;
+    return patch;
+}

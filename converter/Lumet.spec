@@ -63,7 +63,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='Zf2Lumix',
+    name='Lumet',
     argv_emulation=True,
     debug=False,
     bootloader_ignore_signals=False,
@@ -74,12 +74,12 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='Zf2Lumix')
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='Lumet')
 app = BUNDLE(
     coll,
-    name='Zf2Lumix.app',
+    name='Lumet.app',
     icon=str(p / 'assets/icon.icns'),
-    bundle_identifier='local.jay.zf2lumix',
+    bundle_identifier='local.jay.lumet',
     info_plist={
         'CFBundleShortVersionString': '1.0.1',
         'CFBundleVersion': '3',
@@ -87,11 +87,11 @@ app = BUNDLE(
         'LSMinimumSystemVersion': '13.0',
         'ATSApplicationFontsPath': 'assets/fonts',
         'CFBundleDocumentTypes': [{
-            'CFBundleTypeName': 'Zf2Lumix Studio files',
+            'CFBundleTypeName': 'Lumet Studio files',
             'CFBundleTypeRole': 'Viewer',
             'LSHandlerRank': 'Alternate',
             'CFBundleTypeExtensions': ['nef', 'NEF', 'rw2', 'RW2', 'cube', 'CUBE'],
         }],
-        'NSHumanReadableCopyright': 'Zf2Lumix — local conversion utility',
+        'NSHumanReadableCopyright': 'Lumet — local RAW conversion and development studio',
     },
 )

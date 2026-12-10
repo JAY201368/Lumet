@@ -55,11 +55,11 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='Zf2Lumix',
+    name='Lumet',
     debug=False,
     strip=False,
     upx=False,
     console=False,
     icon=str(p / 'assets/icon.ico'),
 )
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='Zf2Lumix')
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='Lumet')

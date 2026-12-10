@@ -12,7 +12,7 @@ from workflow import PhotoWorkflow
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description='Zf2Lumix Studio')
+    parser = argparse.ArgumentParser(description='Lumet Studio')
     parser.add_argument('paths', nargs='*')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--browser', action='store_true')
@@ -54,7 +54,7 @@ class StudioNativeAPI:
         return [resolve_bundle(p) for p in self._pick(types=('Application (*.app)',))]
 
 
-def route_drop(session, paths, lut_zone=False):
+def _drop_paths(paths, lut_zone):
     photos, luts = [], []
     for value in paths:
         path = Path(value)
@@ -62,6 +62,11 @@ def route_drop(session, paths, lut_zone=False):
             luts.append(str(path))
         else:
             photos.append(str(path))
+    return photos, luts
+
+
+def route_drop(session, paths, lut_zone=False):
+    photos, luts = _drop_paths(paths, lut_zone)
     payload = {}
     if luts:
         payload['luts'] = session.store.import_luts(luts)
@@ -75,6 +80,19 @@ def dropped_paths(event):
             if f.get('pywebviewFullPath')]
 
 
+def _shortcut_command(key, flags, *, cmd_flag, shift_flag, modifier_mask):
+    key = (key or '').lower()
+    masked = flags & modifier_mask
+    if masked == cmd_flag:
+        if key == 'a':
+            return 'a', False, 'selectAll'
+        if key == 'z':
+            return 'z', False, 'undo'
+    if key == 'z' and masked == (cmd_flag | shift_flag):
+        return 'z', True, 'redo'
+    return None
+
+
 def _install_edit_shortcuts(window):
     # Cocoa consumes Command-A in its Edit menu and Command-Z in WebKitHost.
     # Let the focused DOM control handle the shortcut before native text editing.
@@ -85,17 +103,20 @@ def _install_edit_shortcuts(window):
                  NSEventModifierFlagOption | NSEventModifierFlagShift)
 
     def handle(event):
-        key = event.charactersIgnoringModifiers()
-        if (event.window() != window.native or key not in ('a', 'z')
-                or event.modifierFlags() & modifiers != NSEventModifierFlagCommand):
+        if event.window() != window.native:
+            return event
+        shortcut = _shortcut_command(event.charactersIgnoringModifiers(), event.modifierFlags(),
+                                     cmd_flag=NSEventModifierFlagCommand, shift_flag=NSEventModifierFlagShift,
+                                     modifier_mask=modifiers)
+        if shortcut is None:
             return event
         view = window.native.contentView()
         if not hasattr(view, 'evaluateJavaScript_completionHandler_'):
             return event
-        command = 'selectAll' if key == 'a' else 'undo'
+        key, shifted, command = shortcut
         script = f"""
-            if (document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{
-                key:'{key}', metaKey:true, bubbles:true, cancelable:true,
+            if ((document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', {{
+                key:'{key}', metaKey:true, shiftKey:{str(shifted).lower()}, bubbles:true, cancelable:true,
                 repeat:{'true' if event.isARepeat() else 'false'}
             }}))) document.execCommand('{command}');
         """
@@ -112,12 +133,17 @@ def _native_window(url, session, debug, initial):
     from AppKit import NSEvent
 
     bridge = StudioNativeAPI(extensions=session.workflow.supported_extensions())
-    window = webview.create_window('Zf2Lumix Studio', url, js_api=bridge, width=1400, height=900,
+    window = webview.create_window('Lumet Studio', url, js_api=bridge, width=1400, height=900,
                                    min_size=(926, 620), background_color='#121212')
     bridge._window = window
 
     def deliver(payload):
-        window.evaluate_js(f'window.__studioNativeDrop({json.dumps(payload, ensure_ascii=True)})')
+        window.evaluate_js(f"""
+            (payload => {{
+                if (window.__studioNativeDrop) window.__studioNativeDrop(payload);
+                else (window.__studioPendingDrops ??= []).push(payload);
+            }})({json.dumps(payload, ensure_ascii=True)})
+        """)
 
     def on_drop(event):
         try:
@@ -127,7 +153,8 @@ def _native_window(url, session, debug, initial):
             paths = dropped_paths(event)
             if not paths:
                 raise ValueError('未能读取拖入文件的路径，请使用导入按钮。')
-            deliver(route_drop(session, paths, lut_zone))
+            photos, luts = _drop_paths(paths, lut_zone)
+            deliver({'paths': {'photo_files': photos, 'lut_files': luts}})
         except Exception as exc:
             deliver({'error': str(exc)})
 

@@ -1,7 +1,15 @@
-# Retro application icon
+# Lumet identity
 
-Generated with the built-in image generation tool on 2026-10-19. Transparent original artwork: `icon.png`. Run `python3 build_icons.py` from the converter directory to package `icon.icns` and `icon.ico` using Pillow. Both existing application specifications consume these assets.
+The Lumet mark is a folded path of light forming an L. A cool leading plane suggests sensor data; the warm diamond is the light captured and shaped in the photographic workbench. The simple, open geometry remains recognizable at small sizes.
 
-## Final generation prompt
+The mark uses sea glass `#6bd8ce`, warm ivory `#f4f0df`, and amber `#ffb879`. The desktop icon places it on a subtly shaded deep slate rounded square with transparent outer corners. The standalone SVG uses the same geometry and colors on a transparent background for the Studio header and browser favicon.
 
-Use case: stylized-concept. Asset type: production macOS desktop application icon, one square 1024x1024 RGBA image with a truly transparent background. Primary request: a beautifully crafted retro skeuomorphic icon for a Nikon NEF to Lumix RAW photo converter whose interface is a reddish warm maple wooden cabinet surrounding a dark olive-gray metal control panel, cream metal mechanical camera self-timer lever with tiny red tip, and recessed dark green dot-matrix LCD. Make a single tactile rounded-square miniature photo-processing console: thick reddish maple wooden outer cabinet with softly rounded corners and subtle chamfered edges, inset dark olive metal face plate and four tiny slotted screws, a prominent realistically modeled brushed silver circular camera dial / self-timer lever toward the lower left, one small recessed luminous pale-green LCD toward upper right displaying exactly 'Zf' and a tiny right arrow (no other text), and a short black photographic film strip with cream perforations nestled across the lower right. Clear simple bold silhouette, restrained number of objects, highly legible at 32px. The icon should look like a fine vintage 1980s photographic instrument, sophisticated and functional, not a toy. Orthographic nearly front-on view with only a little visible thickness at bottom/right. Soft top-left studio lighting, rich sculpted bevels, realistic wood grain, delicate brushed-metal texture, natural ambient occlusion, raised dial with visible highlights and cast shadow. Color palette: maple brown #a67458, charcoal olive #3e4741, cream silver #dedbcb, deep green glass #152d24, pale green LCD #b3d59a, small muted red accent. Keep the entire icon within the canvas with even ~7% transparent margin and only a tight subtle shadow. No surrounding scene, no desktop, no separate background square, no excessive glossy shine, no modern flat vector shapes, no gradients replacing material texture, no brand logos, no extra writing. Deliver only the single finished app icon.
+From the repository root, regenerate the master and SVG, package macOS and Windows icons, and update the documentation copy:
+
+```sh
+python3 converter/assets/generate_logo.py
+python3 converter/build_icons.py
+cp converter/assets/icon.png docs/assets/icon.png
+```
+
+Both Python commands require Pillow. Outputs are `converter/assets/icon.png`, `icon.icns`, `icon.ico`, `converter/web/lumet-mark.svg`, and the byte-identical `docs/assets/icon.png`.

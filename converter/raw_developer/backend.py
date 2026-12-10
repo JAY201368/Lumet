@@ -118,7 +118,7 @@ class Developer:
     def __init__(self, bundle=None, *, cache=None, registry=None):
         self.registry = registry or default_model_registry()
         self.bundle = DEFAULT_BUNDLE if bundle is None or not str(bundle).strip() else Path(bundle).expanduser()
-        self.cache = Path(cache) if cache else Path.home() / 'Library/Caches/Zf2Lumix/raw-developer'
+        self.cache = Path(cache) if cache else Path.home() / 'Library/Caches/Lumet/raw-developer'
 
     def models(self):
         return [dict(model_id=p.model_id, display_name=p.display_name) for p in self.registry.list_models()]
@@ -194,7 +194,7 @@ class Developer:
             raise ValueError('Invalid RAW mosaic or crop')
         if not meta.lens.correction_allowed or not profile.lens_correction_supported:
             options = replace(options, lens_correction=False)
-        with tempfile.TemporaryDirectory(prefix='zf2lumix-render-') as directory:
+        with tempfile.TemporaryDirectory(prefix='lumet-render-') as directory:
             root = Path(directory)
             np.maximum(frame.mosaic.astype(np.int32) - int(meta.black_level), 0).astype('<u2').tofile(root / 'input')
             result = self._render_pipeline(root, meta, profile, destination, options, collision, progress or (lambda _: None))

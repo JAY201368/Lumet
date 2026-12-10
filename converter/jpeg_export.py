@@ -60,7 +60,7 @@ def export_jpeg(rgb, destination, *, pixel_max=255, orientation=1, quality=95):
     profile = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(prefix='.zf2lumix-jpeg-', suffix='.tmp', dir=destination.parent, delete=False) as stream:
+        with tempfile.NamedTemporaryFile(prefix='.lumet-jpeg-', suffix='.tmp', dir=destination.parent, delete=False) as stream:
             temporary = Path(stream.name)
             image.save(stream, format='JPEG', quality=quality, subsampling=0,
                        icc_profile=profile, exif=exif)

@@ -1,12 +1,12 @@
-"""Desktop and CLI entrypoint for Zf2Lumix Studio."""
+"""Desktop and CLI entrypoint for Lumet Studio."""
 import sys
 
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == '--self-test':
+    if sys.argv[1:2] == ['--self-test'] and len(sys.argv) <= 3:
         from diagnostics import self_test
-        return self_test(sys.argv[2])
+        return self_test(*sys.argv[2:])
     if '--cli' in sys.argv:
         from raw_converter.__main__ import cli
         return cli(sys.argv[sys.argv.index('--cli') + 1:])
