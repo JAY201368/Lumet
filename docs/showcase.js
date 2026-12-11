@@ -19,6 +19,21 @@ const VIEWS = {
   },
 };
 
+const COMPARISONS = {
+  "nikon-lut": {
+    src: "assets/compare-nikon-lut.webp",
+    alt: "尼康 Zf 机内直出 JPG 直接套用同款 Ektar100 Plady 的山谷村落",
+    label: "尼康 JPG 直接套同款 LUT",
+    note: "同一次曝光，均套用 Ektar100 Plady。右侧直接套用松下 LUT 后高光泛白、色相偏移，左侧先转换为松下 RAW，再以自然格调显影，保留更多高光层次。",
+  },
+  nikon: {
+    src: "assets/compare-nikon.webp",
+    alt: "尼康 Zf 机内直出的山谷村落",
+    label: "尼康 Zf 直出 JPG",
+    note: "同一次曝光的两张成片。左侧由 Lumet 从 NEF 转松下 RAW，以自然格调显影并套用 Ektar100 Plady。右侧为未套 LUT 的尼康 Zf 机内直出 JPG。",
+  },
+};
+
 function initStudioViews() {
   const group = document.querySelector("#view-switch");
   const buttons = [...group.querySelectorAll("button")];
@@ -86,6 +101,12 @@ function initPipeline() {
 function initComparison() {
   const frame = document.querySelector("#comparison-frame");
   const divider = document.querySelector("#comparison-divider");
+  const group = document.querySelector("#comparison-switch");
+  const buttons = [...group.querySelectorAll("button")];
+  const rightImg = document.querySelector("#comparison-right-img");
+  const rightCaption = document.querySelector("#comparison-right-caption");
+  const meta = document.querySelector("#comparison-meta");
+  let requestedCompare;
 
   function updateSplit() {
     const value = `${divider.value}%`;
@@ -93,11 +114,37 @@ function initComparison() {
     divider.setAttribute("aria-valuetext", value);
   }
 
+  for (const button of buttons) {
+    button.addEventListener("click", async () => {
+      const comparison = COMPARISONS[button.dataset.compare];
+      const image = new Image();
+      requestedCompare = image;
+      image.src = comparison.src;
+
+      try {
+        await image.decode();
+      } catch {
+        if (requestedCompare === image) meta.textContent = "对照图加载失败，请重试。";
+        return;
+      }
+      if (requestedCompare !== image) return;
+
+      rightImg.src = comparison.src;
+      rightImg.alt = comparison.alt;
+      rightCaption.textContent = comparison.label;
+      meta.textContent = comparison.note;
+      for (const option of buttons) {
+        option.setAttribute("aria-pressed", String(option === button));
+      }
+    });
+  }
+
   divider.addEventListener("input", updateSplit);
   updateSplit();
   document.querySelector("#comparison-grip").hidden = false;
   document.querySelector("#comparison-hint").hidden = false;
   divider.hidden = false;
+  group.hidden = false;
 }
 
 initStudioViews();

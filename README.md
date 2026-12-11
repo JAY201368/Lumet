@@ -21,11 +21,15 @@ Lumet Studio 2.0.0 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 
 ![Lumet Studio 单图暗房实机截图，使用自然格调和 Ektar100 Plady 调整 Nikon Zf NEF](docs/assets/studio-grading.webp)
 
-同一次曝光的两张成片。Lumet 从 NEF 显影，采用自然格调和 Ektar100 Plady。右侧为尼康 Zf 机内直出 JPG。
+## 为什么要先转松下 RAW 再套 LUT
 
-| Lumet 导出 | 尼康 Zf 直出 JPG |
-| --- | --- |
-| ![Lumet 从 NEF 显影并调色后的山谷村落](docs/assets/compare-lumet.webp) | ![尼康 Zf 机内直出的山谷村落](docs/assets/compare-nikon.webp) |
+松下 LUT 依赖松下原生色彩科学和对应照片格调（Photo Style）的影调与色彩响应。其他品牌 RAW 经本品牌色彩流程显影，机内 JPG 则已固化本品牌的反差曲线与色彩渲染，两者直接套用松下 LUT 都会因传感器色彩响应、白平衡和前置曲线不匹配而明显偏离预期。Lumet 在 14 位线性 RAW 阶段将源相机数据校准为目标松下 RAW，也可通过 `LumixRawFrame` 直接送入显影，再应用目标机型的照片格调与 LUT，尽量还原该 LUT 在松下机身上的预期表现。
+
+| Lumet 导出（转松下 RAW + 自然格调 + 同款 LUT） | 尼康 JPG 直接套同款 LUT | 尼康 Zf 机内直出 JPG（未套 LUT） |
+| --- | --- | --- |
+| ![Lumet 从 NEF 转为松下 RAW、自然格调显影并套用 Ektar100 Plady 的山谷村落](docs/assets/compare-lumet.webp) | ![尼康 Zf 机内直出 JPG 直接套用同款 Ektar100 Plady 的山谷村落](docs/assets/compare-nikon-lut.webp) | ![尼康 Zf 机内直出的山谷村落](docs/assets/compare-nikon.webp) |
+
+三张图来自 Nikon Zf 的同一次曝光（`JAY_5390`），左图和中图使用同款 `Ektar100 Plady` LUT。中图高光泛白，天空和山林的色相偏移明显，左图保留了更多高光层次，右图为未套 LUT 的尼康直出参考。
 
 ## 完整管线
 

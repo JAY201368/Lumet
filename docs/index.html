@@ -20,6 +20,7 @@
   <header class="site-header wrap">
     <a class="brand" href="#main"><img src="assets/icon.png" width="28" height="28" alt="">Lumet</a>
     <nav aria-label="主导航">
+      <a href="#why-raw">为何转换</a>
       <a href="#pipeline">管线</a>
       <a href="#accuracy">原厂还原</a>
       <a href="#studio">Studio</a>
@@ -48,6 +49,38 @@
             <button type="button" data-view="lut-library" aria-pressed="false" aria-controls="studio-frame">33³ LUT 库</button>
           </div>
           <span class="capture-meta" id="studio-image-meta" role="status">Nikon Zf NEF · 自然格调 + Ektar100 Plady</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="section wrap" id="why-raw" aria-labelledby="comparison-title">
+      <h2 id="comparison-title">为什么要先转<span class="keep-together">松下 RAW</span> 再套 LUT</h2>
+      <p class="section-lead">松下 LUT 针对松下原生色彩科学和对应照片格调（Photo Style）的输出设计。其他品牌 RAW 的显影结果与机内 JPG 带有各自的色彩映射和反差曲线，直接套用会明显改变高光层次和色相。Lumet 先在 14 位线性 RAW 阶段校准到目标松下机型，再按目标照片格调显影并套用 LUT。</p>
+      <figure class="comparison">
+        <div class="comparison-frame" id="comparison-frame">
+          <div class="comparison-layer">
+            <img id="comparison-right-img" src="assets/compare-nikon-lut.webp" width="1500" height="1000" alt="尼康 Zf 机内直出 JPG 直接套用同款 Ektar100 Plady 的山谷村落" loading="lazy">
+          </div>
+          <div class="comparison-layer comparison-left">
+            <img src="assets/compare-lumet.webp" width="1500" height="1000" alt="Lumet 从 NEF 转松下 RAW、以自然格调显影并套用 Ektar100 Plady 的山谷村落" loading="lazy">
+          </div>
+          <span class="comparison-caption">Lumet 导出</span>
+          <span class="comparison-caption" id="comparison-right-caption">尼康 JPG 直接套同款 LUT</span>
+          <div class="comparison-line" aria-hidden="true"></div>
+          <div class="comparison-grip" aria-hidden="true" id="comparison-grip" hidden>
+            <svg viewBox="0 0 24 24"><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></svg>
+          </div>
+          <input type="range" id="comparison-divider" min="0" max="100" value="50" aria-label="Lumet 导出画面比例" aria-valuetext="50%" hidden>
+        </div>
+        <figcaption class="view-controls comparison-controls">
+          <div class="view-switch comparison-switch" id="comparison-switch" role="group" aria-label="切换右侧对照图" hidden>
+            <button type="button" data-compare="nikon-lut" aria-pressed="true" aria-controls="comparison-frame">尼康 JPG 直接套<span class="keep-together">同款 LUT</span></button>
+            <button type="button" data-compare="nikon" aria-pressed="false" aria-controls="comparison-frame">尼康 Zf 直出 JPG</button>
+          </div>
+          <div class="comparison-note">
+            <span id="comparison-meta" role="status">同一次曝光，均套用 Ektar100 Plady。右侧直接套用松下 LUT 后高光泛白、色相偏移，左侧先转换为松下 RAW，再以自然格调显影，保留更多高光层次。</span>
+            <span id="comparison-hint" hidden>拖动分割线或用方向键对照。</span>
+          </div>
         </figcaption>
       </figure>
     </section>
@@ -108,31 +141,6 @@
         <p>实测使用内置 Nikon Zf → Panasonic DC-S5M2 参考实现，检验非松下 RAW 经转换后逼近松下原厂显影与调色效果的精度。ΔE00 0.175–0.331 来自校准色卡的拟合检查。颜色映射可推广到任意场景是工作假设。全幅手机对照覆盖 ISO 800 的标准和自然样本，比较 Metal 导出与 LUMIX Lab 手机导出的解码 RGB 像素。</p>
         <p>原生 RW2 镜头结果取自 1536×1024 CPU 预览。Metal 写盘测试使用日光 ISO 800 原生 RW2，Metal 阶段由 7.18 s 降至 0.96 s，runner 峰值约 1.44 GiB。末级缓冲的 SHA-256 与 JPEG 解码像素均一致。</p>
       </details>
-    </section>
-
-    <section class="section wrap" aria-labelledby="comparison-title">
-      <h2 id="comparison-title">尼康直出与 Lumet 调色对照</h2>
-      <figure class="comparison">
-        <div class="comparison-frame" id="comparison-frame">
-          <div class="comparison-layer">
-            <img src="assets/compare-nikon.webp" width="1500" height="1000" alt="尼康 Zf 机内直出的山谷村落" loading="lazy">
-          </div>
-          <div class="comparison-layer comparison-left">
-            <img src="assets/compare-lumet.webp" width="1500" height="1000" alt="同一张山谷村落的 NEF 经 Lumet 调色导出" loading="lazy">
-          </div>
-          <span class="comparison-caption">Lumet 导出</span>
-          <span class="comparison-caption">尼康 Zf 直出 JPG</span>
-          <div class="comparison-line" aria-hidden="true"></div>
-          <div class="comparison-grip" aria-hidden="true" id="comparison-grip" hidden>
-            <svg viewBox="0 0 24 24"><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></svg>
-          </div>
-          <input type="range" id="comparison-divider" min="0" max="100" value="50" aria-label="Lumet 导出画面比例" aria-valuetext="50%" hidden>
-        </div>
-        <figcaption class="comparison-note">
-          <span>同一次曝光。Lumet 导出使用自然格调和 Ektar100 Plady。</span>
-          <span id="comparison-hint" hidden>拖动分割线或用方向键对照。</span>
-        </figcaption>
-      </figure>
     </section>
 
     <section class="section wrap" aria-labelledby="workflow-title">

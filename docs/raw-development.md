@@ -2,7 +2,7 @@
 
 `converter/raw_developer/` 承担 Lumet 可扩展完整管线 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 中的显影与 LUT 套用。它通过 `LumixModelRegistry` 路由 `LumixCameraProfile`，由 Python 调用本机 Swift/Metal runner，接收原生松下 RW2 或跨相机转换得到的 `LumixRawFrame`／兼容 RW2。当前内置目标机型为 Panasonic DC-S5M2，搭配 Nikon Zf NEF 构成完整参考实现。
 
-显影层对 `raw_converter` 和 `encode_pana8` 均为零依赖。`workflow.PhotoWorkflow` 负责跨品牌转换与显影编排，使非松下 RAW 能尽可能接近原厂照片格调与松下定制 LUT 的效果。Metal 导出、Studio 的 WebGL2 单图预览和 33³ LUT 库（`⌘ L`）的同屏预览卡片共用曝光、白平衡、照片格调及 3D LUT 运算。新来源和目标配置、Tier 1 实测机型对、Tier 1.5 同传感器族复用及 Tier 2 CIE XYZ PCS 标定见 [相机接入与 PCS 标定 SOP](CAMERA_ONBOARDING_SOP.md)。
+松下定制 LUT 以目标照片格调的色彩和影调输出为输入基准。其他品牌 RAW 的显影结果和机内 JPG 使用各自的色彩映射与反差曲线，直套会产生偏差。`workflow.PhotoWorkflow` 先将跨品牌线性 RAW 校准为目标机型的 `LumixRawFrame` 或兼容 RW2，再交给显影层应用目标白平衡、照片格调与 LUT。显影层对 `raw_converter` 和 `encode_pana8` 均为零依赖。Metal 导出、Studio 的 WebGL2 单图预览和 33³ LUT 库（`⌘ L`）的同屏预览卡片共用曝光、白平衡、照片格调及 3D LUT 运算。新来源和目标配置、Tier 1 实测机型对、Tier 1.5 同传感器族复用及 Tier 2 CIE XYZ PCS 标定见 [相机接入与 PCS 标定 SOP](CAMERA_ONBOARDING_SOP.md)。
 
 ## 命令行
 
