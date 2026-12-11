@@ -82,8 +82,8 @@ app = BUNDLE(
     icon=str(p / 'assets/icon.icns'),
     bundle_identifier='local.jay.lumet',
     info_plist={
-        'CFBundleShortVersionString': '1.0.2',
-        'CFBundleVersion': '4',
+        'CFBundleShortVersionString': '2.0.0',
+        'CFBundleVersion': '5',
         'NSHighResolutionCapable': True,
         'LSMinimumSystemVersion': '15.0',
         'ATSApplicationFontsPath': 'assets/fonts',
