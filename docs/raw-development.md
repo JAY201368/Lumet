@@ -1,14 +1,16 @@
 # RAW 显影与导出
 
-`converter/raw_developer/` 是 Lumet Studio 的全尺寸显影后端，由 Python 调用本机 Swift/Metal runner。它接收原生松下 RW2 或经 `raw_converter` 转换生成的松下兼容帧/RW2（当前内置 Nikon Zf NEF 与 DC-S5M2 RW2）。曝光、白平衡、照片格调与 LUT 的色彩运算与 Studio 预览同源。
+`converter/raw_developer/` 承担 Lumet 可扩展完整管线 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 中的显影与 LUT 套用。它通过 `LumixModelRegistry` 路由 `LumixCameraProfile`，由 Python 调用本机 Swift/Metal runner，接收原生松下 RW2 或跨相机转换得到的 `LumixRawFrame`／兼容 RW2。当前内置目标机型为 Panasonic DC-S5M2，搭配 Nikon Zf NEF 构成完整参考实现。
+
+显影层对 `raw_converter` 和 `encode_pana8` 均为零依赖。`workflow.PhotoWorkflow` 负责跨品牌转换与显影编排，使非松下 RAW 能尽可能接近原厂照片格调与松下定制 LUT 的效果。Metal 导出、Studio 的 WebGL2 单图预览和 33³ LUT 库（`⌘ L`）的同屏预览卡片共用曝光、白平衡、照片格调及 3D LUT 运算。新来源和目标配置、Tier 1 实测机型对、Tier 1.5 同传感器族复用及 Tier 2 CIE XYZ PCS 标定见 [相机接入与 PCS 标定 SOP](CAMERA_ONBOARDING_SOP.md)。
 
 ## 命令行
 
 在完整工作区安装 [开发依赖](guide.md#从源码运行与构建)，激活 Python 3.12 虚拟环境后从仓库根目录执行。输出目录须已存在。
 
 ```sh
-# 跨品牌 RAW 转换 + 显影统一工作流（支持 NEF 与原生松下 RW2）
-PYTHONPATH=converter python3 -m workflow /path/to/photo.NEF \
+# 跨品牌 RAW 转换 + 显影统一工作流（以内置参考机型为例）
+PYTHONPATH=converter python3 -m workflow /path/to/photo.NEF --target DC-S5M2 \
   -o /path/to/output --output-mode jpg_only --style natural \
   --exposure -0.5 --wb-temp 25 --wb-tint 10 \
   --lut /path/to/first.cube --strength 0.37 \
@@ -21,20 +23,21 @@ PYTHONPATH=converter python3 -m raw_developer /path/to/photo.RW2 \
 
 | 参数 | 用法 |
 | --- | --- |
-| `--output-mode jpg_only` | NEF 通过 `encode_pana8 --map` 将校准后的 14 位 Bayer 直接交给 Metal，跳过中间 RW2 的编码、写盘和回读。原生 RW2 直接显影。输出 JPG，直通审计标为 `conversion.direct_bypass=true` |
-| `--output-mode rw2_and_jpg`（默认） | NEF 先发布 RW2 和 JSON 转换审计，再输出 JPG。JPG 失败时保留前两项。输入为 RW2 时直接复用原文件 |
-| `--output-mode rw2_only` | NEF 输出 RW2 和 JSON 转换审计。RW2 输入标为跳过，保留原文件 |
+| `--output-mode jpg_only` | 源 RAW 转换后的 `LumixRawFrame` 直通显影，跳过中间 RW2 的编码、写盘和回读。内置参考实现通过 `encode_pana8 --map` 生成校准后的 14 位 Bayer，直通审计标为 `conversion.direct_bypass=true`。原生 RW2 直接显影。输出 JPG |
+| `--output-mode rw2_and_jpg`（默认） | 源 RAW 先发布 RW2 和 JSON 转换审计，再输出 JPG。JPG 失败时保留前两项。原生 RW2 直接复用原文件 |
+| `--output-mode rw2_only` | 源 RAW 输出 RW2 和 JSON 转换审计。原生 RW2 标为跳过，保留原文件 |
+| `--target` | `workflow` 为需要转换的 RAW 选择已注册的目标机型。原生 RW2 按文件机型显影 |
 | `--style` | 下表标识符，默认 `standard` |
 | `--lut` / `--strength` | 最多两层。浓度为 0–1，省略全部浓度时每层为 1，否则逐层指定 |
 | `--exposure` / `--wb-temp` / `--wb-tint` | 曝光 −3 至 +3 EV，色温与色调各 −100 至 +100，默认均为 0 |
 | `--noise-reduction` / `--sharpness` | 各 0–100，默认 50 |
 | `--quality` | 1–100，默认 95 |
 | `--collision error\|rename` | JPG 重名时严格报错（默认）或安全编号 |
-| `--profile auto\|daylight\|lowlight` | NEF 校准光源，默认 `auto` |
+| `--profile auto\|daylight\|lowlight` | `workflow` 的转换校准选项。内置参考机型对支持这三种模式，默认 `auto` |
 | `--no-lens-correction` | 显式关闭镜头色差与畸变校正 |
-| `--bundle` | 指定本地 S5M2 显影资源目录 |
+| `--bundle` | 指定本地 Lumix 显影资源目录 |
 
-进度写入 stderr，成功后的 JSON 审计写入 stdout。NEF 生成的 RW2 另有同名 JSON 转换审计。输出使用同一文件系统的临时文件，经回读校验后以硬链接原子发布，须选择支持硬链接的输出目录。原片保持原样，同名输出含悬空符号链接均不会被覆盖。
+进度写入 stderr，成功后的 JSON 审计写入 stdout。转换生成的 RW2 另有同名 JSON 转换审计。输出使用同一文件系统的临时文件，经回读校验后以硬链接原子发布，须选择支持硬链接的输出目录。原片保持原样，同名输出含悬空符号链接均不会被覆盖。
 
 ## Python 接口
 
@@ -63,19 +66,20 @@ report = workflow.process_file(
     Path("/path/to/photo.NEF"),
     Path("/path/to/output"),
     options,
+    target_model="DC-S5M2",
     output_mode="jpg_only",
     progress=print,
 )
 ```
 
-- `Developer(bundle=…)` 可指定本机资源目录；`styles(model_id)` 列出资源完整的格调。
-- `PhotoWorkflow.process_file(source, output_directory, options, *, profile, progress, output_mode, collision)` 接收 NEF 或 RW2，按模式返回输出路径与审计。显影审计记录源文件、成片、格调资源和 LUT 哈希，以及镜头策略、ISO、裁切和细节参数。
-- `Developer.develop_rw2(source, destination, options, *, collision, progress)`（别名 `render`）直接显影原生松下 RW2，`destination` 是完整 JPG 路径。
+- `Developer(bundle=…)` 可指定本机资源目录。`styles(model_id)` 列出资源完整的格调。
+- `PhotoWorkflow.process_file(source, output_directory, options=None, *, source_camera=None, target_model=None, profile='auto', progress=None, output_mode='rw2_and_jpg', collision='error')` 接收已注册的源 RAW 或原生松下 RW2，按模式返回输出路径与审计。显影审计记录源文件、成片、格调资源和 LUT 哈希，以及镜头策略、ISO、裁切和细节参数。
+- `Developer.develop_rw2(source, destination, options=None, *, collision='error', progress=None)`（别名 `render`）直接显影已注册的原生松下 RW2，`destination` 是完整 JPG 路径。`Developer.develop_frame()` 接收转换得到的 `LumixRawFrame`。
 - 接口同步执行。桌面调用应在后台线程运行，再把 `progress` 回调转发到界面。
 
 ## 照片格调与 LUT
 
-格调读取对应 S5M2 的色彩表，按低／高色温混合，并在适用的低 ISO 路径使用预 LUT 曲线。
+照片格调及校准资源由目标机型配置选取。下表列出内置 DC-S5M2 的 16 种照片格调。S5M2 色彩表按低／高色温混合，并在适用的低 ISO 路径使用预 LUT 曲线。
 
 | 格调 | 标识符 | 格调 | 标识符 |
 | --- | --- | --- | --- |
@@ -92,10 +96,10 @@ report = workflow.process_file(
 
 ## 处理顺序
 
-1. **RAW 解包与 Bayer 校准。** 扣除黑电平。NEF 的 12 位信号扩展到 14 位。profiles 2.0.0 使用日光与暖光各八个 ISO 实测锚点（100–12800），按 log₂ ISO 插值。浮点 32 位 Malvar-He-Cutler 模板重建相邻颜色以应用矩阵，拍摄白平衡的倒数向量随矩阵变换，信号顶端 6% 做高光滚降。原生 RW2 使用自身元数据。
+1. **RAW 解包与 Bayer 校准。** 转换层按来源及目标映射交付 `LumixRawFrame` 或兼容 RW2。内置 Zf → S5M2 扣除黑电平，将 12 位 NEF 信号扩展到 14 位。profiles 2.0.0 使用日光与暖光各八个 ISO 实测锚点（100–12800），按 log₂ ISO 插值。浮点 32 位 Malvar-He-Cutler 模板重建相邻颜色以应用矩阵，拍摄白平衡的倒数向量随矩阵变换，信号顶端 6% 做高光滚降。原生 RW2 使用自身元数据。
 2. **去马赛克与线性镜头校正。** 在 14 位线性 RGB 和全传感器坐标上依序处理横向色差、畸变，再进入格调阶段。
-3. **曝光与白平衡。** 曝光倍率为 `2 ** exposure_ev`，白平衡使用恢复的 S5M2 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个锚点，缺失或无效时使用 S5M2 默认值。零调整保留拍摄白平衡。Python `RenderOptions` 也可用 `wb_kelvin`（2000–90000 K）和 `wb_dbb`（−0.05 至 +0.05）直接指定目标。DBB 按目标色温约束到有效范围，审计记录拍摄及目标 Kelvin、DBB 与实际倍率。
-4. **照片格调与色调。** 格调混合权重沿用拍摄记录 `0x011c`，缺失时由拍摄色温推算。应用相应低 ISO 预曲线与格调色彩表。
+3. **曝光与白平衡。** 曝光倍率为 `2 ** exposure_ev`，白平衡由机型配置决定。内置 S5M2 使用恢复的 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。S5M2 RW2 从 IFD0 `0x0027` 读取四个锚点，缺失或无效时使用 S5M2 默认值。零调整保留拍摄白平衡。Python `RenderOptions` 也可用 `wb_kelvin`（2000–90000 K）和 `wb_dbb`（−0.05 至 +0.05）直接指定目标。DBB 按目标色温约束到有效范围，审计记录拍摄及目标 Kelvin、DBB 与实际倍率。
+4. **照片格调与色调。** 应用目标机型的格调与色调资源。内置 S5M2 的格调混合权重沿用拍摄记录 `0x011c`，缺失时由拍摄色温推算，再应用相应低 ISO 预曲线与格调色彩表。
 5. **Metal 全尺寸细节处理。** 顺序为色度降噪、六段亮度降噪、锐化。
 6. **LUT 与 JPEG。** 顺序应用 0–2 层 33³ LUT 后截断为 8 位，按有效矩形裁切并物理转换方向。JPEG 使用 4:4:4、嵌入 sRGB ICC，方向标记为 1。
 
@@ -110,6 +114,8 @@ Studio 原生 RW2 预览用完整传感器坐标，对 Bayer 四像素合成的�
 `--prune-intermediates` 是底层 Swift runner 的选项。正常 Python API、显影 CLI 和 Studio 导出已由后端带上该选项。Metal 阶段的中间缓冲留在内存，在最后一次读取后释放，只将末级缓冲写盘。直接研究 runner 时可省略该选项，保留各级输出供检查。
 
 ## 精度与耗时
+
+以下为内置 Nikon Zf → Panasonic DC-S5M2 参考实现及原生 DC-S5M2 对照的实测结果，含 Apple M1 Pro 耗时和 LUMIX Lab 手机导出对照。
 
 | 项目 | 实测条件与结果 |
 | --- | --- |

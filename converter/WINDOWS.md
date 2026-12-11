@@ -2,6 +2,8 @@
 
 目标平台：Windows 10/11 x64（Intel / AMD）。Windows ARM64 原生版本未提供。
 
+Lumet 的完整管线面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」**。Windows x64 构建提供跨相机 RAW → 松下兼容 RW2 转换，使用可扩展的共享 `raw_converter` 引擎，内置 **Nikon Zf → Panasonic DC-S5M2** 参考实现。Metal 全尺寸显影与 Studio 的多 LUT 同屏实时调色运行于 macOS Apple Silicon。
+
 当前交付是 Windows 适配源码与构建包，不是已经生成的 EXE。开发机为 macOS，无 Windows 虚拟机；Windows 实机打包、启动和完整转换尚待执行。现有 macOS 成品保留。
 
 ## 在 Windows 生成应用

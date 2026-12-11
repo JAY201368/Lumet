@@ -1,6 +1,10 @@
 # 相机接入与 PCS 标定 SOP
 
-在仓库根目录执行以下命令。源码环境使用 `work/venv/bin/python` 和 `converter/requirements.txt`。转换验收需要 ExifTool 和 `encode_pana8`，完整显影与 macOS 成品验收需要支持 Metal 的 Apple Silicon 主机。样片路径使用本地 `Samples/` 中的 Nikon Zf 与 DC-S5M2，可替换成待接入机型的实拍原片。
+Lumet 的完整管线面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」**，目标是让其他品牌相机的调色效果尽可能接近松下原厂 RAW 套用松下定制 LUT。当前内置的完整源/目标参考实现是 **Nikon Zf → Panasonic DC-S5M2**。
+
+按统一契约接入新来源相机（SOP A）或新目标 Lumix 机型（SOP B），完成独立 PCS 标定（SOP C）与回归验收（SOP D）后，即可复用 Studio 的实时调色、多 LUT 同屏预览与 Metal 导出管线。
+
+在仓库根目录执行以下命令。源码环境使用 `.venv/bin/python` 和 `converter/requirements.txt`。转换验收需要 ExifTool 和 `encode_pana8`，完整显影与 macOS 成品验收需要支持 Metal 的 Apple Silicon 主机。样片路径使用本地 `Samples/` 中的 Nikon Zf 与 DC-S5M2，可替换成待接入机型的实拍原片。
 
 ## 架构与映射层级
 
@@ -36,7 +40,7 @@ flowchart LR
 source_raw=Samples/nef/daylight/iso800.nef
 converter/vendor/exiftool -config '' -j -n -Make -Model -ISO -Orientation \
   -ExposureTime -FNumber -LensModel -DateTimeOriginal "$source_raw"
-PYTHONPATH=converter work/venv/bin/python - "$source_raw" <<'PY'
+PYTHONPATH=converter .venv/bin/python - "$source_raw" <<'PY'
 import sys
 import rawpy
 from lumix_raw_contract import normalize_bayer_pattern
@@ -95,7 +99,7 @@ PY
    donor=Samples/rw2/daylight/iso800.rw2
    template_id=default
    template_dir=$(mktemp -d)/templates
-   PYTHONPATH=converter work/venv/bin/python - "$donor" "$template_dir" "$template_id" <<'PY'
+   PYTHONPATH=converter .venv/bin/python - "$donor" "$template_dir" "$template_id" <<'PY'
    from pathlib import Path
    import struct
    import sys
@@ -153,7 +157,7 @@ warm=Samples/nef/lowlight/iso800.nef
 标准双光源，每个光源一个 ISO 无关锚点。
 
 ```sh
-work/venv/bin/python -m calibrate_pcs --daylight "$day" --lowlight "$warm" \
+.venv/bin/python -m calibrate_pcs --daylight "$day" --lowlight "$warm" \
   -o "$pcs_work/dual/pcs.json" --debug-overlay "$pcs_work/dual/overlay" \
   --report "$pcs_work/dual/report.json"
 ```
@@ -161,14 +165,14 @@ work/venv/bin/python -m calibrate_pcs --daylight "$day" --lowlight "$warm" \
 仅日光。
 
 ```sh
-work/venv/bin/python converter/calibrate_pcs.py --daylight "$day" \
+.venv/bin/python converter/calibrate_pcs.py --daylight "$day" \
   -o "$pcs_work/day/pcs.json"
 ```
 
 多 ISO。每个光源内部统一使用 `ISO=PATH`，也可在另一光源使用一个裸路径。运行时按对数 ISO 插值，超界时使用最近锚点并记录提示。
 
 ```sh
-work/venv/bin/python -m calibrate_pcs \
+.venv/bin/python -m calibrate_pcs \
   --daylight 100=Samples/nef/daylight/iso100.nef --daylight "800=$day" \
   --lowlight 100=Samples/nef/lowlight/iso100.nef --lowlight "800=$warm" \
   -o "$pcs_work/iso/pcs.json" --report "$pcs_work/iso/report.json"
@@ -183,7 +187,7 @@ cat > "$pcs_work/corners.json" <<'JSON'
   "lowlight": [[2452, 519], [3564, 522], [3597, 1298], [2421, 1272]]
 }
 JSON
-work/venv/bin/python -m calibrate_pcs --daylight "$day" --lowlight "$warm" \
+.venv/bin/python -m calibrate_pcs --daylight "$day" --lowlight "$warm" \
   --corners-json "$pcs_work/corners.json" -o "$pcs_work/manual/pcs.json" \
   --debug-overlay "$pcs_work/manual/overlay" --report "$pcs_work/manual/report.json"
 ```
@@ -204,11 +208,11 @@ work/venv/bin/python -m calibrate_pcs --daylight "$day" --lowlight "$warm" \
 
 ```sh
 export PYTHONPATH=converter
-work/venv/bin/python -m unittest discover -s converter/tests -v
-work/venv/bin/python -m unittest discover -s converter/tests -p test_architecture_boundaries.py -v
-work/venv/bin/python -m unittest discover -s converter/tests -p test_template_assets.py -v
-work/venv/bin/python -m unittest discover -s converter/tests -p test_calibrate_pcs.py -v
-work/venv/bin/python -m calibrate_pcs --help
+.venv/bin/python -m unittest discover -s converter/tests -v
+.venv/bin/python -m unittest discover -s converter/tests -p test_architecture_boundaries.py -v
+.venv/bin/python -m unittest discover -s converter/tests -p test_template_assets.py -v
+.venv/bin/python -m unittest discover -s converter/tests -p test_calibrate_pcs.py -v
+.venv/bin/python -m calibrate_pcs --help
 git diff --check -- converter docs/CAMERA_ONBOARDING_SOP.md
 ```
 
@@ -218,9 +222,9 @@ git diff --check -- converter docs/CAMERA_ONBOARDING_SOP.md
 check_dir=$(mktemp -d)
 target_model=DC-S5M2
 source_raw=Samples/nef/daylight/iso800.nef
-work/venv/bin/python -m raw_converter "$source_raw" --target "$target_model" \
+.venv/bin/python -m raw_converter "$source_raw" --target "$target_model" \
   --strategy pcs_matrix --profile auto -o "$check_dir"
-work/venv/bin/python - "$check_dir" "$source_raw" "$target_model" <<'PY'
+.venv/bin/python - "$check_dir" "$source_raw" "$target_model" <<'PY'
 import hashlib
 import json
 from pathlib import Path
@@ -247,7 +251,7 @@ PY
 在 `converter/` 执行 PyInstaller 构建，回到仓库根目录测试包内可执行文件。Windows 构建请按 [Windows 说明](../converter/WINDOWS.md)（使用 `Lumet-windows.spec`）。
 
 ```sh
-(cd converter && ../work/venv/bin/pyinstaller --noconfirm Lumet.spec)
+(cd converter && ../.venv/bin/pyinstaller --noconfirm Lumet.spec)
 app_bundle=converter/dist/Lumet.app
 app_bin="$app_bundle/Contents/MacOS/Lumet"
 pack_check=$(mktemp -d)

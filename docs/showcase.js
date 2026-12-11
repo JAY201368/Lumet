@@ -6,7 +6,7 @@ const VIEWS = [
     label: "单图暗房调色",
     image: "assets/studio-grading.png",
     ready: false,
-    note: "单图暗房视图，加载 NEF，开启自然格调与双层 LUT。",
+    note: "跨品牌 RAW 转为松下兼容 RAW 后可直接显影与套用 LUT。图中用内置 Nikon Zf → DC-S5M2 参考机型对演示单图调色。",
   },
   {
     id: "split",
@@ -27,7 +27,7 @@ const VIEWS = [
     label: "33³ LUT 库",
     image: "assets/studio-lut-library.png",
     ready: false,
-    note: "打开 LUT 库，显示收藏和默认照片格调。",
+    note: "用当前 RAW 照片同屏实时预览多个 33³ LUT，支持收藏、默认照片格调与一键装入 LUT 1／LUT 2。",
   },
 ];
 
