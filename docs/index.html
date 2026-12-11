@@ -8,7 +8,7 @@
   <meta name="description" content="Lumet Studio 是离线 RAW 工作台，支持独立接入源与目标机型，从跨品牌 RAW 转换到松下 RW2 显影、多 LUT 同屏实时预览和 Metal 全尺寸导出。">
   <meta property="og:title" content="Lumet Studio">
   <meta property="og:description" content="可扩展的跨品牌 RAW → 松下 RW2 → 原厂级显影与多 LUT 同屏实时预览。内置 Nikon Zf → Panasonic DC-S5M2 参考实现。">
-  <meta property="og:image" content="https://jay201368.github.io/zf2lumix/assets/icon.png">
+  <meta property="og:image" content="https://jay201368.github.io/Lumet/assets/icon.png">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon.png">
   <link rel="stylesheet" href="style.css">
@@ -23,7 +23,7 @@
       <a href="#pipeline">管线</a>
       <a href="#accuracy">原厂还原</a>
       <a href="#studio">Studio</a>
-      <a class="external" href="https://github.com/JAY201368/zf2lumix">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+      <a class="external" href="https://github.com/JAY201368/Lumet">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
       <a class="primary" href="#start">获取与运行</a>
     </nav>
   </header>
@@ -35,37 +35,21 @@
         <p>任意非松下相机 RAW → 任意松下相机 RAW → 松下原厂级显影与 LUT 套用。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个调色效果。内置 Nikon Zf → Panasonic DC-S5M2 参考实现，离线运行于 macOS Apple Silicon。</p>
       </div>
       <figure class="studio-figure">
-        <div class="viewfinder" data-layout="grading" id="studio-frame">
-          <div class="schematic" id="studio-placeholder">
-            <div class="studio-outline" aria-hidden="true">
-              <div class="wire-toolbar"><i></i><i></i><i></i></div>
-              <div class="wire-stage">
-                <div class="wire-canvas"><span></span></div>
-                <div class="wire-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              </div>
-              <div class="wire-inspector"><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="wire-filmstrip"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="wire-library"><i></i><i></i><i></i><i></i></div>
-            </div>
-            <div class="capture-label">
-              <span class="capture-state">实机截图待补</span>
-              <code id="studio-image-path">docs/assets/studio-grading.png</code>
-              <span id="studio-image-note">在单图暗房用松下照片格调与双层 LUT 调色，示例使用内置 Nikon Zf → DC-S5M2 参考实现。</span>
-            </div>
-          </div>
-          <button class="studio-image" type="button" id="studio-image" aria-label="放大实机截图" aria-haspopup="dialog" hidden></button>
+        <div class="viewfinder" id="studio-frame">
+          <a class="studio-image" id="studio-image" href="assets/studio-grading.webp">
+            <img src="assets/studio-grading.webp" width="2800" height="1800" alt="Lumet Studio 单图暗房，右侧检查器显示自然格调和 Ektar100 Plady">
+          </a>
         </div>
         <figcaption class="view-controls">
           <div class="view-switch" id="view-switch" role="group" aria-label="切换 Studio 视图" hidden>
             <button type="button" data-view="grading" aria-pressed="true" aria-controls="studio-frame">单图暗房调色</button>
             <button type="button" data-view="split" aria-pressed="false" aria-controls="studio-frame">分屏原图对比</button>
             <button type="button" data-view="grid" aria-pressed="false" aria-controls="studio-frame">网格检片</button>
-            <button type="button" data-view="lut" aria-pressed="false" aria-controls="studio-frame">33³ LUT 库</button>
+            <button type="button" data-view="lut-library" aria-pressed="false" aria-controls="studio-frame">33³ LUT 库</button>
           </div>
-          <span class="capture-meta" id="studio-image-meta" role="status">Studio 布局示意 · 建议 2800×1800</span>
+          <span class="capture-meta" id="studio-image-meta" role="status">Nikon Zf NEF · 自然格调 + Ektar100 Plady</span>
         </figcaption>
       </figure>
-      <noscript><p class="fallback">当前显示单图布局和全部管线说明。启用 JavaScript 后可切换视图和拖动对照线。<a href="guide.md#展示页素材">查看全部素材路径</a></p></noscript>
     </section>
 
     <section class="section wrap" id="pipeline" aria-labelledby="pipeline-title">
@@ -124,27 +108,29 @@
         <p>实测使用内置 Nikon Zf → Panasonic DC-S5M2 参考实现，检验非松下 RAW 经转换后逼近松下原厂显影与调色效果的精度。ΔE00 0.175–0.331 来自校准色卡的拟合检查。颜色映射可推广到任意场景是工作假设。全幅手机对照覆盖 ISO 800 的标准和自然样本，比较 Metal 导出与 LUMIX Lab 手机导出的解码 RGB 像素。</p>
         <p>原生 RW2 镜头结果取自 1536×1024 CPU 预览。Metal 写盘测试使用日光 ISO 800 原生 RW2，Metal 阶段由 7.18 s 降至 0.96 s，runner 峰值约 1.44 GiB。末级缓冲的 SHA-256 与 JPEG 解码像素均一致。</p>
       </details>
+    </section>
 
+    <section class="section wrap" aria-labelledby="comparison-title">
+      <h2 id="comparison-title">尼康直出与 Lumet 调色对照</h2>
       <figure class="comparison">
         <div class="comparison-frame" id="comparison-frame">
-          <div class="comparison-layer" id="reference-layer" aria-hidden="true"></div>
-          <div class="comparison-layer comparison-left" id="export-layer" aria-hidden="true"></div>
-          <span class="comparison-caption">Lumet 导出</span>
-          <span class="comparison-caption">LUMIX Lab 原厂对照</span>
-          <div class="comparison-message" id="comparison-message">
-            <span class="capture-state">实拍对照待补</span>
-            <code>docs/assets/compare-original.png</code>
-            <span>等宽并排放置两张同源、同格调、同裁切的成片。</span>
+          <div class="comparison-layer">
+            <img src="assets/compare-nikon.webp" width="1500" height="1000" alt="尼康 Zf 机内直出的山谷村落" loading="lazy">
           </div>
+          <div class="comparison-layer comparison-left">
+            <img src="assets/compare-lumet.webp" width="1500" height="1000" alt="同一张山谷村落的 NEF 经 Lumet 调色导出" loading="lazy">
+          </div>
+          <span class="comparison-caption">Lumet 导出</span>
+          <span class="comparison-caption">尼康 Zf 直出 JPG</span>
           <div class="comparison-line" aria-hidden="true"></div>
           <div class="comparison-grip" aria-hidden="true" id="comparison-grip" hidden>
             <svg viewBox="0 0 24 24"><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></svg>
           </div>
-          <input type="range" id="comparison-divider" role="slider" min="0" max="100" value="50" aria-label="Lumet 导出画面比例" aria-valuetext="50%" hidden>
+          <input type="range" id="comparison-divider" min="0" max="100" value="50" aria-label="Lumet 导出画面比例" aria-valuetext="50%" hidden>
         </div>
         <figcaption class="comparison-note">
-          <span id="comparison-status">对照布局示意 · 同一画面坐标</span>
-          <a href="guide.md#展示页素材">对照照片与截图放置说明</a>
+          <span>同一次曝光。Lumet 导出使用自然格调和 Ektar100 Plady。</span>
+          <span id="comparison-hint" hidden>拖动分割线或用方向键对照。</span>
         </figcaption>
       </figure>
     </section>
@@ -195,13 +181,13 @@ python -m workflow photo.NEF --target DC-S5M2 \
   -o /path/to/output --output-mode jpg_only</code></pre>
         </div>
         <div class="start-links">
-          <a class="primary external" href="https://github.com/JAY201368/zf2lumix/releases">前往 Releases <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+          <a class="primary external" href="https://github.com/JAY201368/Lumet/releases">前往 Releases <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
           <p>公开下载包提供 NEF → RW2 转换。</p>
           <ul>
             <li><a class="external" href="guide.md">使用与构建指南 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
             <li><a class="external" href="raw-development.md">RAW 显影与导出文档 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
             <li><a class="external" href="CAMERA_ONBOARDING_SOP.md">相机接入与标定 SOP <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
-            <li><a class="external" href="https://github.com/JAY201368/zf2lumix/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+            <li><a class="external" href="https://github.com/JAY201368/Lumet/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
           </ul>
         </div>
       </div>
@@ -211,9 +197,9 @@ python -m workflow photo.NEF --target DC-S5M2 \
   <footer class="site-footer wrap">
     <a class="brand" href="#main">Lumet</a>
     <nav aria-label="页脚">
-      <a href="https://github.com/JAY201368/zf2lumix">GitHub</a>
-      <a href="https://github.com/JAY201368/zf2lumix/blob/main/LICENSE">MIT License</a>
-      <a href="https://github.com/JAY201368/zf2lumix/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明</a>
+      <a href="https://github.com/JAY201368/Lumet">GitHub</a>
+      <a href="https://github.com/JAY201368/Lumet/blob/main/LICENSE">MIT License</a>
+      <a href="https://github.com/JAY201368/Lumet/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明</a>
       <a href="assets/fonts/OFL-Instrument-Serif.txt">字体许可</a>
     </nav>
   </footer>

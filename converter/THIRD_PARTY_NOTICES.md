@@ -6,7 +6,7 @@ The project's original source code is licensed under the MIT License in the repo
 
 The source selection includes `assets/profiles.json`, the project's sample-fitted color matrices and numeric white-balance references, as project calibration data under MIT. S5M2 target metadata is in `assets/targets/DC-S5M2/spec.json`. The sanitized RW2 compatibility templates described below are in `assets/targets/DC-S5M2/templates/`. Manufacturer software and other third-party works retain their own licenses.
 
-The source release does not include `raw_developer/nr-parameter-curves.json`, original photographs, or manufacturer photo-style/framework resources. These excluded assets are not newly licensed under MIT by the project. Their current local-use provenance and runtime roles remain described below. Third-party license obligations apply to their respective components.
+The source release excludes original photographs and the local RAW development resources listed below. Third-party license obligations apply to their respective components.
 
 ## Bundled dependencies
 
@@ -29,4 +29,10 @@ No Nikon or Panasonic affiliation or endorsement is implied.
 
 ## Local RAW development resources
 
-`raw_developer` contains independently implemented Python/Swift/Metal processing. The local bundle contains S5M2 photo-style tables from LUMIX Lab 3.1.0 and a JSON export of low-ISO calibration from the SHA-256-verified TECHOR_FilterKit data region. It includes neither the framework executable nor its Metal library. `raw_developer/nr-parameter-curves.json` contains calibration values derived during local analysis. The public source release excludes these local-use resources. The project's MIT license covers its original implementation, and the manufacturer resources retain their original terms. The original software is not affiliated with or endorsing this implementation.
+`raw_developer` contains independently implemented Python/Swift/Metal processing. The complete local development workspace supplies these resources:
+
+- `raw_developer/photoStyleLUT/` contains S5M2 photo-style tables from LUMIX Lab 3.1.0.
+- `raw_developer/low-iso-prelut.json` and `raw_developer/wb-calibration.json` contain low-ISO and white-balance calibration from the SHA-256-verified TECHOR_FilterKit data region.
+- `raw_developer/nr-parameter-curves.json` contains noise-reduction calibration values derived during local analysis.
+
+The manufacturer's framework executable and Metal library are outside the source release. The project's MIT license covers its original implementation, and the manufacturer resources retain their original terms. The original software is not affiliated with or endorsing this implementation.

@@ -100,7 +100,7 @@ code { overflow-wrap: anywhere; font-size: .92em; }
 .viewfinder {
   position: relative;
   display: grid;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 14 / 9;
   isolation: isolate;
   overflow: hidden;
   border: 1px solid var(--edge-strong);
@@ -121,61 +121,7 @@ code { overflow-wrap: anywhere; font-size: .92em; }
     var(--stroke) right bottom / 13px 1px, var(--stroke) right bottom / 1px 13px;
   background-repeat: no-repeat;
 }
-.schematic, .studio-image { position: absolute; inset: 0; }
-.schematic { display: grid; place-items: center; padding: 13px; }
-.studio-outline {
-  position: absolute;
-  inset: clamp(19px, 4%, 38px);
-  display: grid;
-  grid-template: 8% minmax(0, 1fr) 18% / minmax(0, 1fr) 25%;
-  border: 1px solid var(--edge-strong);
-}
-.wire-toolbar, .wire-filmstrip { grid-column: 1 / -1; display: flex; align-items: center; gap: 2%; background: var(--metal); padding-inline: 2%; }
-.wire-toolbar { border-bottom: 1px solid var(--edge-strong); }
-.wire-toolbar i { width: 12%; height: 28%; border: 1px solid var(--edge-strong); }
-.wire-toolbar i:first-child { width: 8%; margin-right: auto; }
-.wire-toolbar i:last-child { width: 6%; }
-.wire-stage { position: relative; display: grid; place-items: center; min-height: 0; }
-.wire-canvas { position: relative; width: 70%; height: 78%; border: 1px solid var(--edge-strong); }
-.wire-canvas span { position: absolute; inset: 11%; border: 1px solid var(--edge); }
-.wire-inspector { display: grid; grid-template-rows: repeat(5, 1fr); gap: 7%; padding: 10%; background: var(--metal); border-left: 1px solid var(--edge-strong); }
-.wire-inspector i { border: 1px solid var(--edge-strong); position: relative; background: var(--well); }
-.wire-inspector i::after { content: ""; position: absolute; inset: 50% 11% auto; border-top: 1px solid var(--edge-strong); }
-.wire-inspector i:last-child { align-self: end; height: 54%; border-color: var(--muted); }
-.wire-filmstrip { border-top: 1px solid var(--edge-strong); }
-.wire-filmstrip i { width: 13%; height: 65%; border: 1px solid var(--edge-strong); background: var(--well); }
-.wire-grid, .wire-library { display: none; }
-[data-layout="split"] .wire-canvas::after { position: absolute; inset: 0 47% 0 auto; content: ""; border-left: 1px solid var(--brass); }
-[data-layout="grid"] .studio-outline { grid-template-rows: 8% minmax(0, 1fr) 6%; }
-[data-layout="grid"] .wire-canvas, [data-layout="grid"] .wire-filmstrip i { display: none; }
-[data-layout="grid"] .wire-grid { display: grid; position: absolute; inset: 7%; grid-template-columns: repeat(3, 1fr); gap: 6%; }
-.wire-grid i { border: 1px solid var(--edge-strong); background: var(--metal); }
-[data-layout="lut"] .wire-library {
-  display: grid;
-  position: absolute;
-  inset: 13% 15% 21%;
-  align-content: space-evenly;
-  padding-inline: 6%;
-  background: var(--metal);
-  border: 1px solid var(--muted);
-}
-.wire-library i { height: 1px; background: var(--edge-strong); }
-.capture-label, .comparison-message {
-  z-index: 1;
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  max-width: 100%;
-  padding: 12px clamp(9px, 2.5vw, 26px);
-  border: 1px solid var(--edge-strong);
-  background: var(--stage);
-  color: var(--sub);
-  font-size: 13px;
-  text-align: center;
-}
-.capture-state { color: var(--brass); font-size: 13px; font-weight: 650; }
-.capture-label code, .comparison-message code { color: var(--text); font-size: 13px; }
-.studio-image { width: 100%; height: 100%; padding: 0; cursor: zoom-in; }
+.studio-image { position: absolute; inset: 0; cursor: zoom-in; }
 .studio-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .studio-image:focus-visible { outline-offset: -4px; }
 .view-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding-top: 12px; }
@@ -187,7 +133,6 @@ code { overflow-wrap: anywhere; font-size: .92em; }
 .view-switch button:focus-visible, .pipeline-switch button:focus-visible { position: relative; z-index: 1; outline-offset: -2px; }
 .capture-meta, .instrument-note, .comparison-note, .table-hint { color: var(--muted); font-size: 13px; }
 .keep-together { white-space: nowrap; }
-.fallback { max-width: 64ch; margin-top: 12px; color: var(--sub); }
 
 .section { margin-top: clamp(62px, 8vw, 112px); padding-top: clamp(23px, 4vw, 41px); border-top: 1px solid var(--edge-strong); }
 .pipeline-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--metal); border: 1px solid var(--edge-strong); }
@@ -226,34 +171,20 @@ tbody td:last-child { color: var(--sub); }
 .evidence summary { width: fit-content; cursor: pointer; }
 .evidence summary::marker { color: var(--brass); }
 .evidence p { max-width: 73ch; margin-top: 9px; color: var(--sub); }
-.comparison { margin-top: 28px; }
 .comparison-frame {
   --split: 50%;
   --grip-width: 44px;
   --grip-height: 34px;
   position: relative;
-  display: grid;
-  place-items: center;
   isolation: isolate;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 3 / 2;
   overflow: hidden;
-  padding: 14px;
   border: 1px solid var(--edge-strong);
   background: var(--well);
 }
 .comparison-layer { position: absolute; inset: 0; overflow: hidden; background: var(--metal); }
 .comparison-left { clip-path: inset(0 calc(100% - var(--split)) 0 0); background: var(--well); }
 .comparison-layer img { position: absolute; display: block; max-width: none; width: 100%; height: 100%; object-fit: cover; }
-.comparison-layer .comparison-pair { width: 200%; object-fit: fill; }
-#reference-layer .comparison-pair { right: 0; }
-.comparison-frame:not(.has-photos) .comparison-layer::before {
-  position: absolute;
-  content: "";
-  inset: 17% 12%;
-  border: 1px solid var(--edge-strong);
-  outline: 1px solid var(--edge);
-  outline-offset: 9px;
-}
 .comparison-caption { position: absolute; inset: 18px auto auto 19px; z-index: 1; padding: 4px 9px; background: var(--stage); color: var(--text); font-size: 13px; }
 .comparison-caption + .comparison-caption { inset-inline: auto 19px; }
 .comparison-line { position: absolute; inset: 0 auto 0 var(--split); width: 1px; background: var(--brass); pointer-events: none; }
@@ -340,7 +271,6 @@ pre code { font-size: inherit; overflow-wrap: normal; }
   .pipeline-switch button { min-height: 44px; padding-inline: 12px; gap: 10px; }
   .pipeline-switch button + button, .output-strip > div + div { border-top: 1px solid var(--edge-strong); border-left: 0; }
   .pipeline-switch button svg { transform: rotate(90deg); }
-  .comparison-frame { aspect-ratio: 3 / 2; }
   .comparison-caption { inset: 13px auto auto 13px; font-size: 12px; padding: 3px 6px; }
   .comparison-caption + .comparison-caption { inset-inline: auto 13px; }
   .comparison-grip, #comparison-divider { bottom: 7%; }

@@ -3,11 +3,11 @@
   <h1>Lumet</h1>
   <p>任意非松下相机 RAW → 任意松下相机 RAW → 松下原厂级显影与多 LUT 同屏实时预览</p>
   <p>
-    <a href="https://jay201368.github.io/zf2lumix/">展示页</a> ·
+    <a href="https://jay201368.github.io/Lumet/">展示页</a> ·
     <a href="docs/guide.md">使用与构建</a> ·
     <a href="docs/raw-development.md">显影后端</a> ·
     <a href="docs/CAMERA_ONBOARDING_SOP.md">相机接入与标定</a> ·
-    <a href="https://github.com/JAY201368/zf2lumix/releases">Releases</a>
+    <a href="https://github.com/JAY201368/Lumet/releases">Releases</a>
   </p>
 </div>
 
@@ -18,10 +18,13 @@ Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 
 **Nikon Zf（12/14 位 NEF）→ Panasonic DC-S5M2（14 位兼容 RW2）** 是当前内置的一对完整源/目标参考实现，也是下文实测基线。原生 DC-S5M2 RW2 可直接进入显影。
 
-> 展示素材使用 `docs/assets/studio-grading.png`（Studio 单图暗房，建议 2800×1800）和 `docs/assets/compare-original.png`（左侧 Studio 导出，右侧 LUMIX Lab 对照）。放入实图后，解除下方对应的 Markdown 注释，并按[素材说明](docs/guide.md#展示页素材)启用展示页图片。
+![Lumet Studio 单图暗房实机截图，使用自然格调和 Ektar100 Plady 调整 Nikon Zf NEF](docs/assets/studio-grading.webp)
 
-<!-- ![Lumet Studio 单图暗房实机截图](docs/assets/studio-grading.png) -->
-<!-- ![Lumet 与 LUMIX Lab 同源显影对照](docs/assets/compare-original.png) -->
+同一次曝光的两张成片。Lumet 从 NEF 显影，采用自然格调和 Ektar100 Plady。右侧为尼康 Zf 机内直出 JPG。
+
+| Lumet 导出 | 尼康 Zf 直出 JPG |
+| --- | --- |
+| ![Lumet 从 NEF 显影并调色后的山谷村落](docs/assets/compare-lumet.webp) | ![尼康 Zf 机内直出的山谷村落](docs/assets/compare-nikon.webp) |
 
 ## 完整管线
 
@@ -78,7 +81,7 @@ Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 
 ## 快速开始（源码与命令行）
 
-[GitHub Releases](https://github.com/JAY201368/zf2lumix/releases) 提供 NEF → RW2 转换包。以下 Studio 和 JPEG 命令使用含本地显影资源的完整工作区。先准备 Python 3.12、可用的 `clang++` 和 Swift 工具链，依赖包含 `pywebview`。
+[GitHub Releases](https://github.com/JAY201368/Lumet/releases) 提供 NEF → RW2 转换包。以下 Studio 和 JPEG 命令使用含本地显影资源的完整工作区。先准备 Python 3.12、可用的 `clang++` 和 Swift 工具链，依赖包含 `pywebview`。
 
 从仓库根目录执行以下命令，将示例路径换成自己的文件和已有输出目录。
 

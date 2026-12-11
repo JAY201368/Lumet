@@ -2,13 +2,17 @@
 
 Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。源与目标机型可独立接入，让其他品牌 RAW 的照片格调和松下定制 LUT 调色尽可能接近原厂显影。33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
 
-**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。公开 [Releases](https://github.com/JAY201368/zf2lumix/releases) 提供转换包。完整 Studio 的源码运行与整包构建使用本地配套显影资源。
+**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。公开 [Releases](https://github.com/JAY201368/Lumet/releases) 提供转换包。完整 Studio 的源码运行与整包构建使用本地配套显影资源。
 
 ## 导入、检片与对比
 
 - 在 Studio 导入照片或文件夹，也可把 Finder 中的文件拖入窗口。`⌘ O` 打开文件导入。队列和网格均支持多选。
 - 在「单图调色」中缩放或平移照片。按住 `Space` 或 `\` 看原图，松开回到调色结果。按 `S` 开启「分屏对比」后，拖动分割线查看同一位置的调色前后效果。
 - 切到「网格检片」可以按统一版式浏览批次和筛选状态。底部自动收起重复的缩略图带，保留队列状态与操作。
+
+| 分屏对比 | 网格检片 |
+| --- | --- |
+| ![左侧为原片基准，右侧为 Ektar100 Plady 调色](assets/studio-split.webp) | ![网格中展示同一帧的 NEF 与兼容 RW2，底部显示队列状态](assets/studio-grid.webp) |
 
 ## 可扩展源与目标相机路由
 
@@ -23,6 +27,8 @@ Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 3. **快照 A。** 按「定格 A」留存当前照片配方，调出另一种格调或 LUT 后，按住 `A` 查看快照。开启分屏后可将参照从「原片基准」切换为「快照 A」。点击「换回 A」会交换当前配方与快照。
 4. **暗房工具。** 用曝光（−3 至 +3 EV）、色温和色调（各 −100 至 +100）调整底色。内置 S5M2 使用 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。可用白平衡吸管在画布上取中性灰，或在二维靶盘同时调节色温与色调。按 `H` 打开 RGB／亮度直方图，按 `J` 查看高光／暗部斑马纹，按 `M` 或在画布上按住 `⌥` 使用测光放大镜。
 5. **同步与历史。** 单张调整作用于当前照片。用「应用到选中」或「同步到全部」复制配方，可用撤销同步恢复。调色与队列操作（含移除和清空）支持当前会话内的多步撤销 `⌘ Z` 和重做 `⇧⌘ Z`。
+
+![33³ LUT 库在同一张 Nikon Zf NEF 上以两行三列实时预览六款 LUT，所有卡片使用标准格调](assets/studio-lut-library.webp)
 
 WebGL2 实时预览与 Metal 导出使用同源的曝光、白平衡、格调与 LUT 运算。Studio 以 `RGBA16F` 保存线性 RAW 预览纹理，用 `1089×33 RGBA32F` 纹理手动执行 3D LUT 三线性采样。全尺寸去马赛克、六段亮度降噪和锐化由导出管线执行。格调标识符和各阶段顺序见 [RAW 显影与导出文档](raw-development.md)。
 
@@ -126,16 +132,3 @@ python -m PyInstaller --clean --noconfirm Lumet.spec
 dist/Lumet.app/Contents/MacOS/Lumet --self-test /tmp/lumet-self-test.json
 open dist/Lumet.app
 ```
-
-## 展示页素材
-
-将采集的截图直接放入下表路径，然后在 `docs/showcase.js` 的对应 `VIEWS` 项将 `ready` 改为 `true`。Studio 截图建议使用 2800×1800，启用后可以点图放大。
-
-| 路径 | 截图内容 |
-| --- | --- |
-| `docs/assets/studio-grading.png` | 加载 NEF，使用自然格调与双层 LUT 的单图暗房 |
-| `docs/assets/studio-split.png` | 同一张照片的分屏原图对比和分割线 |
-| `docs/assets/studio-grid.png` | 多张照片的网格检片与底部状态栏 |
-| `docs/assets/studio-lut-library.png` | 33³ LUT 库以当前 RAW 同屏实时预览多个 LUT 的卡片、收藏与默认格调 |
-
-对照照片使用同一 RAW、格调和裁切。在 `docs/assets/compare-original.png` 中等宽并排放置两张完整照片，左侧为 Lumet，右侧为 LUMIX Lab。把 `COMPARISON.ready` 改为 `true` 后，分割线按同一画面坐标对照两侧。如使用两张独立 PNG，保留上述主文件名作为 Lumet 单图，将 LUMIX Lab 单图存为 `docs/assets/compare-lumix.png`，同时启用 `COMPARISON.referenceReady`。
