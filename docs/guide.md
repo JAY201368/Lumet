@@ -1,8 +1,8 @@
 # Lumet Studio 使用与构建
 
-Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。源与目标机型可独立接入，让其他品牌 RAW 的照片格调和松下定制 LUT 调色尽可能接近原厂显影。33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
+Lumet Studio 1.0.2 是 macOS Apple Silicon 上的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。源与目标机型可独立接入，让其他品牌 RAW 的照片格调和松下定制 LUT 调色尽可能接近原厂显影。33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
 
-**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。公开 [Releases](https://github.com/JAY201368/Lumet/releases) 提供转换包。完整 Studio 的源码运行与整包构建使用本地配套显影资源。
+**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 Lumet 1.0.2](https://github.com/JAY201368/Lumet/releases/download/v1.0.2/Lumet-1.0.2-macOS-arm64.zip)
 
 ## 导入、检片与对比
 

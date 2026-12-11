@@ -1,8 +1,8 @@
-# Lumet 1.0.1
+# Lumet 1.0.2
 
 Lumet is an offline RAW conversion, Lumix-grade development, and LUT grading workbench for macOS Apple Silicon. Its extensible pipeline is designed for **Any non-Lumix RAW → Any Lumix RAW → Native-grade Development & LUT Application**, so other cameras can approach the look of native Panasonic RAW developed with Panasonic Photo Styles and custom LUTs. **Nikon Zf NEF → Panasonic DC-S5M2 RW2** ships as the complete source/target reference implementation. Native DC-S5M2 RW2 goes directly to development.
 
-Historical builds used macOS 15.7.5 on Apple Silicon. The bundled app includes its Python runtime and uses system Perl at `/usr/bin/perl` to run ExifTool. Processing runs locally without network calls or runtime downloads.
+The packaged app requires macOS 15 or later on Apple Silicon. It includes its Python runtime and uses system Perl at `/usr/bin/perl` to run ExifTool. Processing runs locally without network calls or runtime downloads.
 
 ## Run source
 
@@ -63,7 +63,7 @@ The following conversion details and measurements apply to the **built-in Nikon 
 - Sequential conversion bounds peak memory; temporary files live on the output filesystem and are cleaned up. Atomic hard-link publication refuses to overwrite existing files. Input files are never modified, and hashes are checked before publication.
 - Color mapping beyond the calibration charts is a working assumption. Local tests cover the newer WB inference, automatic illumination interpolation, metadata, and preview paths. Fresh LUMIX Lab validation of those paths remains open.
 
-This is a local-use build without Apple Developer ID notarization. Resource licenses are documented in [Third-party notices](THIRD_PARTY_NOTICES.md) and [licenses](licenses/).
+The GitHub release app is ad hoc signed. Apple notarization is unavailable for this build. Resource licenses are documented in [Third-party notices](THIRD_PARTY_NOTICES.md) and [licenses](licenses/).
 
 ## Windows x64
 

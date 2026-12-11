@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 from lumix_raw_contract import SensorCrop
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 CONVERTER_NAME = 'Lumet'
 STAGE_FRACTIONS = {'读取 NEF 与拍摄信息': .02, '读取 RAW 与拍摄信息': .02, '映射颜色与生成目标 RAW': .18,
                    '编码 RW2': .43, '验证 RAW 并更新照片预览': .72, '完成': .98}

@@ -3,6 +3,7 @@
   <h1>Lumet</h1>
   <p>任意非松下相机 RAW → 任意松下相机 RAW → 松下原厂级显影与多 LUT 同屏实时预览</p>
   <p>
+    <a href="https://github.com/JAY201368/Lumet/releases/download/v1.0.2/Lumet-1.0.2-macOS-arm64.zip"><strong>下载 macOS 完整版</strong></a> ·
     <a href="https://jay201368.github.io/Lumet/">展示页</a> ·
     <a href="docs/guide.md">使用与构建</a> ·
     <a href="docs/raw-development.md">显影后端</a> ·
@@ -11,7 +12,7 @@
   </p>
 </div>
 
-Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。
+Lumet Studio 1.0.2 是 macOS Apple Silicon 上的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。
 
 - **源与目标机型独立接入。** `raw_converter` 与 `raw_developer` 通过 `LumixRawFrame` 解耦，以 Tier 1 实测机型对、Tier 1.5 同传感器族和 Tier 2 CIE XYZ PCS 映射，让其他品牌相机的照片格调和松下定制 LUT 调色效果尽可能接近松下原厂 RAW 显影。
 - **多 LUT 同屏实时预览。** 按 `⌘ L` 在 33³ LUT 库中用当前 RAW 并排试色，再用检查器悬停试色和快照 A 比较配方。WebGL2 实时预览与全尺寸 Metal 导出共用曝光、白平衡、照片格调和 3D LUT 运算。
@@ -79,9 +80,17 @@ Lumet Studio 1.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 - 从文件、文件夹或 Finder 拖入照片，可切到网格检片、逐张微调、应用到选中或同步到全部。调色和队列操作支持多步撤销与重做（`⌘ Z` / `⇧⌘ Z`）。
 - 选择三种输出形态之一。停止导出、清空队列和删除库项目采用原地二次确认。停止后会完成正在处理的一张，再结束批次。
 
-## 快速开始（源码与命令行）
+## 下载与安装
 
-[GitHub Releases](https://github.com/JAY201368/Lumet/releases) 提供 NEF → RW2 转换包。以下 Studio 和 JPEG 命令使用含本地显影资源的完整工作区。先准备 Python 3.12、可用的 `clang++` 和 Swift 工具链，依赖包含 `pywebview`。
+完整版适用于搭载 Apple 芯片且运行 macOS 15 或更新版本的 Mac。解压 ZIP，将 `Lumet.app` 拖到「应用程序」并打开。应用自带 Python、RAW 转换与显影组件。
+
+应用采用临时签名，未经 Apple 公证。首次打开时，若 macOS 拦截，可在「系统设置 → 隐私与安全性」中选择「仍要打开」。[Apple 的打开说明](https://support.apple.com/zh-cn/102445)
+
+[下载 Lumet 1.0.2](https://github.com/JAY201368/Lumet/releases/download/v1.0.2/Lumet-1.0.2-macOS-arm64.zip) · [版本说明与 SHA-256 校验](https://github.com/JAY201368/Lumet/releases/tag/v1.0.2)
+
+## 从源码运行
+
+Studio 和 JPEG 命令使用含本地显影资源的完整工作区。先准备 Python 3.12、可用的 `clang++` 和 Swift 工具链，依赖包含 `pywebview`。
 
 从仓库根目录执行以下命令，将示例路径换成自己的文件和已有输出目录。
 

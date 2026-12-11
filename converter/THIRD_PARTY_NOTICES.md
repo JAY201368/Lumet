@@ -6,7 +6,7 @@ The project's original source code is licensed under the MIT License in the repo
 
 The source selection includes `assets/profiles.json`, the project's sample-fitted color matrices and numeric white-balance references, as project calibration data under MIT. S5M2 target metadata is in `assets/targets/DC-S5M2/spec.json`. The sanitized RW2 compatibility templates described below are in `assets/targets/DC-S5M2/templates/`. Manufacturer software and other third-party works retain their own licenses.
 
-The source release excludes original photographs and the local RAW development resources listed below. Third-party license obligations apply to their respective components.
+The macOS application package includes the RAW development resources listed below. Original photographs stay outside the application package. Third-party license obligations apply to their respective components.
 
 ## Bundled dependencies
 
@@ -29,7 +29,7 @@ No Nikon or Panasonic affiliation or endorsement is implied.
 
 ## Local RAW development resources
 
-`raw_developer` contains independently implemented Python/Swift/Metal processing. The complete local development workspace supplies these resources:
+`raw_developer` contains independently implemented Python/Swift/Metal processing. The complete Studio workspace and application package supply these resources:
 
 - `raw_developer/photoStyleLUT/` contains S5M2 photo-style tables from LUMIX Lab 3.1.0.
 - `raw_developer/low-iso-prelut.json` and `raw_developer/wb-calibration.json` contain low-ISO and white-balance calibration from the SHA-256-verified TECHOR_FilterKit data region.

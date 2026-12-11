@@ -48,6 +48,7 @@ a = Analysis(
         (str(p / 'vendor'), 'vendor'),
         (str(p / 'licenses'), 'licenses'),
         *([(str(p / '使用说明.html'), '.')] if (p / '使用说明.html').is_file() else []),
+        (str(p.parent / 'LICENSE'), '.'),
         (str(p / 'THIRD_PARTY_NOTICES.md'), '.'),
     ] + raw_data,
     hiddenimports=hiddenimports,
@@ -81,10 +82,10 @@ app = BUNDLE(
     icon=str(p / 'assets/icon.icns'),
     bundle_identifier='local.jay.lumet',
     info_plist={
-        'CFBundleShortVersionString': '1.0.1',
-        'CFBundleVersion': '3',
+        'CFBundleShortVersionString': '1.0.2',
+        'CFBundleVersion': '4',
         'NSHighResolutionCapable': True,
-        'LSMinimumSystemVersion': '13.0',
+        'LSMinimumSystemVersion': '15.0',
         'ATSApplicationFontsPath': 'assets/fonts',
         'CFBundleDocumentTypes': [{
             'CFBundleTypeName': 'Lumet Studio files',
