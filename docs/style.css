@@ -135,6 +135,8 @@ code { overflow-wrap: anywhere; font-size: .92em; }
 .keep-together { white-space: nowrap; }
 
 .section { margin-top: clamp(62px, 8vw, 112px); padding-top: clamp(23px, 4vw, 41px); border-top: 1px solid var(--edge-strong); }
+.section-dev { border-top: 2px solid var(--brass); }
+.section-kicker { margin-bottom: 10px; color: var(--brass); font-size: 13px; font-weight: 600; letter-spacing: .08em; }
 .section-lead { max-width: 72ch; margin: -12px 0 24px; color: var(--sub); font-size: 15px; line-height: 1.7; }
 .pipeline-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--metal); border: 1px solid var(--edge-strong); }
 .pipeline-switch button { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; align-items: center; gap: 11px; min-height: 53px; padding: 9px 14px; text-align: left; font-size: 14px; }

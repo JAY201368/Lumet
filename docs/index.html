@@ -5,27 +5,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121212">
-  <meta name="description" content="Lumet Studio 是离线 RAW 工作台，支持独立接入源与目标机型，从跨品牌 RAW 转换到松下 RW2 显影、多 LUT 同屏实时预览和 Metal 全尺寸导出。">
-  <meta property="og:title" content="Lumet Studio">
-  <meta property="og:description" content="可扩展的跨品牌 RAW → 松下 RW2 → 原厂级显影与多 LUT 同屏实时预览。内置 Nikon Zf → Panasonic DC-S5M2 参考实现。">
+  <meta name="description" content="让非松下相机用上原厂级松下色彩与 LUT：跨品牌 RAW 转松下 RW2，并支持多 LUT 同屏实时预览与本地调色出图。">
+  <meta property="og:title" content="Lumet">
+  <meta property="og:description" content="让非松下相机用上原厂级松下色彩与 LUT：跨品牌 RAW 转松下 RW2，并支持多 LUT 同屏预览与本地调色出图。">
   <meta property="og:image" content="https://jay201368.github.io/Lumet/assets/icon.png">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/icon.png">
   <link rel="stylesheet" href="style.css">
   <script src="showcase.js" defer></script>
-  <title>Lumet Studio · 跨品牌 RAW 转换、松下显影与多 LUT 同屏预览</title>
+  <title>Lumet · 让非松下相机用上原厂级松下色彩与 LUT</title>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
   <header class="site-header wrap">
     <a class="brand" href="#main"><img src="assets/icon.png" width="28" height="28" alt="">Lumet</a>
     <nav aria-label="主导航">
-      <a href="#why-raw">为何转换</a>
-      <a href="#pipeline">管线</a>
-      <a href="#accuracy">原厂还原</a>
-      <a href="#studio">Studio</a>
+      <a href="#why-raw">效果对比</a>
+      <a href="#features">主要功能</a>
+      <a href="#developers">开发者</a>
       <a class="external" href="https://github.com/JAY201368/Lumet">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
-      <a class="primary" href="#start">获取与运行</a>
+      <a class="primary" href="#download">下载 macOS 版</a>
     </nav>
   </header>
 
@@ -33,20 +32,20 @@
     <section class="hero wrap" id="studio" aria-labelledby="product-title">
       <div class="hero-intro">
         <h1 id="product-title">Lumet</h1>
-        <p>任意非松下相机 RAW → 任意松下相机 RAW → 松下原厂级显影与 LUT 套用。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个调色效果。内置 Nikon Zf → Panasonic DC-S5M2 参考实现，离线运行于 macOS Apple Silicon。</p>
+        <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT。你可以在 Mac 上离线预览多款 <code>.cube</code> LUT 并直接出图，也可以转成松下兼容的 RW2 文件导入 LUMIX Lab 继续调色。内置支持 Nikon Zf 与 Panasonic DC-S5M2。</p>
       </div>
       <figure class="studio-figure">
         <div class="viewfinder" id="studio-frame">
           <a class="studio-image" id="studio-image" href="assets/studio-grading.webp">
-            <img src="assets/studio-grading.webp" width="2800" height="1800" alt="Lumet Studio 单图暗房，右侧检查器显示自然格调和 Ektar100 Plady">
+            <img src="assets/studio-grading.webp" width="2800" height="1800" alt="Lumet Studio 单图调色界面，右侧检查器显示自然格调和 Ektar100 Plady">
           </a>
         </div>
         <figcaption class="view-controls">
           <div class="view-switch" id="view-switch" role="group" aria-label="切换 Studio 视图" hidden>
-            <button type="button" data-view="grading" aria-pressed="true" aria-controls="studio-frame">单图暗房调色</button>
-            <button type="button" data-view="split" aria-pressed="false" aria-controls="studio-frame">分屏原图对比</button>
+            <button type="button" data-view="grading" aria-pressed="true" aria-controls="studio-frame">单图调色</button>
+            <button type="button" data-view="split" aria-pressed="false" aria-controls="studio-frame">分屏对比</button>
             <button type="button" data-view="grid" aria-pressed="false" aria-controls="studio-frame">网格检片</button>
-            <button type="button" data-view="lut-library" aria-pressed="false" aria-controls="studio-frame">33³ LUT 库</button>
+            <button type="button" data-view="lut-library" aria-pressed="false" aria-controls="studio-frame">多 LUT 预览库</button>
           </div>
           <span class="capture-meta" id="studio-image-meta" role="status">Nikon Zf NEF · 自然格调 + Ektar100 Plady</span>
         </figcaption>
@@ -54,23 +53,23 @@
     </section>
 
     <section class="section wrap" id="why-raw" aria-labelledby="comparison-title">
-      <h2 id="comparison-title">为什么要先转<span class="keep-together">松下 RAW</span> 再套 LUT</h2>
-      <p class="section-lead">松下 LUT 针对松下原生色彩科学和对应照片格调（Photo Style）的输出设计。其他品牌 RAW 的显影结果与机内 JPG 带有各自的色彩映射和反差曲线，直接套用会明显改变高光层次和色相。Lumet 先在 14 位线性 RAW 阶段校准到目标松下机型，再按目标照片格调显影并套用 LUT。</p>
+      <h2 id="comparison-title">为什么不能直接给其他相机的照片套<span class="keep-together">松下 LUT</span></h2>
+      <p class="section-lead">松下的 LUT 都是按照松下机身自带的色彩和「照片格调（Photo Style）」调校的。如果直接拿尼康等其他相机的机内直出 JPG、或者用普通修图软件打开的 RAW 去套，因为各家相机的色彩和对比度曲线本来就不一样，套出来很容易高光泛白、整体偏色。Lumet 会在处理 RAW 原始数据的阶段先把色彩校准到松下机身的标准，再套上对应的照片格调和 LUT。</p>
       <figure class="comparison">
         <div class="comparison-frame" id="comparison-frame">
           <div class="comparison-layer">
             <img id="comparison-right-img" src="assets/compare-nikon-lut.webp" width="1500" height="1000" alt="尼康 Zf 机内直出 JPG 直接套用同款 Ektar100 Plady 的山谷村落" loading="lazy">
           </div>
           <div class="comparison-layer comparison-left">
-            <img src="assets/compare-lumet.webp" width="1500" height="1000" alt="Lumet 从 NEF 转松下 RAW、以自然格调显影并套用 Ektar100 Plady 的山谷村落" loading="lazy">
+            <img src="assets/compare-lumet.webp" width="1500" height="1000" alt="Lumet 从 NEF 转为松下色彩并套用自然格调与 Ektar100 Plady 的山谷村落" loading="lazy">
           </div>
-          <span class="comparison-caption">Lumet 导出</span>
+          <span class="comparison-caption">Lumet 处理</span>
           <span class="comparison-caption" id="comparison-right-caption">尼康 JPG 直接套同款 LUT</span>
           <div class="comparison-line" aria-hidden="true"></div>
           <div class="comparison-grip" aria-hidden="true" id="comparison-grip" hidden>
             <svg viewBox="0 0 24 24"><path d="m8 9-3 3 3 3m8-6 3 3-3 3"/></svg>
           </div>
-          <input type="range" id="comparison-divider" min="0" max="100" value="50" aria-label="Lumet 导出画面比例" aria-valuetext="50%" hidden>
+          <input type="range" id="comparison-divider" min="0" max="100" value="50" aria-label="Lumet 处理画面比例" aria-valuetext="50%" hidden>
         </div>
         <figcaption class="view-controls comparison-controls">
           <div class="view-switch comparison-switch" id="comparison-switch" role="group" aria-label="切换右侧对照图" hidden>
@@ -78,15 +77,66 @@
             <button type="button" data-compare="nikon" aria-pressed="false" aria-controls="comparison-frame">尼康 Zf 直出 JPG</button>
           </div>
           <div class="comparison-note">
-            <span id="comparison-meta" role="status">同一次曝光，均套用 Ektar100 Plady。右侧直接套用松下 LUT 后高光泛白、色相偏移，左侧先转换为松下 RAW，再以自然格调显影，保留更多高光层次。</span>
+            <span id="comparison-meta" role="status">同一次拍摄，均套用 Ektar100 Plady。右侧直接套用松下 LUT 后高光泛白、颜色发偏；左侧先转成松下色彩并套用自然格调，保留了更自然的高光层次。</span>
             <span id="comparison-hint" hidden>拖动分割线或用方向键对照。</span>
           </div>
         </figcaption>
       </figure>
     </section>
 
-    <section class="section wrap" id="pipeline" aria-labelledby="pipeline-title">
-      <h2 id="pipeline-title">跨品牌 RAW 到松下原厂调色的完整管线</h2>
+    <section class="section wrap" id="features" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">主要功能</h2>
+      <div class="workflow">
+        <dl class="workflow-steps">
+          <div><dt>多 LUT 同屏预览</dt><dd>按 <kbd>⌘ L</kbd> 打开 LUT 库，把你收藏的 <code>.cube</code> LUT 铺在屏幕上，直接用当前正在修的照片实时并排看效果，不用一个个点开试色。支持搜索、收藏、改名和一键装入 LUT 1／LUT 2；没导入照片时也会用内置参考图预览。</dd></div>
+          <div><dt>双层叠加与试色</dt><dd>最多同时叠加两层 LUT，每层独立调节浓度（0–100%），支持直接拖入 <code>.cube</code> 或一键互换两层顺序。鼠标悬停在照片格调或 LUT 菜单上就能实时预览；点「定格 A」保存对比版本后，按住 <kbd>A</kbd> 或分屏随时对比，也可「换回 A」互换配方。</dd></div>
+          <div><dt>修图与批量管理</dt><dd>提供曝光调整、白平衡吸管与色温／色调二维靶盘、直方图（<kbd>H</kbd>）、过曝／欠曝提醒（<kbd>J</kbd>）与局部放大镜（<kbd>M</kbd>／按住 <kbd>⌥</kbd>）。支持从访达拖入照片或文件夹，切到网格检片、批量同步参数，并支持多步撤销和重做。右侧检查器可切换源与目标机型，或还原 EXIF 识别结果。</dd></div>
+          <div><dt>导出与原片安全</dt><dd>按需选择「仅导出 JPG」「同时导出 RW2 和 JPG」或「仅导出 RW2（导入 LUMIX Lab）」。不会改动你的原片；清空队列、停止导出和删除库项目都带二次确认，中途停止会等当前这张处理完再结束。</dd></div>
+        </dl>
+        <div class="workflow-reference">
+          <h3>常用快捷键</h3>
+          <dl class="shortcuts">
+            <div><dt><kbd>⌘ O</kbd></dt><dd>导入照片</dd></div>
+            <div><dt><kbd>⌘ L</kbd></dt><dd>打开多 LUT 同屏预览库</dd></div>
+            <div><dt><kbd>Space</kbd> / <kbd>\</kbd></dt><dd>按住对比原图</dd></div>
+            <div><dt><kbd>S</kbd> / <kbd>A</kbd></dt><dd>切换分屏／按住对比快照 A</dd></div>
+            <div><dt><kbd>H</kbd> / <kbd>J</kbd> / <kbd>M</kbd></dt><dd>直方图／过曝提醒／放大镜</dd></div>
+            <div><dt><kbd>⌘ Z</kbd> / <kbd>⇧⌘ Z</kbd></dt><dd>多步撤销／重做</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>退出试色或关闭弹窗</dd></div>
+          </dl>
+          <h3>内置 16 种松下照片格调</h3>
+          <ul class="style-list">
+            <li>标准</li><li>鲜艳</li><li>自然</li><li>单色</li><li>风景</li><li>人像</li><li>L.单色</li><li>Like709</li>
+            <li>L.单色D</li><li>平坦</li><li>V-Log</li><li>电影风格D2</li><li>电影风格V2</li><li>L.单色S</li><li>L.ClassicNeo</li><li>Leica Monochrome</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="download" aria-labelledby="download-title">
+      <div class="start-layout">
+        <div>
+          <h2 id="download-title"><span class="display">Lumet 2.0.0</span></h2>
+          <p>适用于搭载 Apple 芯片（M 系列）且运行 macOS 15 或更新版本的 Mac</p>
+          <p class="source-note">所有处理都在本机离线完成，不需要联网，也不会上传照片。应用已内置全部运行组件，下载解压后将 <code>Lumet.app</code> 拖进「应用程序」即可使用。</p>
+          <p class="source-note">当前内置支持 <strong>Nikon Zf（12/14 位 NEF，全画幅／方形／DX）</strong>与 <strong>Panasonic DC-S5M2（原生 14 位 RW2）</strong>。首次打开若被 macOS 拦截（因尚未经过 Apple 公证），可在「系统设置 → 隐私与安全性」点击「仍要打开」（<a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a>）。</p>
+        </div>
+        <div class="start-links">
+          <a class="primary external" href="https://github.com/JAY201368/Lumet/releases/download/v2.0.0/Lumet-2.0.0-macOS-arm64.zip">下载 macOS 完整版 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+          <p>解压后将 Lumet.app 拖入「应用程序」。</p>
+          <ul>
+            <li><a class="external" href="https://github.com/JAY201368/Lumet/releases/tag/v2.0.0">版本说明与校验信息 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+            <li><a class="external" href="guide.md">使用指南 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+            <li><a href="#developers">查看开发者文档与源码构建</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-dev wrap" id="developers" aria-labelledby="pipeline-title">
+      <p class="section-kicker">开发者与技术细节</p>
+      <h2 id="pipeline-title">跨品牌 RAW 到松下原厂显影的完整管线</h2>
+      <p class="section-lead">以下内容面向希望了解内部色彩管线、查阅实测基线、从源码构建或接入新相机机型的开发者。</p>
       <div class="pipeline-switch" id="pipeline-switch" role="group" aria-label="查看处理阶段" hidden>
         <button type="button" aria-pressed="true" aria-controls="stage-raw"><span class="step">01</span><span>RAW 输入与 Bayer 校准</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
         <button type="button" aria-pressed="false" aria-controls="stage-linear"><span class="step">02</span><span>线性显影与白平衡</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
@@ -143,41 +193,11 @@
       </details>
     </section>
 
-    <section class="section wrap" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">Lumet Studio 桌面工作台</h2>
-      <div class="workflow">
-        <dl class="workflow-steps">
-          <div><dt>相机路由与暗房工具</dt><dd>在检查器切换已注册的源与目标机型，或恢复 EXIF 识别的来源。Retina 画布提供 RGB／亮度直方图、高光／暗部斑马纹、测光放大镜（<kbd>M</kbd>／按住 <kbd>⌥</kbd>）、白平衡吸管与二维靶盘。点「定格 A」后可按住 <kbd>A</kbd> 或分屏对比快照，也可用「换回 A」交换配方。</dd></div>
-          <div><dt>批量调色</dt><dd>导入文件、文件夹或从 Finder 拖放。在网格中检片，或在单图中缩放平移、逐张调色。可应用到选中或同步到全部，并撤销同步与队列操作。</dd></div>
-          <div><dt>多 LUT 同屏实时预览</dt><dd>按 <kbd>⌘ L</kbd> 打开 33³ LUT 库。全部 LUT 各有一张 WebGL2 卡片，可同屏并排比较，滚动时加载可见卡片。卡片沿用当前 RAW 的曝光与白平衡，使用 LUT 的可用默认格调或当前格调。没有照片时使用标准色阶参考图。支持搜索、收藏筛选和一键装入 LUT 1／LUT 2。可在检查器悬停试用格调或 LUT、拖入 <code>.cube</code>，或用「互换」交换两层。</dd></div>
-          <div><dt>安全导出</dt><dd>清空、停止和删除库项目需原地二次确认。停止时先完成正在导出的照片。</dd></div>
-        </dl>
-        <div class="workflow-reference">
-          <h3>快捷键</h3>
-          <dl class="shortcuts">
-            <div><dt><kbd>⌘ O</kbd></dt><dd>导入照片</dd></div>
-            <div><dt><kbd>⌘ L</kbd></dt><dd>打开多 LUT 同屏预览库</dd></div>
-            <div><dt><kbd>Space</kbd> / <kbd>\</kbd></dt><dd>按住对比原图</dd></div>
-            <div><dt><kbd>S</kbd> / <kbd>A</kbd></dt><dd>切换分屏／按住对比快照 A</dd></div>
-            <div><dt><kbd>H</kbd> / <kbd>J</kbd> / <kbd>M</kbd></dt><dd>直方图／斑马纹／测光</dd></div>
-            <div><dt><kbd>⌘ Z</kbd> / <kbd>⇧⌘ Z</kbd></dt><dd>多步撤销／重做</dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd>退出试色、复位确认或关闭弹窗</dd></div>
-          </dl>
-          <h3>内置 DC-S5M2 的 16 种照片格调</h3>
-          <ul class="style-list">
-            <li>标准</li><li>鲜艳</li><li>自然</li><li>单色</li><li>风景</li><li>人像</li><li>L.单色</li><li>Like709</li>
-            <li>L.单色D</li><li>平坦</li><li>V-Log</li><li>电影风格D2</li><li>电影风格V2</li><li>L.单色S</li><li>L.ClassicNeo</li><li>Leica Monochrome</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="section wrap" id="start" aria-labelledby="start-title">
+    <section class="section wrap" id="source" aria-labelledby="source-title">
       <div class="start-layout">
         <div>
-          <h2 id="start-title"><span class="display">Lumet 2.0.0</span></h2>
-          <p>Apple Silicon · macOS 15 或更新版本</p>
-          <p class="source-note">从源码运行需要本地显影资源、Python 3.12、<code>clang++</code> 与 Swift 工具链。从工作区的根目录执行。</p>
+          <h2 id="source-title">从源码运行与 CLI 入口</h2>
+          <p class="source-note">从源码运行 Studio 和 JPEG 导出需要包含本地显影资源的完整工作区，以及 Python 3.12、<code>clang++</code>、Swift 工具链与 <code>pywebview</code>。以下命令从仓库根目录执行。</p>
           <pre tabindex="0" aria-label="Studio 源码运行命令"><code>cd converter
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -189,13 +209,11 @@ python -m workflow photo.NEF --target DC-S5M2 \
   -o /path/to/output --output-mode jpg_only</code></pre>
         </div>
         <div class="start-links">
-          <a class="primary external" href="https://github.com/JAY201368/Lumet/releases/download/v2.0.0/Lumet-2.0.0-macOS-arm64.zip">下载 macOS 完整版 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
-          <p>解压后将 Lumet.app 拖入「应用程序」。</p>
+          <h3>技术文档</h3>
           <ul>
-            <li><a class="external" href="https://github.com/JAY201368/Lumet/releases/tag/v2.0.0">版本说明与 SHA-256 校验 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
             <li><a class="external" href="guide.md">使用与构建指南 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
             <li><a class="external" href="raw-development.md">RAW 显影与导出文档 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
-            <li><a class="external" href="CAMERA_ONBOARDING_SOP.md">相机接入与标定 SOP <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
+            <li><a class="external" href="CAMERA_ONBOARDING_SOP.md">相机接入与 PCS 标定 SOP <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
             <li><a class="external" href="https://github.com/JAY201368/Lumet/blob/main/converter/THIRD_PARTY_NOTICES.md">第三方声明 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
           </ul>
         </div>

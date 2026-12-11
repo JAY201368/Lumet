@@ -2,20 +2,20 @@
 
 const VIEWS = {
   grading: {
-    alt: "Lumet Studio 单图暗房，右侧检查器显示自然格调和 Ektar100 Plady",
+    alt: "Lumet Studio 单图调色界面，右侧检查器显示自然格调和 Ektar100 Plady",
     caption: "Nikon Zf NEF · 自然格调 + Ektar100 Plady",
   },
   split: {
-    alt: "Lumet Studio 分屏，左侧为原片基准，右侧为当前调色",
-    caption: "原片基准与 Ektar100 Plady 调色同屏对比",
+    alt: "Lumet Studio 分屏对比，左侧为原图，右侧为当前调色",
+    caption: "原图与 Ektar100 Plady 调色同屏对比",
   },
   grid: {
-    alt: "Lumet Studio 网格中排列同一曝光的 NEF 与兼容 RW2",
-    caption: "同一帧的 NEF 与兼容 RW2 · 底部显示队列状态",
+    alt: "Lumet Studio 网格中排列同一次拍摄的 NEF 与兼容 RW2",
+    caption: "同一次拍摄的 NEF 与兼容 RW2 · 底部显示队列状态",
   },
   "lut-library": {
     alt: "Lumet Studio LUT 库以两行三列实时预览六款 LUT，包括 Ektar100 Plady",
-    caption: "同一张 Nikon Zf NEF · 六款 33³ LUT 同屏预览",
+    caption: "同一张 Nikon Zf NEF · 六款 LUT 同屏实时预览",
   },
 };
 
@@ -24,13 +24,13 @@ const COMPARISONS = {
     src: "assets/compare-nikon-lut.webp",
     alt: "尼康 Zf 机内直出 JPG 直接套用同款 Ektar100 Plady 的山谷村落",
     label: "尼康 JPG 直接套同款 LUT",
-    note: "同一次曝光，均套用 Ektar100 Plady。右侧直接套用松下 LUT 后高光泛白、色相偏移，左侧先转换为松下 RAW，再以自然格调显影，保留更多高光层次。",
+    note: "同一次拍摄，均套用 Ektar100 Plady。右侧直接套用松下 LUT 后高光泛白、颜色发偏；左侧先转成松下色彩并套用自然格调，保留了更自然的高光层次。",
   },
   nikon: {
     src: "assets/compare-nikon.webp",
     alt: "尼康 Zf 机内直出的山谷村落",
     label: "尼康 Zf 直出 JPG",
-    note: "同一次曝光的两张成片。左侧由 Lumet 从 NEF 转松下 RAW，以自然格调显影并套用 Ektar100 Plady。右侧为未套 LUT 的尼康 Zf 机内直出 JPG。",
+    note: "同一次拍摄的两张成片。左侧由 Lumet 从 NEF 转为松下色彩并套用自然格调与 Ektar100 Plady；右侧为未套 LUT 的尼康 Zf 机内直出 JPG。",
   },
 };
 
