@@ -312,6 +312,15 @@ class PcsMatrixMapper(MatrixColorMapper):
     def __init__(self, *, home: Path | None = None):
         self.home = Path(home or HOME)
 
+    def supports_target(self, writer):
+        # The source matrix may only become available after decoding the RAW.
+        # The target is known now, before Studio advertises this combination.
+        try:
+            calibration, _ = self._target_calibration(writer, writer.spec.model_id)
+            return isinstance(calibration, CameraPcsCalibration)
+        except (OSError, ValueError):
+            return False
+
     def _source_calibration(self, info, source_id):
         calibration = getattr(info, 'pcs_calibration', None)
         if calibration is not None:

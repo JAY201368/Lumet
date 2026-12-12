@@ -79,6 +79,8 @@ class ConversionPairSpec:
     version: str = '1.0.0'
     tier: str = 'direct_pair'
     match_path: Path | None = None
+    family_targets: tuple[str, ...] | None = None
+    family_priority: int = 0
 
 
 @dataclass

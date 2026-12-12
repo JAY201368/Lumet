@@ -31,6 +31,11 @@ class ConverterRegistry:
         self.mappers[mapper.strategy_id] = mapper
 
     def register_pair(self, pair):
+        if type(pair.family_priority) is not int:
+            raise ValueError('family_priority must be an integer')
+        if pair.family_targets is not None and (not isinstance(pair.family_targets, tuple) or
+                not all(isinstance(name, str) and name for name in pair.family_targets)):
+            raise ValueError('family_targets must contain target model IDs')
         self.pairs[pair.source_id, pair.target_model_id] = pair
 
     def supported_extensions(self):
@@ -67,6 +72,27 @@ class ConverterRegistry:
     def get_pair(self, source_id, target_model_id):
         return self.resolve_pair(source_id, target_model_id)
 
+    def _family_pair(self, source_id, spec, strategy):
+        # Matrix profiles can cross image dimensions, but their signal units
+        # and sensor response must agree. Never pick a donor by insertion order.
+        fields = ('sensor_family', 'bit_depth', 'pedestal', 'raw_max', 'target_ceiling', 'bayer_pattern')
+        candidates = []
+        for pair in self.pairs.values():
+            if (pair.source_id != source_id or pair.tier != 'direct_pair' or
+                    pair.strategy_id not in self.mappers or strategy not in (None, pair.strategy_id) or
+                    (pair.family_targets is not None and spec.model_id not in pair.family_targets)):
+                continue
+            peer = self.targets.get(pair.target_model_id)
+            if peer and all(getattr(peer.spec, key) == getattr(spec, key) for key in fields):
+                candidates.append(pair)
+        candidates.sort(key=lambda p: p.family_priority, reverse=True)
+        if not candidates or (len(candidates) > 1 and candidates[0].family_priority == candidates[1].family_priority):
+            return None
+        pair = candidates[0]
+        return ConversionPairSpec(f'{source_id}_to_{spec.model_id}_via_{pair.pair_id}', source_id,
+                                  spec.model_id, pair.strategy_id, pair.profile_path, pair.version,
+                                  tier='sensor_family_pair')
+
     def resolve_pair(self, source_id: str, target_model_id: str, *,
                      strategy_id: str | None = None) -> ConversionPairSpec:
         if strategy_id is not None and strategy_id not in self.mappers:
@@ -78,18 +104,14 @@ class ConverterRegistry:
 
         writer = self.targets.get(target_model_id)
         if writer is not None and writer.spec.sensor_family:
-            for pair in self.pairs.values():
-                peer = self.targets.get(pair.target_model_id)
-                if (pair.source_id == source_id and strategy_id in (None, pair.strategy_id) and
-                        peer is not None and peer.spec.sensor_family == writer.spec.sensor_family):
-                    return ConversionPairSpec(f'{source_id}_to_{target_model_id}_via_{pair.pair_id}',
-                                              source_id, target_model_id, pair.strategy_id, pair.profile_path,
-                                              pair.version, tier='sensor_family_pair')
+            inherited = self._family_pair(source_id, writer.spec, strategy_id)
+            if inherited:
+                return inherited
 
         source = self.sources.get(source_id)
         pcs = self.pcs_strategy_id
         if (source is not None and writer is not None and source.supports_pcs and
-                pcs and pcs in self.mappers and strategy_id in (None, pcs)):
+                pcs and pcs in self.mappers and strategy_id in (None, pcs) and self.mappers[pcs].supports_target(writer)):
             return ConversionPairSpec(f'{source_id}_to_{target_model_id}_pcs', source_id, target_model_id,
                                       pcs, version=PCS_VERSION, tier='pcs')
 
@@ -98,7 +120,18 @@ class ConverterRegistry:
         raise ValueError(f'No conversion pair for {source_id} → {target_model_id}')
 
     def pairs_for_source(self, source_id):
-        return [p for p in self.list_pairs() if p.source_id == source_id]
+        pairs = [p for p in self.pairs.values() if p.source_id == source_id]
+        if source_id in self.sources:
+            pairs.extend(self._implicit_pairs(source_id))
+        return pairs
+
+    def _implicit_pairs(self, source_id):
+        for target in self.targets:
+            if (source_id, target) not in self.pairs:
+                try:
+                    yield self.resolve_pair(source_id, target)
+                except ValueError:
+                    continue
 
     def list_sources(self):
         return list(self.sources.values())
@@ -112,14 +145,7 @@ class ConverterRegistry:
     def list_pairs(self) -> list[ConversionPairSpec]:
         pairs = self.list_explicit_pairs()
         for source_id in self.sources:
-            for target_model_id in self.targets:
-                if (source_id, target_model_id) in self.pairs:
-                    continue
-                try:
-                    pair = self.resolve_pair(source_id, target_model_id)
-                except ValueError:
-                    continue
-                pairs.append(pair)
+            pairs.extend(self._implicit_pairs(source_id))
         return pairs
 
     def default_target_model(self):
@@ -142,6 +168,10 @@ def default_registry(home=None):
         for name in ('profile_path', 'match_path'):
             if fields.get(name) is not None:
                 fields[name] = (path.parent/fields[name]).resolve()
+        if fields.get('family_targets') is not None:
+            if not isinstance(fields['family_targets'], list):
+                raise ValueError(f'{path}: family_targets must be a list')
+            fields['family_targets'] = tuple(fields['family_targets'])
         fields.pop('template_dir', None)
         registry.register_pair(ConversionPairSpec(**fields))
     return registry
