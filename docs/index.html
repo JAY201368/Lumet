@@ -24,7 +24,7 @@
       <a href="#features">主要功能</a>
       <a href="#developers">开发者</a>
       <a class="external" href="https://github.com/JAY201368/Lumet">GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
-      <a class="primary" href="#download">下载 macOS 版</a>
+      <a class="primary" href="#download">下载 Lumet</a>
     </nav>
   </header>
 
@@ -32,7 +32,7 @@
     <section class="hero wrap" id="studio" aria-labelledby="product-title">
       <div class="hero-intro">
         <h1 id="product-title">Lumet</h1>
-        <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT。你可以在 Mac 上离线预览多款 <code>.cube</code> LUT 并直接出图，也可以转成松下兼容的 RW2 文件导入 LUMIX Lab 继续调色。内置支持 Nikon Zf 与 Panasonic DC-S5M2。</p>
+        <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT。你可以在 Mac 或 Windows 电脑上离线预览多款 <code>.cube</code> LUT 并直接出图，也可以转成松下兼容的 RW2 文件导入 LUMIX Lab 继续调色。内置支持 Nikon Zf 与 Panasonic DC-S5M2。</p>
       </div>
       <figure class="studio-figure">
         <div class="viewfinder" id="studio-frame">
@@ -90,11 +90,12 @@
         <dl class="workflow-steps">
           <div><dt>多 LUT 同屏预览</dt><dd>按 <kbd>⌘ L</kbd> 打开 LUT 库，把你收藏的 <code>.cube</code> LUT 铺在屏幕上，直接用当前正在修的照片实时并排看效果，不用一个个点开试色。支持搜索、收藏、改名。点击预览图会优先填入第一个空槽，两个槽位都已占用时可选择替换其中一个或取消；没导入照片时也会用内置参考图预览。</dd></div>
           <div><dt>双层叠加与试色</dt><dd>最多同时叠加两层 LUT，每层独立调节浓度（0–100%），支持直接拖入 <code>.cube</code> 或一键互换两层顺序。鼠标悬停在照片格调或 LUT 菜单上就能实时预览；点「定格 A」保存对比版本后，按住 <kbd>A</kbd> 或分屏随时对比，也可「换回 A」互换配方。</dd></div>
-          <div><dt>修图与批量管理</dt><dd>提供曝光调整、白平衡吸管与色温／色调二维靶盘、直方图（<kbd>H</kbd>）、过曝／欠曝提醒（<kbd>J</kbd>）与局部放大镜（<kbd>M</kbd>／按住 <kbd>⌥</kbd>）。支持从访达拖入照片或文件夹，切到网格检片、批量同步参数，并支持多步撤销和重做。右侧检查器可切换源与目标机型，或还原 EXIF 识别结果。</dd></div>
+          <div><dt>修图与批量管理</dt><dd>提供曝光调整、白平衡吸管与色温／色调二维靶盘、直方图（<kbd>H</kbd>）、过曝／欠曝提醒（<kbd>J</kbd>）与局部放大镜（<kbd>M</kbd>／按住 <kbd>⌥</kbd>）。支持从访达或文件资源管理器拖入照片或文件夹，切到网格检片、批量同步参数，并支持多步撤销和重做。右侧检查器可切换源与目标机型，或还原 EXIF 识别结果。</dd></div>
           <div><dt>导出与原片安全</dt><dd>按需选择「仅导出 JPG」「同时导出 RW2 和 JPG」或「仅导出 RW2（导入 LUMIX Lab）」。不会改动你的原片；清空队列、停止导出和删除库项目都带二次确认，中途停止会等当前这张处理完再结束。</dd></div>
         </dl>
         <div class="workflow-reference">
           <h3>常用快捷键</h3>
+          <p class="source-note">Windows 上用 <kbd>Ctrl</kbd> 代替 <kbd>⌘</kbd>，用 <kbd>Alt</kbd> 代替 <kbd>⌥</kbd>。</p>
           <dl class="shortcuts">
             <div><dt><kbd>⌘ O</kbd></dt><dd>导入照片</dd></div>
             <div><dt><kbd>⌘ L</kbd></dt><dd>打开多 LUT 同屏预览库</dd></div>
@@ -117,13 +118,15 @@
       <div class="start-layout">
         <div>
           <h2 id="download-title"><span class="display">Lumet 2.1.1</span></h2>
-          <p>适用于搭载 Apple 芯片（M 系列）且运行 macOS 15 或更新版本的 Mac</p>
-          <p class="source-note">所有处理都在本机离线完成，不需要联网，也不会上传照片。应用已内置全部运行组件，下载解压后将 <code>Lumet.app</code> 拖进「应用程序」即可使用。</p>
+          <p>适用于 macOS 15 及以上版本（Apple 芯片）和 Windows 10 / 11 x64（Intel 或 AMD）</p>
+          <p class="source-note">所有处理都在本机离线完成，不需要联网，也不会上传照片。Windows 版使用 WebView2 和 WebGL2，建议导出到本地 NTFS 磁盘。</p>
           <p class="source-note">当前内置支持 <strong>Nikon Zf（12/14 位 NEF，全画幅／方形／DX）</strong>与 <strong>Panasonic DC-S5M2（原生 14 位 RW2）</strong>。首次打开若被 macOS 拦截（因尚未经过 Apple 公证），可在「系统设置 → 隐私与安全性」点击「仍要打开」（<a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a>）。</p>
         </div>
         <div class="start-links">
           <a class="primary external" href="https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-macOS-arm64.zip">下载 macOS 完整版 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
           <p>解压后将 Lumet.app 拖入「应用程序」。</p>
+          <a class="primary external" href="https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip">下载 Windows x64 版 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
+          <p>完整解压后双击 Lumet.exe。</p>
           <ul>
             <li><a class="external" href="https://github.com/JAY201368/Lumet/releases/tag/v2.1.1">版本说明与校验信息 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
             <li><a class="external" href="guide.md">使用指南 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a></li>
@@ -141,7 +144,7 @@
         <button type="button" aria-pressed="true" aria-controls="stage-raw"><span class="step">01</span><span>RAW 输入与 Bayer 校准</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
         <button type="button" aria-pressed="false" aria-controls="stage-linear"><span class="step">02</span><span>线性显影与白平衡</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
         <button type="button" aria-pressed="false" aria-controls="stage-style"><span class="step">03</span><span>照片格调与双层 LUT</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
-        <button type="button" aria-pressed="false" aria-controls="stage-export"><span class="step">04</span><span>Metal 细节与输出</span></button>
+        <button type="button" aria-pressed="false" aria-controls="stage-export"><span class="step">04</span><span>细节与输出</span></button>
       </div>
       <div class="pipeline-readout">
         <article id="stage-raw">
@@ -154,11 +157,11 @@
         </article>
         <article id="stage-style">
           <h3>照片格调、多 LUT 预览与双层套用</h3>
-          <p>按目标机型应用照片格调，内置 S5M2 提供 16 种格调、低／高色温混合及低 ISO 预曲线，包含 V-Log、L.ClassicNeo 和 Leica Monochrome。Studio 可同屏实时预览多个 33³ LUT，再按顺序套用 0–2 层 <code>.cube</code> LUT，每层独立调整 0–100% 浓度。WebGL2 预览与 Metal 导出共用色彩运算。</p>
+          <p>按目标机型应用照片格调，内置 S5M2 提供 16 种格调、低／高色温混合及低 ISO 预曲线，包含 V-Log、L.ClassicNeo 和 Leica Monochrome。Studio 可同屏实时预览多个 33³ LUT，再按顺序套用 0–2 层 <code>.cube</code> LUT，每层独立调整 0–100% 浓度。WebGL2 预览与全尺寸导出共用色彩运算。</p>
         </article>
         <article id="stage-export">
-          <h3>Metal 全尺寸细节处理与安全输出</h3>
-          <p>色度降噪、六段亮度降噪和锐化后，依序应用 LUT，再截断至 8 位、裁切并物理旋转，写入 4:4:4 sRGB ICC JPEG。跨品牌源 RAW 也可输出经回读校验的目标 RW2。内置 Zf → S5M2 的「仅 JPG」通过 <code>encode_pana8 --map</code> 直通，实测与「RW2 + JPG」的解码像素差为 0。发布前核对原片哈希，输出以硬链接原子发布。</p>
+          <h3>全尺寸细节处理与安全输出</h3>
+          <p>Mac 使用 Metal，Windows 使用多线程 CPU。完成色度降噪、六段亮度降噪和锐化后，依序应用 LUT，再截断至 8 位、裁切并物理旋转，写入 4:4:4 sRGB ICC JPEG。跨品牌源 RAW 也可输出经回读校验的目标 RW2。内置 Zf → S5M2 的「仅 JPG」通过 <code>encode_pana8 --map</code> 直通，实测与「RW2 + JPG」的解码像素差为 0。发布前核对原片哈希，输出以硬链接原子发布。</p>
         </article>
       </div>
       <dl class="output-strip" aria-label="输出模式与 M1 Pro 实测耗时">
@@ -197,7 +200,7 @@
       <div class="start-layout">
         <div>
           <h2 id="source-title">从源码运行与 CLI 入口</h2>
-          <p class="source-note">从源码运行 Studio 和 JPEG 导出需要包含本地显影资源的完整工作区，以及 Python 3.12、<code>clang++</code>、Swift 工具链与 <code>pywebview</code>。以下命令从仓库根目录执行。</p>
+          <p class="source-note">Windows 请参阅 <a href="https://github.com/JAY201368/Lumet/blob/main/converter/WINDOWS.md">Windows 构建指南</a>。在 Mac 上从源码运行 Studio 和 JPEG 导出需要包含本地显影资源的完整工作区，以及 Python 3.12、<code>clang++</code>、Swift 工具链与 <code>pywebview</code>。以下命令从仓库根目录执行。</p>
           <pre tabindex="0" aria-label="Studio 源码运行命令"><code>cd converter
 python3.12 -m venv .venv
 source .venv/bin/activate

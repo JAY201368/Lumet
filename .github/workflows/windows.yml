@@ -11,9 +11,9 @@ jobs:
           python-version: '3.12'
           architecture: x64
       - name: Build and verify portable application
-        run: python windows/build.py
+        run: python converter/windows/build.py
       - uses: actions/upload-artifact@v4
         with:
           name: Lumet-Windows-x64
-          path: dist/Lumet-Windows-x64.zip
+          path: converter/dist/Lumet-Windows-x64.zip
           if-no-files-found: error

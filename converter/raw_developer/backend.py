@@ -1,4 +1,4 @@
-"""Metal development and atomic JPEG publication for Lumix sensor frames."""
+"""Metal and CPU development and atomic JPEG publication for Lumix sensor frames."""
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 import json
@@ -101,10 +101,14 @@ _gpu = Lock()
 
 
 def _run_jobs(runner, root, jobs):
+    if isinstance(runner, Path) and runner.suffix in ('.dll', '.dylib', '.so'):
+        from .cpu_runner import run_jobs
+        with _gpu:
+            return run_jobs(runner, root, jobs)
     (root / 'jobs.json').write_text(json.dumps(jobs))
     sections = ('frontend', 'demosaic', 'color', 'chroma', 'nr', 'sharp', 'lens', 'lut')
     shader = root / 'pipeline.metal'
-    shader.write_text('\n'.join((HERE / f'reference_{name}.metal').read_text() for name in sections))
+    shader.write_text('\n'.join((HERE / f'reference_{name}.metal').read_text(encoding='utf-8') for name in sections))
     with _gpu:
         run = subprocess.run([str(runner), '-', str(root), str(shader), '--prune-intermediates'],
                              capture_output=True, text=True)
@@ -182,8 +186,13 @@ class Developer:
         return self.registry.get(camera_model or self.registry.default_model_id()).wb_calibration_data()
 
     def _runner(self):
+        if sys.platform == 'win32':
+            library = HERE / 'lumet_cpu.dll'
+            if not library.is_file():
+                raise RuntimeError('缺少 Windows 显影组件 lumet_cpu.dll，请重新解压完整安装包。')
+            return library
         if sys.platform != 'darwin':
-            raise RuntimeError('Independent RAW rendering currently requires macOS Metal')
+            raise RuntimeError('RAW rendering requires Windows x64 or macOS Metal')
         bundled = HERE / 'raw-developer-runner'
         if bundled.is_file():
             return bundled
@@ -364,7 +373,7 @@ class Developer:
         notify('显影、格调与 LUT')
         if rendered is not None:
             pixels = rendered
-            gpu = 'Reused full-resolution Metal preview'
+            gpu = 'Reused full-resolution preview'
         else:
             gpu = _run_jobs(runner, root, jobs)
             if destination is None:

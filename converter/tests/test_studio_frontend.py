@@ -60,7 +60,7 @@ class FrontendContract(unittest.TestCase):
         self.assertNotIn('组合预设', ''.join(page.visible_text))
         self.assertNotIn('bundle-path', ids)
         self.assertNotIn('LUMIX Lab 资源', ''.join(page.visible_text))
-        self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←×➕]|Lorem ipsum|TODO')
+        self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←➕]|(?<!\d)×|×(?!\d)|Lorem ipsum|TODO')
         for name, mime in [('styles.css', 'text/css; charset=utf-8'), ('lumet-mark.svg', 'image/svg+xml'),
                            *((p.name, 'text/javascript; charset=utf-8') for p in (HOME/'web').glob('*.js'))]:
             with self.subTest(name=name), urlopen(self.url+'web/'+name) as response:

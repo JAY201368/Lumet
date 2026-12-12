@@ -241,6 +241,7 @@ pre { margin: 8px 0 0; padding: 12px 14px; overflow-x: auto; background: var(--w
 pre code { font-size: inherit; overflow-wrap: normal; }
 .start-links { padding-top: 9px; }
 .start-links p { margin-top: 8px; color: var(--sub); font-size: 14px; }
+.start-links p + .primary { margin-top: 16px; }
 .start-links ul { list-style: none; margin: 15px 0 0; padding: 0; border-top: 1px solid var(--edge); }
 .start-links li { padding: 8px 0; border-bottom: 1px solid var(--edge); }
 .start-links li a { width: 100%; justify-content: space-between; font-size: 14px; }

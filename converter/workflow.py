@@ -154,7 +154,7 @@ class PhotoWorkflow:
             for fields in rows:
                 if not isinstance(fields, dict) or not isinstance(fields.get('SourceFile'), str):
                     continue
-                key = keys.get(fields.get('SourceFile'))
+                key = keys.get(os.path.normpath(fields['SourceFile']))
                 if key is None or 'Error' in fields:
                     continue
                 try:

@@ -13,7 +13,8 @@ class PlatformTests(unittest.TestCase):
              patch.object(support.subprocess, 'CREATE_NO_WINDOW', 0x08000000, create=True), \
              patch.object(support.subprocess, 'run') as run:
             self.assertEqual(support.encoder_path(Path('bundle')).name, 'encode_pana8.exe')
-            self.assertEqual(support.exiftool_command(Path('bundle')), [str(Path('bundle/vendor/exiftool.exe'))])
+            self.assertEqual(support.exiftool_command(Path('bundle')),
+                             [str(Path('bundle/vendor/exiftool_files/perl.exe').resolve()), '-Ilib', 'exiftool.pl'])
             support.run_tool(['encoder.exe', '中文 路径'], capture_output=True, timeout=10)
             self.assertEqual(run.call_args.kwargs['creationflags'], 0x08000000)
             self.assertEqual(run.call_args.kwargs['encoding'], 'utf-8')

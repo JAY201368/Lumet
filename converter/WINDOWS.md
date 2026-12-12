@@ -1,49 +1,38 @@
-# Lumet Windows x64
+# Lumet Studio · Windows x64
 
-目标平台：Windows 10/11 x64（Intel / AMD）。Windows ARM64 原生版本未提供。
+适用于 Windows 10 / 11 的 64 位 Intel 或 AMD 电脑。使用 Microsoft Edge WebView2 和 WebGL2 显示调色工作区，全尺寸显影使用多线程 CPU。Windows 和 Mac 共用相机配置、照片格调、LUT 和显影计算代码。CPU 与 Metal 的浮点计算会有细微差异，导出速度取决于处理器。
 
-Lumet 的完整管线面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」**。Windows x64 构建提供跨相机 RAW → 松下兼容 RW2 转换，使用可扩展的共享 `raw_converter` 引擎，内置 **Nikon Zf → Panasonic DC-S5M2** 参考实现。Metal 全尺寸显影与 Studio 的多 LUT 同屏实时调色运行于 macOS Apple Silicon。
+## 安装与使用
 
-当前交付是 Windows 适配源码与构建包，不是已经生成的 EXE。开发机为 macOS，无 Windows 虚拟机；Windows 实机打包、启动和完整转换尚待执行。现有 macOS 成品保留。
+1. [下载 Windows x64 便携版](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip)，完整解压到本地磁盘，保留 `Lumet.exe` 旁边的 `_internal` 文件夹。双击 `Lumet.exe` 启动。程序未做代码签名。
+2. 电脑需要支持 WebGL2 的图形驱动、.NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。若缺少 WebView2，可从微软页面安装 Evergreen x64。Python、ExifTool、Perl、RAW 编码器和显影组件已随包提供。照片在本机处理。
+3. 用 `Ctrl+O` 导入 Nikon Zf NEF 或 Panasonic DC-S5M2 RW2，也可从文件资源管理器拖入照片或文件夹。按 `Ctrl+L` 打开 LUT 库，可叠加两层 33³ 的 `.cube`。按 `Ctrl+Z` 撤销，`Ctrl+Shift+Z` 重做，按住 `Alt` 测光。
+4. 选择本地 NTFS 输出目录，用 `Ctrl+Enter` 导出。支持仅 JPG、RW2 + JPG、仅 RW2。原生 RW2 跳过转换。为避免覆盖已有文件，输出需要硬链接，FAT32 和 exFAT 不适用。
 
-## 在 Windows 生成应用
+设置和 LUT 库位于 `%LOCALAPPDATA%\Lumet`，启动异常日志为该目录的 `startup.log`。升级时请整体替换程序文件夹。当前包为 x64 架构。
 
-只需在构建电脑安装一次：
+## 命令行
 
-1. Python 3.12 **64 位**，安装时包含 pip、venv、Tcl/Tk 和 Python Launcher。
-2. Visual Studio 2022 Build Tools，选择「使用 C++ 的桌面开发」，包含 MSVC x64 工具及 Windows SDK。
-3. 将本包解压到本地 NTFS 磁盘。双击 `build-windows.cmd`。首次构建会联网安装锁定版本的 Python 依赖。构建时会从官方 SourceForge 下载 ExifTool 13.59 x64，连同 Perl 运行库一起打包，无需另装 Perl。下载失败时可按文末说明手动放置。
-
-构建完成得到 `dist/Lumet-Windows-x64.zip`。把它复制给使用者；解压后双击其中 `Lumet.exe`。必须保留整个文件夹，包括 `_internal`。使用者不需要 Python、Perl、编译器或联网。
-
-若要同时执行真实照片验收，在终端运行：
+在解压目录中用 PowerShell 调用随包附带的 Python，可直接看到进度和错误。显影命令的输出目录需已存在。
 
 ```powershell
-py -3.12 windows/build.py --sample "D:\照片\样本.NEF"
+.\_internal\python.exe -X utf8 -B .\_internal\app.py --cli "D:\照片" -o "D:\输出"
+.\_internal\python.exe -X utf8 -B .\_internal\app.py --develop "D:\照片\样本.NEF" -o "D:\输出" --output-mode jpg_only --style natural
 ```
 
-构建脚本会编译原生 x64 编码器、运行单元测试、打包，并将成品搬到含中文和空格的临时路径，检查窗口创建、模板、ExifTool、编码器。提供 NEF 后还会转换两次，检查全部 24,080,064 个 RAW 样本回读、同名另存与原片哈希。验收记录随成品保存为 `windows-validation.json`；没有提供 NEF 时会明确记录完整转换未验证。
+`Lumet.exe` 也接受上述应用参数。作为窗口程序，它可能不显示控制台输出。可用 `Start-Process .\Lumet.exe -ArgumentList '--self-test smoke.json' -Wait` 写出自检报告，或用 `--window-test window.json` 打开窗口检查 WebView2、WebGL2、原生文件选择接口和工作区加载，检查结束自动关闭。
 
-## 使用
+## 从仓库构建
 
-添加照片或文件夹，选择输出位置，点击「开始转换」。快捷键为 Ctrl+O / Ctrl+Enter。输出必须位于支持硬链接的磁盘（建议本地 NTFS）；exFAT/FAT32 不支持这里的安全保存方式。默认算法、校准和 RW2 结构与 macOS 源码相同。
-
-命令行入口：
+使用 Python 3.12 和 pip。在 Windows 上双击 `converter\build-windows.cmd`，或从仓库根目录执行以下命令。构建过程下载固定版本的 Zig 编译器、Windows Python 嵌入包、ExifTool 13.59 x64 及 Python 依赖。成品位于 `converter/dist/Lumet-Windows-x64.zip`。
 
 ```powershell
-.\Lumet.exe --cli "D:\照片" -o "D:\输出"
+py -3.12 converter/windows/build.py
+py -3.12 converter/windows/build.py --sample "D:\样本\全幅.NEF" --rw2 "D:\样本\原生.RW2"
 ```
 
-这是窗口应用，命令行不保证显示控制台日志；每张照片的 JSON 包含转换与校验记录，退出码表示成功或失败。
+第一条命令在 Windows 上将应用复制到含中文和空格的临时路径，检查启动、内置资源、编码器、合成 RAW 显影、JPG 和原生窗口。第二条命令还会验证真实样片、RW2 全量回读、同名另存与原片哈希。Windows 本机构建的验收结果在 `windows-validation.json`。仓库的 **Build Windows x64** 工作流可手动运行。
 
-## 仓库布局
+macOS 或 Linux 可用 `python3.12 converter/windows/build.py` 交叉构建。交叉构建不生成 Windows 本机验收记录。将成品解压到 Windows 后，可在源码目录执行 `py -3.12 converter/windows/verify.py --app "D:\Lumet\Lumet.exe"`，也支持上述两项样片参数。
 
-从仓库的 `converter/` 目录运行 `build-windows.cmd`。公开仓库随附 Python 源码、编码器 C++ 源码、profiles 及已清理的兼容模板。
-
-## ExifTool 来源
-
-Windows 包使用官方 ExifTool 13.59 x64，来源：
-https://exiftool.org/ （Windows 64-bit 下载）
-https://sourceforge.net/projects/exiftool/files/exiftool-13.59_64.zip/download
-
-如缺失：将官方 ZIP 内的 `exiftool(-k).exe` 改名为 `exiftool.exe` 放入 `vendor/`，同时将完整 `exiftool_files/` 放在其旁边。许可见该目录及 `THIRD_PARTY_NOTICES.md`。Windows 与 macOS 的 ExifTool 版本不同，实际 Windows NEF 转换需要上述样本验收。
+组件与许可见 `THIRD_PARTY_NOTICES.md`。Windows 包采用 [ExifTool 13.59 x64 官方归档](https://sourceforge.net/projects/exiftool/files/exiftool-13.59_64.zip/download)，并附带原许可文件。

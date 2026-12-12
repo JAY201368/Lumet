@@ -188,7 +188,9 @@ class StudioStore:
     def __init__(self, root_dir=None, *, converter_registry=None, developer_registry=None):
         self.converter_registry = converter_registry
         self.developer_registry = developer_registry or default_model_registry()
-        if root_dir is None:
+        if root_dir is None and os.name == 'nt':
+            self.root = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData/Local') / 'Lumet'
+        elif root_dir is None:
             self.root = Path.home() / 'Library/Application Support/Lumet'
             _migrate_legacy_store(self.root)
         else:

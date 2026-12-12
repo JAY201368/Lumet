@@ -380,12 +380,13 @@ function context(e,id) {
     e.preventDefault();
     if (!selected.has(id)) choose(id);
     const menu=$('context');
+    const revealLabel=navigator.platform.startsWith('Win')?'在文件资源管理器中显示源文件':'在 Finder 中显示源文件';
     const commands=[['应用当前调色到选中项',()=>sync(false),selected.size<2],['同步当前调色到全部',()=>sync(true),state.queue.length<2],
-        ['重置为默认参数',()=>reset(id)],['在 Finder 中显示源文件',()=>reveal(byId(state.queue,id).path,true)],
+        ['重置为默认参数',()=>reset(id)],[revealLabel,()=>reveal(byId(state.queue,id).path,true)],
         ['从队列移除',()=>remove(selected.has(id)?[...selected]:[id])]];
     menu.replaceChildren(...commands.map(([label,action,disabled])=>{
         const b=button(label,guard(()=>{menu.hidden=true;return action();}));
-        b.disabled=!!disabled || (running() && !label.includes('Finder'));
+        b.disabled=!!disabled || (running() && label!==revealLabel);
         b.setAttribute('role','menuitem');return b;
     }));
     menu.hidden=false;

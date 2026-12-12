@@ -1,8 +1,9 @@
-"""Launch the loopback Studio workspace in WKWebView or a development browser."""
+"""Launch the loopback Studio workspace in WKWebView, WebView2 or a development browser."""
 import argparse
 import json
 from pathlib import Path
 import signal
+import sys
 import threading
 import webbrowser
 
@@ -136,11 +137,17 @@ def _install_edit_shortcuts(window):
     return NSEvent.addLocalMonitorForEventsMatchingMask_handler_(NSEventMaskKeyDown, handle)
 
 
-def _native_window(url, session, debug, initial):
+def _native_window(url, session, debug, initial, *, on_loaded=None):
     import webview
     from webview.dom import DOMEventHandler
-    from PyObjCTools import AppHelper
-    from AppKit import NSEvent
+    windows = sys.platform == 'win32'
+    if windows:
+        from webview.guilib import initialize
+        if initialize('edgechromium').renderer != 'edgechromium':
+            raise RuntimeError('请安装 Microsoft Edge WebView2 运行时（x64），然后重新打开 Lumet。')
+    else:
+        from PyObjCTools import AppHelper
+        from AppKit import NSEvent
 
     bridge = StudioNativeAPI(extensions=session.workflow.supported_extensions())
     window = webview.create_window('Lumet Studio', url, js_api=bridge, width=1400, height=900,
@@ -168,11 +175,14 @@ def _native_window(url, session, debug, initial):
             monitor.append(_install_edit_shortcuts(window))
 
     def loaded():
-        AppHelper.callAfter(install_shortcuts)
+        if not windows:
+            AppHelper.callAfter(install_shortcuts)
         window.dom.document.events.drop += DOMEventHandler(on_drop, prevent_default=True)
         if initial:
             deliver(initial)
             initial.clear()
+        if on_loaded is not None:
+            on_loaded(window)
 
     def closing():
         with session.lock:
@@ -197,7 +207,7 @@ def _native_window(url, session, debug, initial):
     window.events.loaded += loaded
     window.events.closing += closing
     try:
-        webview.start(gui='cocoa', debug=debug)
+        webview.start(gui='edgechromium' if windows else 'cocoa', debug=debug)
     finally:
         for entry in monitor:
             NSEvent.removeMonitor_(entry)

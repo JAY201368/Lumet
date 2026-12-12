@@ -1,8 +1,8 @@
 # Lumet 2.1.1
 
-Lumet is an offline RAW conversion, Lumix-grade development, and LUT grading workbench for macOS Apple Silicon. Its extensible pipeline is designed for **Any non-Lumix RAW → Any Lumix RAW → Native-grade Development & LUT Application**. Panasonic LUTs are tuned to Panasonic's native color science and Photo Style curves, so Lumet converts the source to calibrated Lumix RAW before development and LUT application to avoid the color and tone shifts seen when applying the same LUT to a non-Lumix RAW rendering or in-camera JPEG. **Nikon Zf NEF → Panasonic DC-S5M2 RW2** ships as the complete source/target reference implementation. Native DC-S5M2 RW2 goes directly to development.
+Lumet is an offline RAW conversion, Lumix-grade development, and LUT grading workbench for macOS Apple Silicon and Windows x64. Its extensible pipeline is designed for **Any non-Lumix RAW → Any Lumix RAW → Native-grade Development & LUT Application**. Panasonic LUTs are tuned to Panasonic's native color science and Photo Style curves, so Lumet converts the source to calibrated Lumix RAW before development and LUT application to avoid the color and tone shifts seen when applying the same LUT to a non-Lumix RAW rendering or in-camera JPEG. **Nikon Zf NEF → Panasonic DC-S5M2 RW2** ships as the complete source/target reference implementation. Native DC-S5M2 RW2 goes directly to development.
 
-The packaged app requires macOS 15 or later on Apple Silicon. It includes its Python runtime and uses system Perl at `/usr/bin/perl` to run ExifTool. Processing runs locally without network calls or runtime downloads.
+The Mac app requires macOS 15 or later on Apple Silicon. It includes its Python runtime and uses system Perl at `/usr/bin/perl` to run ExifTool. Processing runs locally without network calls or runtime downloads.
 
 ## Run source
 
@@ -33,11 +33,11 @@ PYTHONPATH=. .venv/bin/python -m workflow photo.NEF --target DC-S5M2 -o /path/to
 
 ## Desktop Studio (`app.py` / `studio_app.py`)
 
-`app.py` launches **Lumet Studio** (`studio_app.py` + `web/`), a `pywebview` (macOS WKWebView) desktop interface backed by an authenticated loopback HTTP/SSE server and real-time WebGL2 grading renderer. Use `--browser` to open Studio in the default web browser, `--no-open --port <port>` to run headless for testing, `--cli` for CLI conversion, or `--self-test [report.json]` for smoke verification.
+`app.py` launches **Lumet Studio** (`studio_app.py` + `web/`), a `pywebview` (macOS WKWebView or Windows WebView2) desktop interface backed by an authenticated loopback HTTP/SSE server and real-time WebGL2 grading renderer. Use `--browser` to open Studio in the default web browser, `--no-open --port <port>` to run headless for testing, `--cli` for CLI conversion, or `--self-test [report.json]` for smoke verification.
 
 - **Simultaneous multi-LUT live preview.** Open the 33³ LUT Library with `⌘ L` to compare multiple looks side by side in a WebGL2 gallery. Every LUT has its own card, rendered as it comes into view. Each card applies one LUT to the active RAW, retaining exposure and white balance and using its default Photo Style when available or the photo's current style otherwise. With no photo loaded, the gallery uses a built-in reference color chart. Search by name or filename, filter favorites, rename LUTs, assign default Photo Styles, or load a LUT into `LUT 1` or `LUT 2` with one click. Imported LUTs are validated and kept under `~/Library/Application Support/Lumet/`.
 - **Auditioning and Snapshot A.** Hover over Photo Style buttons to audition on the main Retina WebGL2 canvas. In either LUT menu, hover or use the up and down arrow keys. Apply up to two 33³ `.cube` layers with independent 0–100% strengths, drop a `.cube` directly onto a slot, or click `互换` to swap layers. Freeze a recipe with `定格 A`, hold `A` to compare, use `换回 A` to swap the current recipe and Snapshot A, or select Snapshot A as the split-screen reference. Hold `Space` or `\` for the original and press `S` to toggle split-screen.
-- **Darkroom tools.** Use the RGB and luminance histogram (`H`), highlight and shadow zebras (`J`), spot metering loupe (`M` or hold `⌥`), neutral-gray white-balance eyedropper, and 2D white-balance pad. WebGL2 preview and full-resolution Metal export share the exposure (±3 EV), white balance, Photo Style, and 3D LUT math. The built-in S5M2 profile supplies 16 Photo Styles. Full-resolution six-stage luminance noise reduction and sharpening run during export.
+- **Darkroom tools.** Use the RGB and luminance histogram (`H`), highlight and shadow zebras (`J`), spot metering loupe (`M` or hold `⌥`), neutral-gray white-balance eyedropper, and 2D white-balance pad. WebGL2 preview and full-resolution Metal or CPU export share the exposure (±3 EV), white balance, Photo Style, and 3D LUT math. The built-in S5M2 profile supplies 16 Photo Styles. Full-resolution six-stage luminance noise reduction and sharpening run during export.
 - **RAW conversion.** Import checks the exact camera model and lists each rejected file with its reason. The Inspector opens with the EXIF-detected source profile. Choose a registered source and target or use `恢复 EXIF` to restore the detected source. New photos use the last selected target when the pair supports it. Native registered Lumix RW2 goes directly to development.
 - **Queue and export.** Import files or folders, including by Finder drag-and-drop, and review photos in the single-image or grid view. Edit one photo, apply edits to the selection, or sync to all. Use `⌘ Z` and `⇧⌘ Z` to undo and redo multiple recipe and queue changes in the current session. Each slider drag counts as one edit. Export selected photos in `仅 JPG`, `RW2 + JPG`, or `仅 RW2`, with safe auto-numbering or strict collision errors. Clear, Stop Export, and Delete LUT require inline two-step confirmation (3.5s or `Esc` to reset). Stopping finishes the active photo, and the batch report lists failures.
 
@@ -67,7 +67,7 @@ The GitHub release app is ad hoc signed. Apple notarization is unavailable for t
 
 ## Windows x64
 
-Windows port and build instructions: [WINDOWS.md](WINDOWS.md). Run `build-windows.cmd` on Windows with Python 3.12 x64 and Visual Studio 2022 C++ Build Tools. Repository delivery records do not establish a built and verified Windows EXE; Windows execution remains an open validation item. Windows and macOS share the crop-aware conversion engine.
+See [Windows setup and verification](WINDOWS.md). Run `build-windows.cmd` on Windows or `python3.12 windows/build.py` on macOS or Linux. The portable package includes Studio, the RAW converter and the multi-threaded CPU renderer compiled from the shared kernels.
 
 ## RAW development & decoupled architecture
 

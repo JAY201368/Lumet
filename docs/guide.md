@@ -1,8 +1,10 @@
 # Lumet Studio 使用与构建
 
-Lumet Studio 2.1.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。松下定制 LUT 依赖松下原生色彩科学与对应照片格调的响应，直接套用到其他品牌显影的 RAW 或机内 JPG 会明显偏离预期。Lumet 先将源相机的线性 RAW 校准为目标松下 RAW，再按目标机型的照片格调显影并套用 LUT。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
+Lumet Studio 2.1.1 是一款适用于 macOS Apple Silicon 与 Windows x64 的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。松下定制 LUT 依赖松下原生色彩科学与对应照片格调的响应，直接套用到其他品牌显影的 RAW 或机内 JPG 会明显偏离预期。Lumet 先将源相机的线性 RAW 校准为目标松下 RAW，再按目标机型的照片格调显影并套用 LUT。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
 
-**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 Lumet 2.1.1](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-macOS-arm64.zip)
+**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。Mac 安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 macOS 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-macOS-arm64.zip)
+
+[下载 Windows 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip)，完整解压后双击 `Lumet.exe`。安装与构建步骤见 [Windows 版指南](https://github.com/JAY201368/Lumet/blob/main/converter/WINDOWS.md)。下文中的 `⌘` 和 `⌥` 在 Windows 上分别对应 `Ctrl` 和 `Alt`，可从文件资源管理器拖入照片。设置和 LUT 库保存在 `%LOCALAPPDATA%\Lumet`。
 
 ## 导入、检片与对比
 
@@ -30,7 +32,7 @@ Lumet Studio 2.1.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 
 ![33³ LUT 库在同一张 Nikon Zf NEF 上以两行三列实时预览六款 LUT，所有卡片使用标准格调](assets/studio-lut-library.webp)
 
-WebGL2 实时预览与 Metal 导出使用同源的曝光、白平衡、格调与 LUT 运算。Studio 以 `RGBA16F` 保存线性 RAW 预览纹理，用 `1089×33 RGBA32F` 纹理手动执行 3D LUT 三线性采样。主图先显示长边最多 1536 像素的快速预览，再从全尺寸去马赛克和镜头校正结果中加载当前视野的高清底图。拖动滑块时，WebGL2 即时更新调色。停止调节后，Metal 补上与导出一致的降噪、锐化和 LUT 处理。打开预览说明可查看当前阶段。检查细节时切到 100%，等状态显示「完整显影」即可查看 JPEG 压缩前的原尺寸像素。格调标识符和各阶段顺序见 [RAW 显影与导出文档](raw-development.md)。
+WebGL2 实时预览与全尺寸导出使用同源的曝光、白平衡、格调与 LUT 运算。Studio 以 `RGBA16F` 保存线性 RAW 预览纹理，用 `1089×33 RGBA32F` 纹理手动执行 3D LUT 三线性采样。主图先显示长边最多 1536 像素的快速预览，再从全尺寸去马赛克和镜头校正结果中加载当前视野的高清底图。拖动滑块时，WebGL2 即时更新调色。停止调节后，Mac 使用 Metal、Windows 使用多线程 CPU 补上与导出一致的降噪、锐化和 LUT 处理。打开预览说明可查看当前阶段。检查细节时切到 100%，等状态显示「完整显影」即可查看 JPEG 压缩前的原尺寸像素。格调标识符和各阶段顺序见 [RAW 显影与导出文档](raw-development.md)。
 
 ## 导出与停止
 
@@ -83,7 +85,7 @@ Profiles 2.0.0 分别用日光和暖光色卡拟合 ISO 100、200、400、800、
 
 ## 从源码运行与构建
 
-使用 macOS Apple Silicon、Python 3.12、`clang++` 和 Swift 工具链。依赖以 `converter/requirements.txt` 为准，其中包含 `pywebview`。完整工作区需有 S5M2 格调表、低 ISO 校准及降噪参数资源，范围见 [第三方声明](../converter/THIRD_PARTY_NOTICES.md)。
+在 Mac 上使用 macOS Apple Silicon、Python 3.12、`clang++` 和 Swift 工具链。依赖以 `converter/requirements.txt` 为准，其中包含 `pywebview`。完整工作区需有 S5M2 格调表、低 ISO 校准及降噪参数资源，范围见 [第三方声明](../converter/THIRD_PARTY_NOTICES.md)。
 
 ```sh
 cd converter

@@ -6,9 +6,11 @@ The project's original source code is licensed under the MIT License in the repo
 
 The source selection includes `assets/profiles.json`, the project's sample-fitted color matrices and numeric white-balance references, as project calibration data under MIT. S5M2 target metadata is in `assets/targets/DC-S5M2/spec.json`. The sanitized RW2 compatibility templates described below are in `assets/targets/DC-S5M2/templates/`. Manufacturer software and other third-party works retain their own licenses.
 
-The macOS application package includes the RAW development resources listed below. Original photographs stay outside the application package. Third-party license obligations apply to their respective components.
+The macOS and Windows application packages include the RAW development resources listed below. Original photographs stay outside the application package. Third-party license obligations apply to their respective components.
 
 ## Bundled dependencies
+
+The Windows x64 package uses CPython 3.12.10 (embedded distribution), NumPy, Pillow, OpenCV, rawpy/LibRaw, pywebview with the WebView2 SDK and loader, pythonnet, clr_loader, cffi, pycparser, bottle, proxy_tools and typing_extensions. The runtime and wheel notices are under `_internal/`, including `packages/*.dist-info/`. Microsoft Edge WebView2 Runtime and .NET Framework are system dependencies. The native encoder, launcher and CPU kernels are compiled with Zig/Clang and link LLVM libc++ and MinGW-w64 runtime components. The Windows ExifTool 13.59 distribution includes Strawberry Perl and the Oliver Betz launcher. See `_internal/vendor/exiftool_files/` for its notices.
 
 The macOS bundle includes Python, NumPy, Pillow, OpenCV (headless), rawpy/LibRaw, Tcl/Tk, and the PyInstaller bootloader. Package-provided license notices are in `licenses/`; Python and Tcl/Tk notices also accompany their runtime files where supplied. The RAW encoder is independently written, informed by the public RawFormat 8 decoder and metadata interpretation in LibRaw by Alex Tutubalin and contributors.
 

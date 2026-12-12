@@ -566,7 +566,9 @@ class StudioSession:
                 raise PermissionError('Path is outside the Studio queue and outputs')
         if not target.exists():
             raise FileNotFoundError(target)
-        if sys.platform == 'darwin' and select:
+        if sys.platform == 'win32' and select:
+            run_tool(['explorer.exe', '/select,', str(target)])
+        elif sys.platform == 'darwin' and select:
             run_tool(['open', '-R', str(target)], check=True)
         else:
             open_path(target)
@@ -625,6 +627,8 @@ class _Handler(BaseHTTPRequestHandler):
                 html, count = re.subn(r'<head\b[^>]*>', lambda m: m[0]+tag, html, count=1, flags=re.I)
                 if not count:
                     html = tag + html
+            if sys.platform == 'win32':
+                html = html.replace('⌘ O', 'Ctrl + O').replace('⌥', 'Alt').replace('Metal', 'CPU')
             body = html.encode()
         types = {'.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
                  '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'}

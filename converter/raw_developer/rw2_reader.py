@@ -16,7 +16,7 @@ def metadata_command(home, *, registry=None):
     profiles = (registry or default_model_registry()).list_models()
     extra = dict.fromkeys(field for profile in profiles for field in profile.native_exif_fields())
     return exiftool_command(home) + [
-        '-config', '', '-j', '-n', '-ExifIFD:ISO', '-StandardOutputSensitivity',
+        '-config', '', '-charset', 'filename=UTF8', '-j', '-n', '-ExifIFD:ISO', '-StandardOutputSensitivity',
         *('-'+field for field in extra), '-LensModel', '-ExposureTime', '-FNumber',
         '-FocalLength', '-FocalLengthIn35mmFormat', '-DateTimeOriginal']
 

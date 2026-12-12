@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 from .reference_frontend import f32
 
-_CURVES = json.loads(Path(__file__).with_name('nr-parameter-curves.json').read_text())['curves']
+_CURVES = json.loads(Path(__file__).with_name('nr-parameter-curves.json').read_text(encoding='utf-8'))['curves']
 PARAMETER_NAMES = ('GammaL', 'LPFSigma4L', 'NRTL', 'SizeL', 'RetryMaxL',
                    'SumFactMinL', 'LPFSigma4C', 'NRTC', 'SizeC', 'RetryMaxC',
                    'SumFactMinC', 'DiffLPFSigma4L', 'DiffLPFT', 'SizeAvgAbsDiffL',
@@ -139,7 +139,6 @@ def nr_luminance_gains():
 
 def nr_encoded_luminance(bgr, *, pixel_max, gamma, gains=None):
     """Host threshold helper, preserving powf and intermediate float32 values."""
-    import ctypes
     if gains is None:
         gains = nr_luminance_gains()
     if pixel_max <= 0 or gamma <= 0 or any(v < 0 for v in bgr):
@@ -150,9 +149,7 @@ def nr_encoded_luminance(bgr, *, pixel_max, gamma, gains=None):
     if gamma != 1.:
         x = f32(value/f32(pixel_max))
         exponent = f32(1./gamma)
-        powf = ctypes.CDLL(None).powf
-        powf.argtypes = [ctypes.c_float,ctypes.c_float]
-        powf.restype = ctypes.c_float
+        from .math_runtime import powf
         power = powf(x,exponent)
         linear = f32(x*8.)
         value = f32((max(power,linear) if exponent>1. else min(power,linear))*f32(pixel_max))

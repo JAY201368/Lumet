@@ -68,16 +68,13 @@ def host_blur_params(sigma,blur_green,strength,radius):
     The single final field is 2*radius+1. When reused by CNR it is a sampling
     step, not an independently chosen radius. UI defaults remain unproven.
     """
-    import ctypes
-    import ctypes.util
+    from .math_runtime import expf
     if not math.isfinite(sigma) or not .01<=sigma<=100:
         raise ValueError('Sigma outside audited domain')
     if blur_green not in (0,1) or strength not in range(257) or radius not in range(1,16):
         raise ValueError('Host parameters outside audited domain')
     sigma=f32(sigma)
     exponent=f32(-f32(1/f32(f32(2*sigma)*sigma)))
-    lib=ctypes.CDLL(ctypes.util.find_library('m') or None)
-    expf=lib.expf;expf.argtypes=[ctypes.c_float];expf.restype=ctypes.c_float
     side=expf(exponent)
     total=f32(f32(side+1)+side)
     return (f32(side/total),f32(1/total),f32(side/total),blur_green,strength,radius,2*radius+1)

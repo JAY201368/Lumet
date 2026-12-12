@@ -1,13 +1,9 @@
 """Distortion-only research path; no chromatic aberration or lens shading."""
 from bisect import bisect_right
-import ctypes
 import math
 import struct
 from .reference_frontend import f32
-
-_fma = ctypes.CDLL(None).fma
-_fma.argtypes = [ctypes.c_double]*3
-_fma.restype = ctypes.c_double
+from .math_runtime import fma as _fma
 
 
 def distortion_rate(coefficients):
