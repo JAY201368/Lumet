@@ -3,7 +3,7 @@
   <h1>Lumet</h1>
   <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT</p>
   <p>
-    <a href="https://github.com/JAY201368/Lumet/releases/download/v2.0.0/Lumet-2.0.0-macOS-arm64.zip"><strong>下载 macOS 版</strong></a> ·
+    <a href="https://github.com/JAY201368/Lumet/releases/download/v2.0.1/Lumet-2.0.1-macOS-arm64.zip"><strong>下载 macOS 版</strong></a> ·
     <a href="https://jay201368.github.io/Lumet/">展示页</a> ·
     <a href="https://github.com/JAY201368/Lumet/releases">Releases</a> ·
     <a href="docs/guide.md">使用与构建指南</a> ·
@@ -53,7 +53,7 @@ Lumet 会在处理 RAW 原始数据的阶段，先把画面色彩校准到松下
 - **安装步骤：** 下载下方压缩包并解压，将 `Lumet.app` 拖进「应用程序」文件夹即可使用。应用已内置所有运行组件，不需要自己装依赖。
 - **首次打开提示：** 应用目前使用临时签名，尚未经过 Apple 公证。如果首次打开时被 macOS 拦截，前往「系统设置 → 隐私与安全性」点击「仍要打开」即可（参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)）。
 
-[下载 Lumet 2.0.0（macOS）](https://github.com/JAY201368/Lumet/releases/download/v2.0.0/Lumet-2.0.0-macOS-arm64.zip) · [版本说明与校验信息](https://github.com/JAY201368/Lumet/releases/tag/v2.0.0)
+[下载 Lumet 2.0.1（macOS）](https://github.com/JAY201368/Lumet/releases/download/v2.0.1/Lumet-2.0.1-macOS-arm64.zip) · [版本说明与校验信息](https://github.com/JAY201368/Lumet/releases/tag/v2.0.1)
 
 ## 当前支持的相机与原片安全
 

@@ -1,4 +1,4 @@
-# Lumet 2.0.0
+# Lumet 2.0.1
 
 Lumet is an offline RAW conversion, Lumix-grade development, and LUT grading workbench for macOS Apple Silicon. Its extensible pipeline is designed for **Any non-Lumix RAW → Any Lumix RAW → Native-grade Development & LUT Application**. Panasonic LUTs are tuned to Panasonic's native color science and Photo Style curves, so Lumet converts the source to calibrated Lumix RAW before development and LUT application to avoid the color and tone shifts seen when applying the same LUT to a non-Lumix RAW rendering or in-camera JPEG. **Nikon Zf NEF → Panasonic DC-S5M2 RW2** ships as the complete source/target reference implementation. Native DC-S5M2 RW2 goes directly to development.
 
