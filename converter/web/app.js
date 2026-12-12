@@ -574,6 +574,8 @@ function restoreLutPreview() {
 function closeLutMenu(restore=true) {
     if (!openLutSlot) return;
     const returnFocus=lutMenu.contains(document.activeElement);
+    lutMenu.onscroll=null;
+    preview.prepareLuts([]);
     lutMenu.hidden=true;
     lutMenu.removeAttribute('aria-activedescendant');
     lutTrigger.setAttribute('aria-expanded','false');
@@ -612,13 +614,32 @@ function openLutMenu(slotKey,trigger) {
     lutTrigger=trigger;
     const luts=[null,...state.luts];
     const selectedIndex=Math.max(0,luts.findIndex(lut=>(lut?.id ?? null)===photo.recipe[slotKey+'_id']));
-    const audition=(index,scroll=false)=>{
-        highlightLut(index,scroll);
-        const current=active(), lut=luts[index];
-        if (!current || running()) return;
+    const candidate=index=>{
+        const lut=luts[index];
         const patch=lutPatch(slotKey,lut);
         if (lut) patch[slotKey+'_enabled']=true;
-        preview.load({...current,recipe:{...current.recipe,...patch}},activeBundle());
+        return {...photo,recipe:{...photo.recipe,...patch}};
+    };
+    const audition=(index,scroll=false)=>{
+        if (openLutSlot!==slotKey || active()!==photo || running()) return;
+        highlightLut(index,scroll);
+        preview.load(candidate(index),activeBundle(),{audition:true});
+    };
+    const prepareVisible=()=>{
+        const options=lutMenu.children, top=lutMenu.scrollTop, bottom=top+lutMenu.clientHeight;
+        // Locate the visible range without scanning a long list on every scroll.
+        let first=1, end=options.length;
+        while (first<end) {
+            const mid=(first+end)>>1, option=options[mid];
+            if (option.offsetTop+option.offsetHeight<=top) first=mid+1;
+            else end=mid;
+        }
+        const indices=[];
+        while (end<options.length && options[end].offsetTop<bottom) indices.push(end++);
+        indices.sort((a,b)=>Math.abs(a-lutActiveIndex)-Math.abs(b-lutActiveIndex));
+        if (first>1) indices.push(first-1);
+        if (end<options.length) indices.push(end);
+        preview.prepareLuts(indices.map(candidate));
     };
     const commit=index=>{
         const patch=lutPatch(slotKey,luts[index]);
@@ -664,6 +685,8 @@ function openLutMenu(slotKey,trigger) {
     trigger.setAttribute('aria-expanded','true');
     lutMenu.focus({preventScroll:true});
     highlightLut(selectedIndex,true);
+    lutMenu.onscroll=prepareVisible;
+    prepareVisible();
 }
 document.querySelector('.inspector-scroll').addEventListener('scroll',()=>closeLutMenu());
 window.addEventListener('resize',()=>closeLutMenu());
@@ -881,10 +904,13 @@ document.querySelectorAll('dialog').forEach(d=>{
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 segments('lut-filters',{all:'全部',favorite:'收藏'},key=>{libraryFilter=key;library();});
 $('lut-search').oninput=library;
+const libraryRows = new Map();
 function forgetLibrary() {
     for (const canvas of $('library-list').querySelectorAll('canvas')) preview.forget(canvas);
 }
-$('lut-library-overlay').addEventListener('close',forgetLibrary);
+$('lut-library-overlay').addEventListener('close',e=>{
+    if (!e.target.open) forgetLibrary();
+});
 function library() {
     forgetLibrary();
     const photo=active(),bundle=activeBundle();
@@ -896,7 +922,30 @@ function library() {
     const query=$('lut-search').value.trim().toLocaleLowerCase();
     const luts=state.luts.filter(v=>(libraryFilter!=='favorite' || v.favorite) && (v.name+' '+v.filename).toLocaleLowerCase().includes(query));
     const list=$('library-list');
+    const ids=new Set(state.luts.map(l=>l.id));
+    for (const [id,entry] of libraryRows) {
+        if (!ids.has(id)) {
+            preview.releaseImage(entry.canvas);
+            libraryRows.delete(id);
+        }
+    }
+    const styles=bundle.styles.map(s=>[s.id,s.name]);
+    const controlsKey=JSON.stringify([styles,bundle.available,!!running(),photo?.id]);
     list.replaceChildren(...luts.map(l=>{
+        const previous=libraryRows.get(l.id);
+        const key=controlsKey+JSON.stringify([l.name,l.filename,l.favorite,l.default_style,
+            photo?.recipe.lut1_id===l.id,photo?.recipe.lut2_id===l.id]);
+        const canvas=previous?.canvas || element('canvas');
+        canvas.library=true;
+        // Gallery cards always grade with exactly one LUT at full strength.
+        const recipe={...defaults,...photo?.recipe,lut1_id:null,lut2_id:null,lut1_enabled:true,lut1_strength:1,
+            lut2_enabled:true,lut2_strength:1};
+        Object.assign(recipe,lutSelectionPatch('lut1',l,recipe,[],bundle));
+        const source=photo?{...photo,recipe}:{id:'reference',reference,recipe};
+        if (previous?.key===key) {
+            preview.observe(canvas,source);
+            return previous.row;
+        }
         const row=element('div','library-item'), name=element('div','name'), title=element('strong','',l.name);
         title.title=l.name;
         const update=guard(async patch=>{
@@ -925,20 +974,18 @@ function library() {
         const editName=button('',rename,'edit');editName.setAttribute('aria-label','重命名 '+l.name);
         const select=element('select','lut-default-style');
         select.setAttribute('aria-label','默认格调 '+l.name);
-        const styles=activeBundle().styles.map(s=>[s.id,s.name]);
-        if (l.default_style && !byId(activeBundle().styles,l.default_style)) styles.push([l.default_style,l.default_style]);
-        optionList(select,[['','默认格调：无'],...styles],l.default_style || '');
-        select.disabled=!activeBundle().available;
+        const options=[['','默认格调：无'],...styles];
+        if (l.default_style && !byId(bundle.styles,l.default_style)) options.push([l.default_style,l.default_style]);
+        optionList(select,options,l.default_style || '');
+        select.disabled=!bundle.available;
         select.onchange=()=>update({default_style:select.value || null});
         const del=button('删除',()=>confirmInline(del,'确认删除',guard(()=>mutate('luts/'+l.id,{},'DELETE'))));
         del.className='danger';del.disabled=!!running();
         row.dataset.libraryId=l.id;
-        const gate=element('div','gate'),canvas=element('canvas'),error=element('span','thumb-error','预览不可用');
-        canvas.setAttribute('aria-label',l.name+' LUT 预览'); canvas.library=true;
+        const gate=element('div','gate'),error=element('span','thumb-error','预览不可用');
+        canvas.setAttribute('aria-label',l.name+' LUT 预览');
         gate.append(canvas,error);error.hidden=!!preview.renderer;
-        const recipe={...defaults,...photo?.recipe,lut1_id:null,lut2_id:null,lut1_enabled:true,lut1_strength:1};
-        Object.assign(recipe,lutSelectionPatch('lut1',l,recipe,state.luts,bundle));
-        preview.observe(canvas,photo?{...photo,recipe}:{id:'reference',reference,recipe});
+        preview.observe(canvas,source);
         const caption=element('div','library-caption'),controls=element('div','library-controls');
         caption.append(name,editName,favorite);
         for (const n of [1,2]) {
@@ -953,6 +1000,7 @@ function library() {
         }
         controls.append(del);
         row.append(gate,caption,select,controls);
+        libraryRows.set(l.id,{key,row,canvas});
         return row;
     }));
     if (focus && focusedControl>=0) list.querySelector('[data-library-id="'+focus.dataset.libraryId+'"]')

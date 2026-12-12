@@ -31,11 +31,28 @@ class CubeLUT:
         return p+(q-p)*f[...,2,None]
 
 
+def _numeric_rows(lines):
+    # Ordinary RGB rows need no shell tokenization. Keep float64 until the
+    # range check, just like float() followed by the float32 cast. Fall back
+    # to the line parser for quoted/escaped values and precise diagnostics.
+    try:
+        data = np.loadtxt(lines, dtype=np.float64)
+    except ValueError:
+        return None
+    if data.shape != (33**3, 3):
+        return None
+    if not np.isfinite(data).all() or np.abs(data).max() > float(np.finfo(np.float32).max):
+        raise ValueError('LUT values must be finite float32')
+    return data.astype(np.float32)
+
+
 def read_cube(path):
     path=Path(path)
     if path.stat().st_size>16*1024*1024:raise ValueError('Cube file exceeds 16 MiB limit')
     title=path.stem;size=None;low=(0.,0.,0.);high=(1.,1.,1.);rows=[];seen=set()
-    for line_no,line in enumerate(path.read_text(encoding='utf-8-sig').splitlines(),1):
+    lines=path.read_text(encoding='utf-8-sig').splitlines()
+    values=None
+    for line_no,line in enumerate(lines,1):
         try:tokens=shlex.split(line,comments=True,posix=True)
         except ValueError as error:raise ValueError(f'Line {line_no}: {error}') from error
         if not tokens:continue
@@ -51,24 +68,29 @@ def read_cube(path):
                 size=33
             else:
                 if len(tokens)!=4:raise ValueError(f'{key} requires three values')
-                values=tuple(float(v) for v in tokens[1:])
-                if not all(math.isfinite(v) for v in values):raise ValueError('Non-finite domain')
-                if key=='DOMAIN_MIN':low=values
-                else:high=values
+                domain=tuple(float(v) for v in tokens[1:])
+                if not all(math.isfinite(v) for v in domain):raise ValueError('Non-finite domain')
+                if key=='DOMAIN_MIN':low=domain
+                else:high=domain
         else:
             if size is None:raise ValueError(f'Line {line_no}: expected LUT_3D_SIZE 33 before data')
             if len(tokens)!=3:raise ValueError(f'Line {line_no}: expected RGB data')
+            if not rows:
+                values=_numeric_rows(lines[line_no-1:])
+                if values is not None:break
             try:row=tuple(float(v) for v in tokens)
             except ValueError as error:raise ValueError(f'Line {line_no}: unsupported directive or invalid RGB') from error
             if not all(math.isfinite(v) and abs(v)<=np.finfo(np.float32).max for v in row):raise ValueError('LUT values must be finite float32')
             rows.append(row)
             if len(rows)>33**3:raise ValueError('Too many LUT entries')
-    if size!=33 or len(rows)!=33**3:raise ValueError('33-grid LUT requires exactly 35937 RGB rows')
+    if values is None:
+        if size!=33 or len(rows)!=33**3:raise ValueError('33-grid LUT requires exactly 35937 RGB rows')
+        values=np.asarray(rows,dtype=np.float32)
     low32=np.asarray(low,dtype=np.float32);high32=np.asarray(high,dtype=np.float32)
     if not np.isfinite(low32).all() or not np.isfinite(high32).all() or not np.all(high32>low32):
         raise ValueError('Every DOMAIN_MAX must be greater than DOMAIN_MIN in float32')
     if not np.isfinite(high32-low32).all():raise ValueError('Domain range exceeds float32')
-    values=np.asarray(rows,dtype=np.float32);values.flags.writeable=False
+    values.flags.writeable=False
     return CubeLUT(title,values,tuple(low32.tolist()),tuple(high32.tolist()))
 
 

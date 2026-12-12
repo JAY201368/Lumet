@@ -75,8 +75,13 @@ export class Preview {
         this.thumb = new AssetCache(64);
         this.styles = new AssetCache(16);
         this.luts = new AssetCache(32);
+        this.menuLooks = new Map();
+        this.warming = false;
         this.sequence = 0;
         this.visible = new Set();
+        this.nearby = new Set();
+        this.libraryJobs = 0;
+        this.libraryImages = new Set();
         this.observer = new IntersectionObserver(entries=>{
             for (const e of entries) {
                 if (e.isIntersecting) this.visible.add(e.target);
@@ -84,10 +89,19 @@ export class Preview {
             }
             this.scheduleThumbs();
         });
+        // The gallery scrolls inside a dialog. Pre-render one extra row only
+        // after giving visible cards first choice of the available slots.
+        this.prefetch = new IntersectionObserver(entries=>{
+            for (const e of entries) {
+                if (e.isIntersecting) this.nearby.add(e.target);
+                else this.nearby.delete(e.target);
+            }
+            this.scheduleThumbs();
+        },{root:$('library-list'),rootMargin:'350px 0px'});
         this.resize = new ResizeObserver(entries=>{
             for (const e of entries) {
                 if (e.target === $('stage') || e.target === $('hud')) this.frame();
-                else this.invalidateThumb(e.target);
+                else this.scheduleThumbs();
             }
         });
         this.resize.observe($('stage'));
@@ -107,7 +121,8 @@ export class Preview {
             this.diagnostic = '';
             this.key = '';
             this.load(this.photo,this.bundle);
-            for (const target of this.visible) this.invalidateThumb(target);
+            for (const target of this.visible) target.thumbKey = '';
+            this.scheduleThumbs();
         });
         this.gestures();
     }
@@ -157,15 +172,56 @@ export class Preview {
             return {data,min:header('Domain-Min').split(',').map(Number),max:header('Domain-Max').split(',').map(Number)};
         });
     }
-    async scene(photo,size,bundle) {
-        const recipe = photo.recipe, base = photo.reference || await this.base(photo,size);
-        bundle = this.bundleForModel(base.cameraModel);
+    async styledBase(photo,size) {
+        const base = photo.reference || await this.base(photo,size);
+        const bundle = this.bundleForModel(base.cameraModel);
         const baselineId = bundle.styles.some(s=>s.id==='standard') ? 'standard' : bundle.styles[0]?.id;
-        const [style, baseline, lut1, lut2] = await Promise.all([
-            this.style(recipe.photo_style,base,bundle),size==='full' && baselineId ? this.style(baselineId,base,bundle) : null,
-            this.lut(recipe.lut1_id),this.lut(recipe.lut2_id)
+        const [style,baseline] = await Promise.all([
+            this.style(photo.recipe.photo_style,base,bundle),
+            size==='full' && baselineId ? this.style(baselineId,base,bundle) : null
         ]);
-        return {base,style,baseline,lut1,lut2,recipe};
+        return {base,style,baseline};
+    }
+    async scene(photo,size) {
+        const recipe = photo.recipe;
+        const [source,lut1,lut2] = await Promise.all([
+            this.styledBase(photo,size),this.lut(recipe.lut1_id),this.lut(recipe.lut2_id)
+        ]);
+        return {...source,lut1,lut2,recipe};
+    }
+    menuKey(photo) {
+        return JSON.stringify([photo.id,photo.recipe,this.bundle.bundle_path,this.bundle.available]);
+    }
+    prepareLuts(photos) {
+        const next = new Map();
+        if (this.renderer && !this.diagnostic) {
+            for (const photo of photos) {
+                const key = this.menuKey(photo);
+                next.set(key,this.menuLooks.get(key) || {photo});
+            }
+        }
+        this.menuLooks = next;
+        this.warmMenu();
+    }
+    async warmMenu() {
+        // Parsing uncached cubes competes with foreground work. Keep at most
+        // one speculative load in flight and pause while an audition loads.
+        if (this.warming || this.loading) return;
+        const next = [...this.menuLooks].find(([,entry])=>!entry.started);
+        if (!next) return;
+        const [key,entry] = next;
+        this.warming = entry.started = true;
+        try {
+            const scene = await this.scene(entry.photo,'full');
+            if (this.menuLooks.get(key)!==entry || this.diagnostic) return;
+            this.renderer.prepareLook(scene);
+            entry.scene = scene;
+        } catch {
+            // Keep the current image. Explicit audition retries failed assets.
+        } finally {
+            this.warming = false;
+            this.warmMenu();
+        }
     }
     message(text,loading=false) {
         const box = $('stage-message');
@@ -181,7 +237,7 @@ export class Preview {
         this.syncScopes();
         if (text || !this.photo) {this.setPicking(false);this.pointer=null;$('spot-loupe').hidden=true;}
     }
-    async load(photo,bundle) {
+    async load(photo,bundle,{audition=false}={}) {
         this.bundle = bundle;
         const changed = this.photo?.id !== photo?.id;
         if (changed) {
@@ -194,6 +250,8 @@ export class Preview {
         $('empty-state').hidden = Boolean(photo);
         if (!photo || this.diagnostic) {
             this.sequence++;
+            this.queuedLook = null;
+            this.loading = false;
             this.key = '';
             if (this.renderer) this.renderer.scene = null;
             $('stage-canvas').hidden = true;
@@ -208,12 +266,29 @@ export class Preview {
         const snapshot = this.snapshotFor?.(photo.id);
         const key = JSON.stringify([photo.id,r.source_camera,r.target_model,needsConversion(photo) ? r.profile : 'auto',bundle.bundle_path,bundle.available,r.photo_style,r.lut1_id,r.lut2_id,snapshot]);
         if (key === this.key) {
-            if (this.renderer.scene) this.renderer.scene.recipe = r;
+            if (this.loading) return;
+            const scene = this.queuedLook || this.renderer.scene;
+            if (scene) scene.recipe = r;
             this.frame();
             return;
         }
         this.key = key;
+        this.loading = true;
+        this.queuedLook = null;
         const seq = ++this.sequence;
+        const ready = audition && this.menuLooks.get(this.menuKey(photo))?.scene;
+        if (audition && !ready) {
+            // Start the first miss immediately. If several options are crossed
+            // in a single frame, only the latest may start another request.
+            if (this.coldFrame) {
+                await this.coldFrame;
+                if (seq !== this.sequence) return;
+            }
+            this.coldFrame = new Promise(resolve=>requestAnimationFrame(()=>{
+                this.coldFrame = null;
+                resolve();
+            }));
+        }
         if (changed || !this.renderer.scene) {
             this.renderer.zoom = null;
             this.renderer.pan = [0,0];
@@ -221,11 +296,16 @@ export class Preview {
             this.message(photo.name,true);
         }
         try {
-            const [scene,compare] = await Promise.all([this.scene(photo,'full',bundle),
-                snapshot ? this.scene({...photo,recipe:snapshot},'full',bundle) : null]);
+            const [scene,compare] = await Promise.all([ready ? {...ready} : this.scene(photo,'full'),
+                snapshot ? this.scene({...photo,recipe:snapshot},'full') : null]);
             scene.compare=compare;
             if (seq !== this.sequence) return;
             scene.recipe = this.photo.recipe;
+            if (audition && this.renderer.scene?.base===scene.base) {
+                this.queuedLook = scene;
+                this.frame();
+                return;
+            }
             this.renderer.scene = scene;
             $('stage-canvas').hidden = false;
             this.message('');
@@ -237,6 +317,11 @@ export class Preview {
             this.renderer.scene = null;
             this.message(e.message);
             this.notifyStatus(photo.id,true);
+        } finally {
+            if (seq === this.sequence) {
+                this.loading = false;
+                if (this.menuLooks.size) this.warmMenu();
+            }
         }
     }
     setInfoOpen(open) {
@@ -255,6 +340,10 @@ export class Preview {
         this.pending = requestAnimationFrame(()=>{
             this.pending = 0;
             if (!this.renderer.scene || $('stage').hidden) return;
+            if (this.queuedLook) {
+                this.renderer.scene = this.queuedLook;
+                this.queuedLook = null;
+            }
             this.updateSafeInsets();
             this.renderer.render();
             $('stage').classList.toggle('zoomed',this.renderer.zoom>this.renderer.fit+1e-4);
@@ -305,58 +394,103 @@ export class Preview {
     }
     observe(canvas,photo) {
         canvas.photo = photo;
-        if (this.renderer) canvas.parentElement.classList.add('decoding');
+        if (canvas.library) {
+            const source = JSON.stringify([photo.id,photo.reference?.cameraModel,photo.recipe,
+                this.bundle.bundle_path,this.bundle.available]);
+            if (canvas.sourceKey !== source) {
+                canvas.sourceKey = source;
+                this.releaseImage(canvas);
+            }
+            canvas.nextElementSibling.hidden = !!this.renderer;
+            this.prefetch.observe(canvas);
+        }
+        if (this.renderer) canvas.parentElement.classList.toggle('decoding',!canvas.thumbKey);
         else {
             canvas.nextElementSibling.hidden=false;
             canvas.nextElementSibling.title=this.diagnostic;
         }
         this.observer.observe(canvas);
         this.resize.observe(canvas);
-        this.invalidateThumb(canvas);
     }
     forget(canvas) {
         this.visible.delete(canvas);
+        this.nearby.delete(canvas);
         this.observer.unobserve(canvas);
         this.resize.unobserve(canvas);
+        if (canvas.library) this.prefetch.unobserve(canvas);
+        canvas.job = null;
+        if (!canvas.nextElementSibling.hidden) canvas.thumbKey = '';
     }
-    invalidateThumb(canvas) {
+    releaseImage(canvas) {
+        this.libraryImages.delete(canvas);
+        if (canvas.thumbKey) {
+            canvas.width = 0;
+            canvas.parentElement.classList.add('decoding');
+        }
         canvas.thumbKey = '';
-        this.scheduleThumbs();
+    }
+    thumbKey(canvas) {
+        const {photo} = canvas;
+        const source = canvas.sourceKey || JSON.stringify([photo.id,photo.recipe,this.bundle.bundle_path,this.bundle.available]);
+        return source + '/' +
+            canvas.clientWidth+'x'+canvas.clientHeight+'@'+window.devicePixelRatio;
     }
     scheduleThumbs() {
-        if (this.timer || this.busy || !this.renderer || !this.bundle) return;
-        this.timer = setTimeout(async()=>{
-            this.timer = 0;
-            this.busy = true;
-            try {
-                for (const canvas of this.visible) {
-                    if (!canvas.isConnected || !canvas.clientWidth || !canvas.photo) continue;
-                    const photo = canvas.photo;
-                    const key = JSON.stringify([photo.id,photo.recipe,this.bundle.bundle_path,canvas.clientWidth,window.devicePixelRatio]);
-                    if (canvas.thumbKey === key) continue;
-                    canvas.thumbKey = key;
-                    try {
-                        const s = await this.scene(photo,'thumb',this.bundle);
-                        if (canvas.thumbKey === key && canvas.isConnected) {
-                            this.renderer.renderThumbnailToCanvas(s.base,s.style,s.lut1,s.lut2,s.recipe,canvas);
-                            canvas.nextElementSibling.hidden = true;
-                            canvas.parentElement.classList.remove('decoding');
-                            if (!canvas.library) this.notifyStatus(photo.id,false);
-                        }
-                    } catch (err) {
-                        if (canvas.thumbKey === key) {
-                            canvas.nextElementSibling.hidden = false;
-                            canvas.nextElementSibling.title = err.message;
-                            canvas.parentElement.classList.remove('decoding');
-                            if (!canvas.library) this.notifyStatus(photo.id,true);
+        if (this.scheduled || !this.renderer || !this.bundle) return;
+        this.scheduled = true;
+        queueMicrotask(()=>{
+            this.scheduled = false;
+            for (const canvas of this.visible) {
+                if (canvas.library ? this.libraryJobs < 6 : !this.photoJob) this.startThumb(canvas);
+            }
+            // Don't let speculative requests fill the queue during fast scrolling.
+            for (const canvas of this.nearby) {
+                if (this.libraryJobs >= 2) break;
+                if (!this.visible.has(canvas)) this.startThumb(canvas);
+            }
+        });
+    }
+    async startThumb(canvas) {
+        if (canvas.job || !canvas.isConnected || !canvas.clientWidth || !canvas.photo) return;
+        const key = this.thumbKey(canvas);
+        if (canvas.thumbKey === key) return;
+        const photo = canvas.photo, job = canvas.job = {};
+        if (canvas.library) this.libraryJobs++;
+        else this.photoJob = true;
+        const current = ()=>canvas.job === job && canvas.isConnected &&
+            (this.visible.has(canvas) || this.nearby.has(canvas)) && this.thumbKey(canvas) === key;
+        try {
+            const s = await this.scene(photo,'thumb');
+            if (!current()) return;
+            this.renderer.renderThumbnailToCanvas(s.base,s.style,s.lut1,s.lut2,s.recipe,canvas);
+            canvas.thumbKey = key;
+            canvas.nextElementSibling.hidden = true;
+            canvas.parentElement.classList.remove('decoding');
+            if (canvas.library) {
+                this.libraryImages.add(canvas);
+                // Bound Retina backing stores even when browsing a large library.
+                if (this.libraryImages.size > 32) {
+                    for (const old of this.libraryImages) {
+                        if (!this.visible.has(old) && !this.nearby.has(old)) {
+                            this.releaseImage(old);
+                            break;
                         }
                     }
-                    this.busy = false;
-                    this.scheduleThumbs();
-                    return;
                 }
-            } finally { this.busy = false; }
-        },40);
+            } else this.notifyStatus(photo.id,false);
+        } catch (err) {
+            if (!current()) return;
+            canvas.thumbKey = key;
+            canvas.nextElementSibling.hidden = false;
+            canvas.nextElementSibling.title = err.message;
+            canvas.parentElement.classList.remove('decoding');
+            if (!canvas.library) this.notifyStatus(photo.id,true);
+        } finally {
+            if (canvas.job === job) canvas.job = null;
+            if (canvas.library) this.libraryJobs--;
+            else this.photoJob = false;
+            this.scheduleThumbs();
+        }
     }
     canvasToImageUv(clientX,clientY) {
         if (!this.renderer?.scene) return null;

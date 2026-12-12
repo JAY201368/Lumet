@@ -1,4 +1,5 @@
 """Managed Studio assets, look recipes and local preferences."""
+from contextlib import suppress
 from datetime import datetime, timezone
 from functools import lru_cache
 import hashlib
@@ -19,6 +20,35 @@ from raw_developer.cube_lut import read_cube
 LEGACY_DEFAULT_BUNDLE = '/Applications/LUMIX Lab.app/Wrapper/LUMIXLab.app'
 LUT_TITLE_EXTENSIONS = ('.psd', '.psb', '.cube', '.3dl', '.tif', '.tiff', '.png', '.jpg', '.jpeg')
 _UNSET = object()
+_TABLE_BYTES = 33**3 * 16
+
+
+def _pack_table(cube):
+    rgba = np.empty((33**3, 4), dtype='<f4')
+    rgba[:, :3] = cube.values
+    rgba[:, 3] = 1
+    return rgba.tobytes()
+
+
+def _table_signature(path):
+    stat = path.stat()
+    return hashlib.sha256(f'{path.name}:{stat.st_mtime_ns}:{stat.st_size}'.encode()).digest()
+
+
+def _save_table(path, signature, data):
+    # Optional, rebuildable sibling of the managed file. Never fail an import
+    # or a preview just because the cache directory is read-only or full.
+    with suppress(OSError):
+        with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+            tmp = Path(stream.name)
+            try:
+                stream.write(signature)
+                stream.write(hashlib.sha256(data).digest())
+                stream.write(data)
+                stream.close()
+                os.replace(tmp, path.with_suffix('.rgba32f'))
+            finally:
+                tmp.unlink(missing_ok=True)
 
 
 def _is_generic_lut_title(title):
@@ -153,7 +183,7 @@ class StudioStore:
         self.luts = self.root / 'luts'
         self.luts.mkdir(parents=True, exist_ok=True)
         self._lock = RLock()
-        self._table = lru_cache(maxsize=16)(lambda path, mtime, size: read_cube(path))
+        self._table = lru_cache(maxsize=32)(self._load_table)
         for key, initial in (('lut_library', []), ('presets', []), ('settings', default_settings())):
             if not (self.root / f'{key}.json').exists():
                 self._save(key, initial)
@@ -234,6 +264,8 @@ class StudioStore:
                             except Exception:
                                 managed.unlink(missing_ok=True)
                                 raise
+                            with suppress(OSError):
+                                _save_table(managed, _table_signature(managed), _pack_table(cube))
                         library.append(record)
                         known[sha] = record
                         imported.append(record)
@@ -286,6 +318,8 @@ class StudioStore:
                     if backup.exists():
                         backup.rename(file)
                     raise
+            with suppress(OSError):
+                file.with_suffix('.rgba32f').unlink(missing_ok=True)
             self._table.cache_clear()
             return True
 
@@ -297,14 +331,27 @@ class StudioStore:
                 raise FileNotFoundError(path)
             return path
 
+    def _load_table(self, path, signature):
+        with suppress(OSError):
+            with path.with_suffix('.rgba32f').open('rb') as stream:
+                if stream.read(len(signature)) == signature:
+                    digest = stream.read(32)
+                    data = stream.read(_TABLE_BYTES + 1)
+                    if len(data) == _TABLE_BYTES and hashlib.sha256(data).digest() == digest:
+                        return data
+        data = _pack_table(read_cube(path))
+        with self._lock:
+            if _table_signature(path) == signature:
+                _save_table(path, signature, data)
+        return data
+
     def lut_table_bytes(self, lut_id):
         with self._lock:
-            record = self._find(self.list_luts(), lut_id)
-            path = self.lut_path(lut_id)
-            stat = path.stat()
-            cube = self._table(path, stat.st_mtime_ns, stat.st_size)
-            packed = np.column_stack((cube.values, np.ones(33**3, dtype=np.float32))).astype('<f4')
-            return record, packed.tobytes()
+            record = self._find(self._load('lut_library'), lut_id)
+            path = self.luts / record['managed_file']
+            signature = _table_signature(path)
+        # Parsing a legacy LUT must not block unrelated requests or edits.
+        return record, self._table(path, signature)
 
     def list_presets(self):
         with self._lock:

@@ -144,6 +144,13 @@ export class StudioGLRenderer {
         }
         return entry;
     }
+    prepareLook({style,lut1,lut2}) {
+        // Gallery textures belong to a separate WebGL context. Upload to the
+        // stage's existing LRU without changing the scene or drawing a frame.
+        this.textures('style',style);
+        this.textures('lut',lut1);
+        this.textures('lut',lut2);
+    }
     get fit() {
         return this.imageGeometry().fit;
     }

@@ -277,6 +277,132 @@ class NativeBridgeContract(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_lut_menu_warms_visible_looks_and_draws_only_latest_hover(self):
+        script = """
+            import assert from 'node:assert/strict';
+            import {Preview} from './web/preview.js';
+            const frames=[], requests=[], uploaded=[], draws=[];
+            globalThis.requestAnimationFrame=fn=>frames.push(fn);
+            globalThis.document={getElementById:id=>({hidden:id==='histogram-panel',classList:{toggle(){}}})};
+            const tick=()=>new Promise(resolve=>setImmediate(resolve));
+            const paint=async()=>{frames.splice(0).forEach(fn=>fn()); await tick()};
+            const photo=id=>({id:'raw',recipe:{lut1_id:'fixed',lut2_id:id,photo_style:'natural'}});
+            const base={}, bundle={available:true}, original=photo(null);
+            const renderer={
+                scene:{base,recipe:original.recipe},
+                prepareLook:s=>uploaded.push(s.recipe.lut2_id),
+                render(){draws.push(this.scene.recipe.lut2_id)}
+            };
+            const preview=Object.assign(Object.create(Preview.prototype),{
+                renderer,photo:original,bundle,menuLooks:new Map(),sequence:0,
+                updateSafeInsets(){},syncDivider(){},syncScopes(){},updateLoupe(){},
+                scene:p=>new Promise((resolve,reject)=>requests.push({
+                    id:p.recipe.lut2_id,finish:()=>resolve({base,recipe:p.recipe}),reject
+                }))
+            });
+            const hover=id=>preview.load(photo(id),bundle,{audition:true});
+            preview.prepareLuts([1,2,3].map(photo));
+            preview.prepareLuts([3,4,5].map(photo));
+            requests[0].finish();
+            await tick();
+            assert.deepEqual(requests.map(r=>r.id),[1,3]);
+            assert.deepEqual(uploaded,[]);
+            requests[1].finish();
+            await tick();
+            requests[2].finish();
+            await tick();
+            requests[3].reject(Error('unavailable'));
+            await tick();
+            assert.deepEqual(uploaded,[3,4]);
+            assert.equal(renderer.scene.recipe,original.recipe);
+            await hover(3);
+            await hover(4);
+            await paint();
+            assert.deepEqual(draws,[4]);
+            assert.equal(requests.length,4);
+            // First cold request starts immediately. Skip in-between options
+            // and ignore its late result when the last choice wins.
+            const pending=[hover(5),hover(6),hover(7)];
+            await paint();
+            assert.deepEqual(requests.slice(4).map(r=>r.id),[5,7]);
+            requests[5].finish();
+            await paint();
+            requests[4].finish();
+            await Promise.all(pending);
+            await paint();
+            assert.deepEqual(draws,[4,7]);
+            preview.prepareLuts([8,9].map(photo));
+            preview.prepareLuts([]);
+            requests[6].finish();
+            await tick();
+            assert.deepEqual(uploaded,[3,4]);
+            assert.equal(requests.length,7);
+            assert.equal(original.recipe.lut2_id,null);
+        """
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_library_thumbnail_priority_reuse_and_stale_results(self):
+        script = """
+            import assert from 'node:assert/strict';
+            import {Preview} from './web/preview.js';
+            globalThis.window = {devicePixelRatio:2};
+            const tick = ()=>new Promise(resolve=>setImmediate(resolve));
+            const observer = {observe(){},unobserve(){}};
+            const requests = [], rendered = [];
+            const preview = Object.assign(Object.create(Preview.prototype), {
+                visible:new Set(), nearby:new Set(), libraryImages:new Set(), libraryJobs:0,
+                observer, resize:observer, prefetch:observer, bundle:{available:true},
+                scene:photo=>new Promise((resolve,reject)=>{
+                    requests.push({id:photo.recipe.lut1_id,finish:()=>resolve(photo),reject});
+                }),
+                renderer:{renderThumbnailToCanvas(base,style,a,b,recipe,canvas) {
+                    assert.equal(canvas.photo.recipe.lut1_id,recipe.lut1_id);
+                    rendered.push(recipe.lut1_id);
+                }}
+            });
+            const photo = id=>({id:'reference',recipe:{lut1_id:id}});
+            const cards = Array.from({length:8},(_,id)=>{
+                const canvas = {library:true,isConnected:true,clientWidth:280,clientHeight:186,
+                    parentElement:{classList:{add(){},remove(){},toggle(){}}},nextElementSibling:{}};
+                preview.observe(canvas,photo(id));
+                (id<7 ? preview.visible : preview.nearby).add(canvas);
+                return canvas;
+            });
+            preview.scheduleThumbs();
+            await tick();
+            assert.deepEqual(requests.map(r=>r.id),[0,1,2,3,4,5]);
+            preview.forget(cards[0]);
+            preview.observe(cards[0],photo(10));
+            preview.visible.add(cards[0]);
+            requests[0].finish();
+            requests[1].reject(Error('bad LUT'));
+            await tick();
+            assert.deepEqual(rendered,[]);
+            assert.equal(cards[1].nextElementSibling.hidden,false);
+            assert.deepEqual(requests.slice(6).map(r=>r.id),[6,10]);
+            for (const r of requests.slice(2)) r.finish();
+            await tick();
+            assert.deepEqual(rendered,[2,3,4,5,6,10]);
+            assert.equal(requests[8].id,7);
+            requests[8].finish();
+            await tick();
+            preview.forget(cards[0]);
+            preview.observe(cards[0],photo(10));
+            preview.visible.add(cards[0]);
+            preview.scheduleThumbs();
+            await tick();
+            assert.equal(requests.length,9);
+            cards[0].clientHeight++;
+            preview.scheduleThumbs();
+            await tick();
+            assert.equal(requests[9].id,10);
+        """
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
     def test_stage_geometry_and_pixel_picking(self):
         script = """
             import assert from 'node:assert/strict';

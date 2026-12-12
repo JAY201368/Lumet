@@ -361,6 +361,50 @@ class PreviewTests(TempCase):
 
 
 class StoreTests(TempCase):
+    def test_numeric_cube_rows_and_strict_fallback(self):
+        path = self.root / 'chart.cube'
+        header = 'TITLE "A # chart"\nLUT_3D_SIZE 33\nDOMAIN_MIN -1 0 0\n'
+        body = '1.25e-2 -0.2 2.5 # RGB\n' * (33**3 - 1)
+        path.write_text(header + body + '0.5 1 0\n', encoding='utf-8-sig')
+        cube = read_cube(path)
+        self.assertFalse(cube.values.flags.writeable)
+        self.assertEqual(cube.title, 'A # chart')
+        np.testing.assert_array_equal(cube.values[0], np.float32([.0125, -.2, 2.5]))
+        np.testing.assert_array_equal(cube.values[-1], [.5, 1, 0])
+        path.write_text(header + '"0.5" 1 0\n' + body)
+        np.testing.assert_array_equal(read_cube(path).values[0], [.5, 1, 0])
+        for row, reason in [('0 1', 'expected RGB data'), ('TITLE "late"', 'late header'),
+                            ('NaN 1 0', 'finite float32'), ('1e40 1 0', 'finite float32')]:
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, reason):
+                path.write_text(header + '0 1 0\n' + row + '\n' + body.split('\n', 1)[1])
+                read_cube(path)
+        path.write_text(header + '0 1 0\n')
+        with self.assertRaisesRegex(ValueError, 'exactly 35937'):
+            read_cube(path)
+
+    def test_lut_preview_cache_reuse_repair_and_removal(self):
+        lut = self.store.import_luts([make_cube(self.root/'look.cube')])['imported'][0]
+        path = self.store.lut_path(lut['id'])
+        cache = path.with_suffix('.rgba32f')
+        def table():
+            return StudioStore(self.store.root).lut_table_bytes(lut['id'])[1]
+
+        with patch('studio_store.read_cube', side_effect=AssertionError('reparsed imported LUT')):
+            expected = table()
+        data = cache.read_bytes()
+        cache.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
+        self.assertEqual(table(), expected)
+        self.assertEqual(cache.read_bytes(), data)
+        cache.unlink()
+        with patch('studio_store.NamedTemporaryFile', side_effect=OSError('read only')):
+            self.assertEqual(table(), expected)
+        self.assertFalse(cache.exists())
+        self.assertEqual(table(), expected)
+        path.write_text('LUT_3D_SIZE 33\n' + '0 0 0\n' * 33**3)
+        self.assertNotEqual(table(), expected)
+        self.store.delete_lut(lut['id'])
+        self.assertFalse(cache.exists())
+
     def test_legacy_lut_without_default_style_is_read_without_rewriting(self):
         cube = make_cube(self.root/'Legacy.cube')
         record = self.store.import_luts([cube])['imported'][0]
