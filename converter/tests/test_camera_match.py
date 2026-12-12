@@ -8,6 +8,7 @@ import unittest
 
 import numpy as np
 import rawpy
+from PIL import Image
 
 import raw_converter as rc
 from evaluate_color import delta_e_2000, lab_d65, metrics
@@ -114,6 +115,23 @@ WARM = rc.HOME.parent/'Samples/nef/lowlight/iso800.nef'
 
 @unittest.skipUnless(WARM.is_file(), 'local Zf lowlight ISO 800 required')
 class MatchParityTests(unittest.TestCase):
+    def test_switching_preview_does_not_reuse_auto_for_match_export(self):
+        flow = PhotoWorkflow()
+        _, base = flow.preview_base(WARM)
+        meta, matched = flow.preview_base(WARM, profile='match')
+        self.assertEqual(meta['profile'], 'match')
+        self.assertFalse(base == matched)
+        self.assertTrue(flow.preview_base(WARM)[1] == base)
+        with TemporaryDirectory() as first, TemporaryDirectory() as second:
+            jpg = flow.process_file(WARM, first, profile='match', output_mode='jpg_only')
+            both = flow.process_file(WARM, second, profile='match', output_mode='rw2_and_jpg')
+            for result in (jpg, both):
+                self.assertEqual(result['conversion']['profile_mode'], 'match')
+                self.assertGreater(result['conversion']['match_strength'], .99)
+            with Image.open(jpg['jpg_output']) as left, Image.open(both['jpg_output']) as right:
+                self.assertEqual(left.size, (6000, 4000))
+                self.assertTrue(left.tobytes() == right.tobytes())
+
     def test_rw2_matches_full_frame_and_as_shot_tags(self):
         opts = rc.ConversionOptions(mode='match', include_previews=False)
         frame = rc.convert_to_frame(WARM, opts)

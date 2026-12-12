@@ -23,7 +23,7 @@ flowchart LR
 | 层级 | `ConverterRegistry.resolve_pair()` 选择条件 | Zf → S5M2 日光机身 EV 对齐，中位 ΔE₀₀ |
 | --- | --- | --- |
 | Tier 1 · `direct_pair` | 来源与目标存在显式机型对 | 0.491，4 档 ISO |
-| Tier 1.5 · `sensor_family_pair` | 同一来源已有指向同一目标传感器族的机型对 | 本轮基准未单测 |
+| Tier 1.5 · `sensor_family_pair` | 同一来源存在信号域相容、优先级唯一最高的同族机型对 | 本轮基准未单测 |
 | Tier 2 · `pcs_matrix` / 双边实测 `pcs_measured` | 两台相机各有实测 PCS，以 XYZ 合成 | `pcs_measured_inv` 0.551，4 档 ISO，留出 ISO 0.566 |
 | Tier 2 · `pcs_matrix` / 混合 `pcs_hybrid` | 一侧实测，另一侧使用回退矩阵 | 本轮基准未单测 |
 | Tier 2 · `pcs_matrix` / 回退 `pcs_libraw_fallback` | 来源用 LibRaw `rgb_xyz_matrix`，目标用规格中的 `xyz_to_cam` | 0.767，4 档 ISO |
@@ -74,6 +74,12 @@ PY
 
 仅接入来源相机时，`raw_developer/`、`workflow.py`、`studio_server.py` 和 `web/` 的现有接口可直接复用。Tier 2 由注册表生成组合，`pair.json` 仅用于 A3 的可选覆盖。
 
+### 可选的高像素 Bayer 几何
+
+方形像素的新适配器核对有效区后，可从 `raw_converter.sources.bayer_fit` 调用 `fit_bayer_geometry(visible_shape, sensor_crop, visible_crop, target)`。两个裁切矩形分别使用传感器绝对坐标及可见区相对坐标。超出目标时保持完整有效视角，输出宽高与起点按偶数对齐，按四个 Bayer 位置独立做 Lanczos3 降采样并补偿采样相位。两个绿色位置各自保留黑电平。映射器的 NumPy、原生映射和合并编码路径共用此步骤，审计保留实际源裁切与 `bayer_lanczos3_by_site`。Zf 继续使用现有 1:1 裁切。
+
+在 M1 Pro 上用带边界标记的合成 16 位 Bayer 数组做单次检查，8256 × 5504、9504 × 6336 缩到 6000 × 4000 的重采样各约 0.41、0.49 秒。两端标记均保留。计时仅包括预处理，未包含解包、矩阵映射和编码。接入实机时需复核细线伪色、高光振铃、边缘细节与实际视角。此选项不代表已支持新的相机型号。
+
 ### A2 · 标定并安装来源 PCS
 
 按 SOP C 生成文件，验收后安装至 `converter/assets/sources/<source_id>/pcs.json`。对现有 Zf → S5M2 组合测试 PCS 时显式传入 `--strategy pcs_matrix`，使默认机型对优先级退出该次验证。无实测标定时，来源适配器须能提供有效 LibRaw 矩阵。
@@ -86,9 +92,11 @@ PY
 
 将标定资产与 `converter/assets/pairs/<pair_id>/pair.json` 同目录存放。清单使用 `ConversionPairSpec` 的字段 `pair_id`、`source_id`、`target_model_id`、`strategy_id`、`profile_path`、`version`、`tier`。沿用现有配对映射时，`strategy_id` 为 `dual_illuminant_matrix`，`tier` 为 `direct_pair`，`profile_path` 相对清单所在目录。注册表在启动时发现文件。模板 ID 必须能被目标 provider 解析，回读检查仍以目标 writer 为准。
 
+新增配对补偿时可在清单中设置 `match_path`。生成与检查步骤见[机身匹配与成片色差评估](camera-match.md)。客户端应使用 `registry.modes_for_pair(pair)` 读取特定组合可选模式。
+
 ## SOP B · 接入新目标 Lumix
 
-已有相同 `sensor_family` 的目标机身时，先核对 CFA、信号域和实际色卡响应。若同一来源已有该族内的显式机型对，注册表自动选用 `sensor_family_pair`。例如 S5M2 使用 `lumix_imx410_24mp`。新传感器族使用独立标识，通过 `pcs_matrix` 与已启用 PCS 的来源组合。两种分支均需要各自机型号的 RW2 外壳和显影资产。
+已有相同 `sensor_family` 的目标机身时，先核对 CFA、信号域和实际色卡响应。同族复用要求位深、黑电平、最大码值、有效信号上限和 Bayer 排列一致。直配清单可用 `family_targets` 指定可继承的型号列表，空列表禁止继承，省略时允许信号域相容的同族型号。多份候选按整数 `family_priority` 取唯一最高者，默认 0。并列时转到可用的 PCS，缺少有效目标矩阵和独立标定时不生成该 PCS 组合。来源的 LibRaw 矩阵仍须在读取原片后确认。例如 S5M2 使用 `lumix_imx410_24mp`。新传感器族使用独立标识，通过 `pcs_matrix` 与已启用 PCS 的来源组合。两种分支均需要各自机型号的 RW2 外壳和显影资产。
 
 ### B1 · 转换层，注册 RW2 规格、模板与 writer
 
@@ -192,7 +200,7 @@ JSON
   --debug-overlay "$pcs_work/manual/overlay" --report "$pcs_work/manual/report.json"
 ```
 
-示例坐标适用于上述 Zf 样片。新图像使用重新测量的坐标。自动路径需要 OpenCV 提供 `cv2.mcc`，缺失该接口或检测失败时使用手动角点。默认内缩比例 0.5，可按反光和色块面积调整 `--inner-scale`，合法范围为 `(0.1, 0.9]`。`--daylight-kelvin` / `--lowlight-kelvin` 的默认值为 6504 / 2856 K，用于标记锚点。两种光源统一采用 Bradford 适配后的 D65 XYZ 色卡参考。暖光响应由对应矩阵承担。可用 `--calibration-source` 记录批次来源。色卡参考来自 [Pascale 2006 表 3 下半部，BabelColor 20 张色卡平均值](https://babelcolor.com/index_htm_files/RGB%20Coordinates%20of%20the%20Macbeth%20ColorChecker.pdf#page=6)。
+示例坐标适用于上述 Zf 样片。新图像使用重新测量的坐标。自动路径需要 OpenCV 提供 `cv2.mcc`，缺失该接口或检测失败时使用手动角点。默认内缩比例 0.5，可按反光和色块面积调整 `--inner-scale`，合法范围为 `(0.1, 0.9]`。`--daylight-kelvin` / `--lowlight-kelvin` 的默认值为 6504 / 2856 K，用于标记锚点。两种光源统一采用 Bradford 适配后的 D65 XYZ 色卡参考。暖光响应由对应矩阵承担。保留共同的 `reference_xyz` 与单独的 `illuminant_xyz`，避免仅目标标定时把暖光投影到日光端点。可用 `--calibration-source` 记录批次来源。色卡参考来自 [Pascale 2006 表 3 下半部，BabelColor 20 张色卡平均值](https://babelcolor.com/index_htm_files/RGB%20Coordinates%20of%20the%20Macbeth%20ColorChecker.pdf#page=6)。
 
 ### 诊断与放行
 
