@@ -78,6 +78,7 @@ class ConversionPairSpec:
     profile_path: Path | None = None
     version: str = '1.0.0'
     tier: str = 'direct_pair'
+    match_path: Path | None = None
 
 
 @dataclass

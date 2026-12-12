@@ -61,6 +61,9 @@ class ConverterRegistry:
         except KeyError as exc:
             raise ValueError(f'Unknown target model {model_id!r}') from exc
 
+    def modes_for_pair(self, pair):
+        return self.mappers[pair.strategy_id].modes_for_pair(pair)
+
     def get_pair(self, source_id, target_model_id):
         return self.resolve_pair(source_id, target_model_id)
 
@@ -133,11 +136,12 @@ def default_registry(home=None):
     registry.register_mapper(PcsMatrixMapper(home=home))
     registry.register_pair(ConversionPairSpec('nikon_zf_to_s5m2', 'nikon_zf', 'DC-S5M2',
                                              'dual_illuminant_matrix', profile, load_profile(profile)['version'],
-                                             tier='direct_pair'))
+                                             tier='direct_pair', match_path=assets/'nikon_zf_to_s5m2.match.json'))
     for path in sorted(assets.glob('pairs/*/pair.json')):
         fields = json.loads(path.read_text(encoding='utf-8'))
-        if fields.get('profile_path') is not None:
-            fields['profile_path'] = (path.parent/fields['profile_path']).resolve()
+        for name in ('profile_path', 'match_path'):
+            if fields.get(name) is not None:
+                fields[name] = (path.parent/fields[name]).resolve()
         fields.pop('template_dir', None)
         registry.register_pair(ConversionPairSpec(**fields))
     return registry

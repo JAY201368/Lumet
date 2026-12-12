@@ -8,6 +8,12 @@ class ColorMapperStrategy(ABC):
     strategy_id: str
     supported_modes: tuple[ModeOption, ...]
 
+    def modes_for_pair(self, pair) -> tuple[ModeOption, ...]:
+        return self.supported_modes
+
+    def supports_target(self, writer) -> bool:
+        return True
+
     @abstractmethod
     def resolve_plan(self, exif, info, pair, writer, mode) -> MappingPlan: ...
 
