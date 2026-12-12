@@ -285,6 +285,13 @@ def _estimate_warm(day, peer_day, peer_warm, peer_matrix):
     must transform the camera matrix too: changing the projection alone would
     apply the warm cast twice when composing the two cameras.
     """
+    if peer_matrix is not None:
+        try:
+            peer_matrix = _matrix(peer_matrix, 'peer camera matrix')
+        except ValueError:
+            # An independently fitted chart may be usable without a native profile.
+            peer_matrix = None
+
     def light(anchor):
         if anchor.illuminant_xyz is not None:
             return anchor.illuminant_xyz
@@ -299,6 +306,25 @@ def _estimate_warm(day, peer_day, peer_warm, peer_matrix):
     if np.any(cones <= 0):
         raise ValueError('Invalid PCS capture illuminant for chromatic adaptation')
     adapt = np.linalg.solve(BRADFORD, (cones[:, 1] / cones[:, 0])[:, None] * BRADFORD)
+    if (peer_matrix is not None and day.source_wb is None and day.illuminant_xyz is None
+            and peer_warm.source_wb is not None and np.allclose(start, peer_warm.reference_xyz)):
+        # A native D65 matrix and a measured chart fit have different systematic
+        # errors. Transfer the measured residual in camera RGB, after normalizing
+        # the three matrices to the same green response. Adapt only the difference
+        # in camera sensitivities. Keep the WB projection independent of fit error.
+        native_green = (day.xyz_to_cam @ start)[1]
+        peer_green = (peer_matrix @ start)[1]
+        warm_green = (peer_matrix @ end)[1]
+        fitted_green = (peer_warm.xyz_to_cam @ start)[1]
+        if min(native_green, peer_green, warm_green, fitted_green) > 0:
+            difference = day.xyz_to_cam/native_green - peer_matrix/peer_green
+            fitted = peer_warm.xyz_to_cam/fitted_green * (warm_green/peer_green)
+            estimate = difference @ adapt + fitted
+            if np.all(estimate @ start > 0) and abs(np.linalg.det(estimate)) >= 1e-8:
+                return PcsAnchor.from_matrices(
+                    xyz_to_cam=estimate, source_wb=day.effective_wb(reference_xyz=end),
+                    illuminant_kelvin=peer_warm.illuminant_kelvin, reference_xyz=start, illuminant_xyz=end)
+
     return PcsAnchor.from_matrices(
         xyz_to_cam=day.xyz_to_cam @ adapt, cam_to_xyz=np.linalg.solve(adapt, day.cam_to_xyz),
         illuminant_kelvin=peer_warm.illuminant_kelvin, reference_xyz=day.reference_xyz,

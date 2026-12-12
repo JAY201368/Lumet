@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from calibrate_pcs import PATCH_NAMES, WHITE_D65, _locate_chart, _mask_for_quad, _verify_patch_order
-from raw_converter import sha
+from raw_converter import PcsMatrixMapper, default_registry, sha
 from raw_developer import RenderOptions
 from workflow import PhotoWorkflow
 
@@ -82,16 +82,37 @@ def metrics(chart, reference):
                 by_patch=dict(zip(PATCH_NAMES, delta.tolist(), strict=True)))
 
 
-def evaluate_pair(flow, source, target, modes, options, model):
+def evaluate_pair(flow, source, target, modes, options, model, *, pcs_home=None):
     if not flow.requires_conversion(source) or flow.classify_path(target) != 'native_lumix':
         raise ValueError('请按源 RAW 和原生 Lumix RW2 的顺序提供样片')
+    inputs = [flow.inspect_photo_meta(raw) for raw in (source, target)]
+    src, dst = inputs
+    if dst['camera_model'] != model or src['iso'] != dst['iso']:
+        raise ValueError('配对原片的 ISO 或目标机型不一致')
+    differences = [key for key in ('aperture', 'shutter') if src[key] != dst[key]]
+    if differences:
+        print(f'{source} 与 {target} 拍摄参数不同，报告保留原始亮度差异 {differences}', flush=True)
+
     def render(raw, mode):
+        workflow = flow
+        if mode == 'pcs_matrix':
+            # Keep the explicit override and its frame cache separate from auto.
+            reg = default_registry()
+            if pcs_home is not None:
+                reg.register_mapper(PcsMatrixMapper(home=pcs_home))
+                reg.get_target(model).pcs_calibration = None
+            reg.register_pair(reg.resolve_pair(src['source_camera'], model, strategy_id='pcs_matrix'))
+            workflow = PhotoWorkflow(converter_registry=reg)
+            mode = 'auto'
         with TemporaryDirectory() as directory:
-            result = flow.process_file(raw, directory, options, target_model=model, profile=mode, output_mode='jpg_only')
+            result = workflow.process_file(raw, directory, options, target_model=model, profile=mode,
+                                           output_mode='jpg_only')
             chart = read_chart(result['jpg_output'])
             audit = result.get('conversion', {})
-            chart['conversion'] = {key: audit[key] for key in ('target_wb_levels', 'warm_light_weight',
-                'profile_version', 'match_strength', 'match_exposure_ev', 'match_wb_delta_ev') if key in audit}
+            keys = ('target_wb_levels', 'warm_light_weight', 'profile_version', 'match_strength',
+                    'match_exposure_ev', 'match_wb_delta_ev', 'calibration_tier', 'projected_illuminant_side',
+                    'source_pcs_origin', 'target_pcs_origin', 'strategy')
+            chart['conversion'] = {key: audit[key] for key in keys if key in audit}
             return chart
 
     reference = render(target, 'auto')
@@ -104,19 +125,22 @@ def evaluate_pair(flow, source, target, modes, options, model):
               f"skin {scores['skin_mean']:.3f}  cyan {scores['cyan']:.3f}  gray ΔL* {scores['gray_delta_l']:+.3f}",
               flush=True)
     return dict(source=str(source), target=str(target), source_sha256=sha(source), target_sha256=sha(target),
-                reference=reference, variants=variants)
+                inputs=inputs, exposure_differences=differences, reference=reference, variants=variants)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pair', type=Path, nargs=2, action='append', required=True, metavar=('SOURCE_RAW', 'NATIVE_RW2'))
-    parser.add_argument('--profiles', nargs='+', default=['auto', 'match'])
+    parser.add_argument('--profiles', nargs='+', default=['auto', 'match'],
+                        help='Conversion modes or pcs_matrix to force automatic PCS composition')
+    parser.add_argument('--pcs-home', type=Path, help='Isolated root containing assets/{sources,targets}/…/pcs.json')
     parser.add_argument('--target', default='DC-S5M2')
     parser.add_argument('-o', '--output', type=Path, required=True)
     args = parser.parse_args()
     options = RenderOptions()
     flow = PhotoWorkflow()
-    pairs = [evaluate_pair(flow, source, target, args.profiles, options, args.target) for source, target in args.pair]
+    pairs = [evaluate_pair(flow, source, target, args.profiles, options, args.target, pcs_home=args.pcs_home)
+             for source, target in args.pair]
     report = dict(target_model=args.target, options=asdict(options), patch_names=PATCH_NAMES, pairs=pairs)
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False)+'\n', encoding='utf-8')
 

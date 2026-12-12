@@ -256,12 +256,24 @@ class MapperTests(unittest.TestCase):
             signal = DST @ light
             return (signal[1]/signal).tolist()
         self.profile('targets', matrix_fields(DST, source_wb=wb(D65_XYZ)),
-                     matrix_fields(DST @ adapt, source_wb=wb(STDA_XYZ), reference_xyz=D65_XYZ.tolist()))
+                     matrix_fields(3*DST @ adapt, source_wb=wb(STDA_XYZ), reference_xyz=D65_XYZ.tolist()))
         self.info.camera_whitebalance = wb(STDA_XYZ)
         plan = self.mapper.resolve_plan({'ISO': 800}, self.info, self.pair, self.writer, 'auto')
         self.assertAlmostEqual(plan.warm_light_weight, 1.)
         np.testing.assert_allclose(plan.strategy_data['matrix'], np.eye(3), atol=1e-6)
         self.assertEqual(plan.audit_fields['projected_illuminant_side'], 'source')
+
+    def test_mixed_pcs_transfers_chart_residual_without_biasing_wb(self):
+        # A common fitting residual must not create a color shift between identical sensors.
+        from raw_converter.mappers.pcs_matrix import _estimate_warm
+        day = rc.PcsAnchor.from_matrices(xyz_to_cam=SRC * 2)
+        measured = rc.PcsAnchor.from_matrices(xyz_to_cam=SRC_WARM * 5, source_wb=[1.2, 1., 2.5],
+                                              illuminant_xyz=STDA_XYZ)
+        missing = _estimate_warm(day, day, measured, SRC * 7)
+        np.testing.assert_allclose(missing.effective_wb(), day.effective_wb(STDA_XYZ))
+        np.testing.assert_allclose(rc.compose_pcs_matrix(missing, measured), np.eye(3), atol=1e-6)
+        fallback = _estimate_warm(day, day, measured, np.zeros((3, 3)))
+        np.testing.assert_allclose(fallback.effective_wb(), day.effective_wb(STDA_XYZ))
 
     def test_adapter_and_writer_profiles_take_precedence(self):
         source_file = self.profile('sources', matrix_fields(DST))
