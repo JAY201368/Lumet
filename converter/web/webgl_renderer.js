@@ -1,4 +1,4 @@
-import {detailAt} from './refinement.js';
+import {detailAt,sampleSource} from './refinement.js';
 import {adjustmentGains} from './wb_model.js';
 import {clamp} from './ui.js';
 
@@ -223,7 +223,7 @@ export class StudioGLRenderer {
         const [gamma,low,high,tone] = this.textures('style',pack);
         const baseTex = this.textures('base',base)[0];
         const a = original ? null : source.lut1, b = original ? null : source.lut2;
-        const patch = detailAt(source,original);
+        const patch = detailAt(source,original || mode==='picker');
         gl.uniform4fv(this.u.detailRect,patch?.uv || [0,0,1,1]);
         gl.uniform1i(this.u.detailMode,patch ? (patch.finished ? 2 : 1) : 0);
         const samplers = [
@@ -282,12 +282,13 @@ export class StudioGLRenderer {
             gl.uniform1i(this.u.showClipping,false);
             if (point) {
                 const source=mode==='snapshot' && this.scene.compare || this.scene;
-                const tile=detailAt(source,mode==='original');
-                const tw=tile ? Math.round(tile.w/tile.uv[2]) : base.w;
-                const th=tile ? Math.round(tile.h/tile.uv[3]) : base.h;
-                const x = clamp(Math.floor(point[0]*tw),0,tw-1);
-                const y = clamp(Math.floor(point[1]*th),0,th-1);
-                gl.uniform4f(this.u.sampleRect,(x-6)/tw,(y-6)/th,w/tw,h/th);
+                const tile=detailAt(source,mode==='original' || mode==='picker');
+                const {texture,local}=sampleSource(base,tile,point);
+                const [u,v,du,dv]=texture===tile ? tile.uv : [0,0,1,1];
+                const dx=du/texture.w, dy=dv/texture.h;
+                const x=clamp(Math.floor(local[0]*texture.w),0,texture.w-1);
+                const y=clamp(Math.floor(local[1]*texture.h),0,texture.h-1);
+                gl.uniform4f(this.u.sampleRect,u+(x-6)*dx,v+(y-6)*dy,w*dx,h*dy);
             } else gl.uniform4f(this.u.sampleRect,0,0,1,1);
             this.pass(mode);
             const data = new Uint8Array(w*h*4);

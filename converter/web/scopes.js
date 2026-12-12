@@ -46,11 +46,20 @@ export function drawHistogram({bins,shadows,highlights},clipping) {
 }
 
 const zones = ['0','I','II','III','IV','V','VI','VII','VIII','IX','X'];
-export function drawLoupe(renderer,uv,point) {
-    const graded=renderer.sampleAnalysis('graded',uv), baseline=renderer.sampleAnalysis('original',uv);
+export function drawLoupe(renderer,uv,point,picking=false) {
+    const graded=renderer.sampleAnalysis(picking?'picker':'graded',uv);
     const ctx=$('loupe-patch').getContext('2d'), image=ctx.createImageData(13,13);
     for (let y=0;y<13;y++) image.data.set(graded.data.subarray((12-y)*52,(13-y)*52),y*52);
     ctx.putImageData(image,0,0);
+    const panel=$('spot-loupe'), meter=$('meter-readout'), stage=$('stage').getBoundingClientRect();
+    const x=point[0]-stage.left, y=point[1]-stage.top;
+    panel.style.left=x+'px';
+    panel.style.top=y+'px';
+    panel.hidden=false;
+    meter.hidden=picking;
+    if (picking) return;
+
+    const baseline=renderer.sampleAnalysis('original',uv);
     for (const [id,label,buffer] of [['meter-original','原片',baseline],['meter-graded','当前',graded]]) {
         const rgb=buffer.data.slice(336,339), y=luma(...rgb)/255;
         const el=$(id);
@@ -65,9 +74,12 @@ export function drawLoupe(renderer,uv,point) {
             $('meter-zone').textContent='Zone '+zones[zone]+' · Luma '+Math.round(y*100)+'%';
         }
     }
-    const panel=$('spot-loupe'), stage=$('stage').getBoundingClientRect();
-    panel.hidden=false;
-    const position=(p,size,limit)=>clamp(p+18+size<=limit ? p+18 : p-18-size,4,Math.max(4,limit-size-4));
-    panel.style.left=position(point[0]-stage.left,panel.offsetWidth,stage.width)+'px';
-    panel.style.top=position(point[1]-stage.top,panel.offsetHeight,stage.height)+'px';
+    // Only the readout changes sides. The lens stays centered on the pointer.
+    const gap=panel.firstElementChild.offsetWidth/2+12;
+    const w=meter.offsetWidth, h=meter.offsetHeight;
+    const side=x+gap+w<=stage.width-4 ? gap : -gap-w;
+    const below=y+gap+h<=stage.height-4 ? gap : -gap-h;
+    const fits=x+side>=4;
+    meter.style.left=(fits ? side : clamp(x-w/2,4,stage.width-w-4)-x)+'px';
+    meter.style.top=(fits ? clamp(y-h/2,4,stage.height-h-4)-y : below)+'px';
 }

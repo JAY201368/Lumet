@@ -1,4 +1,4 @@
-import {Refinements} from './refinement.js';
+import {Refinements, sampleSource} from './refinement.js';
 import {StudioGLRenderer} from './webgl_renderer.js';
 import {$, element, clamp, notice} from './ui.js';
 import {histogram,drawHistogram,drawLoupe} from './scopes.js';
@@ -600,15 +600,15 @@ export class Preview {
         $('wb-picker').setAttribute('aria-pressed',value);
         $('picker-tip').hidden=!value;
         $('stage-canvas').classList.toggle('picking',value);
-        if (value) $('spot-loupe').hidden=true;
+        this.updateLoupe();
     }
     updateLoupe() {
         const uv=this.pointer && this.canvasToImageUv(...this.pointer);
-        if (!uv || this.panning || this.wbPicking || !(this.loupeActive || this.altHover)) {
+        if (!uv || this.panning || !(this.wbPicking || this.loupeActive || this.altHover)) {
             $('spot-loupe').hidden=true;
             return;
         }
-        drawLoupe(this.renderer,uv,this.pointer);
+        drawLoupe(this.renderer,uv,this.pointer,this.wbPicking);
     }
     scheduleLoupe() {
         if (!this.loupeFrame) this.loupeFrame=requestAnimationFrame(()=>{
@@ -676,10 +676,8 @@ export class Preview {
                 const uv=this.canvasToImageUv(e.clientX,e.clientY);
                 if (!uv) return;
                 this.setPicking(false);
-                const {base,linear}=r().scene;
-                const local=linear && uv.map((v,i)=>(v-linear.uv[i])/linear.uv[i+2]);
-                const rgb=local?.every(v=>v>=0 && v<=1) ? sampleLinear(linear,local) : sampleLinear(base,uv);
-                const solution=solveNeutralWbSliders(rgb,base);
+                const {texture,local}=sampleSource(r().scene.base,r().scene.linear,uv);
+                const solution=solveNeutralWbSliders(sampleLinear(texture,local),r().scene.base);
                 if (solution) this.onNeutral(solution);
                 else notice('该区域过暗、高光已剪切或超出白平衡校准范围，请另选中性灰。');
                 return;
@@ -695,7 +693,7 @@ export class Preview {
             this.pointer=[e.clientX,e.clientY];
             this.altHover=e.altKey;
             if (pan) {r().pan=[e.clientX-pan[0],e.clientY-pan[1]];this.frame();}
-            else if (this.loupeActive || this.altHover || !$('spot-loupe').hidden) this.scheduleLoupe();
+            else if (this.wbPicking || this.loupeActive || this.altHover || !$('spot-loupe').hidden) this.scheduleLoupe();
         };
         canvas.onlostpointercapture=()=>{pan=null;this.panning=false;this.scheduleLoupe();};
         for (const [id,mode] of [['hold','original'],['snap-hold','snapshot']]) {

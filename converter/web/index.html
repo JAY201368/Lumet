@@ -39,9 +39,9 @@
         <canvas id="histogram-canvas" aria-label="RGB 与亮度分布"></canvas>
         <div class="clip-pills"><button id="shadow-clip">暗部 0.0%</button><button id="highlight-clip">高光 0.0%</button></div>
       </section>
-      <div id="picker-tip" hidden>点击画面中的中性灰区域校准白平衡（Esc 取消）</div>
-      <div id="spot-loupe" class="optical-panel" hidden><div class="loupe-lens"><canvas id="loupe-patch" width="13" height="13"></canvas></div>
-        <div class="meter"><strong id="meter-zone"></strong><span id="meter-original"></span><span id="meter-graded"></span></div></div>
+      <div id="picker-tip" hidden>点击中性灰校准白平衡，外框为 5×5 取样范围（Esc 取消）</div>
+      <div id="spot-loupe" hidden><div class="loupe-lens"><canvas id="loupe-patch" width="13" height="13"></canvas></div>
+        <div id="meter-readout" class="meter optical-panel"><strong id="meter-zone"></strong><span id="meter-original"></span><span id="meter-graded"></span></div></div>
       <div class="hud" id="hud" hidden>
         <button id="hold" data-icon="compare" title="对比原图（空格）">对比原图</button><button id="split" data-icon="split" title="分屏对比（S）">分屏对比</button>
         <button id="snap-capture" data-icon="capture" title="定格 A">定格 A</button><button id="snap-hold" data-icon="snapshot" title="对比 A（按住 A）" hidden>对比 A</button><button id="snap-swap" data-icon="swap" title="换回 A" hidden>换回 A</button><button id="snap-clear" data-icon="close" title="取消定格 A" aria-label="取消定格 A" hidden></button><i></i>

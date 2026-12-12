@@ -13,6 +13,12 @@ export function previewWindow(base, bounds, scale) {
     return {rect:[x,y,width,height],edge,uv:[x/w,y/h,width/w,height/h]};
 }
 
+// The loupe and the WB click must snap to the same texel, even on a cropped tile.
+export function sampleSource(base,tile,point) {
+    const local=tile && point.map((v,i)=>(v-tile.uv[i])/tile.uv[i+2]);
+    return local?.every(v=>v>=0 && v<=1) ? {texture:tile,local} : {texture:base,local:point};
+}
+
 export function detailAt(source, original=false) {
     if (original) return source.linear;
     return source.finished || source.linear;
