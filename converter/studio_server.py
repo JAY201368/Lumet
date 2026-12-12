@@ -143,7 +143,7 @@ class StudioSession:
             preferred = self.store.get_settings().get('default_target_model')
             pair = pairs.get(preferred) or pairs.get(self.workflow.default_target_model()) or next(iter(pairs.values()))
             recipe = default_recipe(pair.target_model_id, source_camera=source_id)
-            modes = reg.mappers[pair.strategy_id].supported_modes
+            modes = reg.modes_for_pair(pair)
             if not any(m.id == recipe['profile'] for m in modes):
                 recipe['profile'] = modes[0].id
         else:
@@ -278,7 +278,7 @@ class StudioSession:
                 if photo['requires_conversion']:
                     reg = self.workflow.converter_registry
                     pair = reg.get_pair(updated['source_camera'], updated['target_model'])
-                    if updated['profile'] not in {m.id for m in reg.mappers[pair.strategy_id].supported_modes}:
+                    if updated['profile'] not in {m.id for m in reg.modes_for_pair(pair)}:
                         raise ValueError('Unknown conversion profile for this camera pair')
                 changes.append((photo, updated))
             for slot in ('lut1_id', 'lut2_id'):

@@ -73,7 +73,7 @@ class PhotoWorkflow:
                                    for t in reg.list_targets()],
                     conversion_pairs=[dict(pair_id=p.pair_id, source_id=p.source_id, target_model_id=p.target_model_id,
                                            strategy_id=p.strategy_id, tier=p.tier, modes=[dict(id=m.id, label=m.label)
-                                           for m in reg.mappers[p.strategy_id].supported_modes]) for p in reg.list_pairs()],
+                                           for m in reg.modes_for_pair(p)]) for p in reg.list_pairs()],
                     developer_models={p.model_id: dict(self.bundle_status(p.model_id), wb_calibration=p.wb_calibration_data())
                                       for p in self.developer_registry.list_models()})
 
@@ -224,7 +224,7 @@ class PhotoWorkflow:
             pairs = [p for s in sources for p in reg.pairs_for_source(s.source_id) if p.target_model_id == target]
         if not pairs:
             raise ValueError(f'No conversion pair for {Path(source).suffix} → {target}')
-        if not any(m.id == profile for p in pairs for m in reg.mappers[p.strategy_id].supported_modes):
+        if not any(m.id == profile for p in pairs for m in reg.modes_for_pair(p)):
             raise ValueError(f'Unknown conversion profile: {profile}')
 
     def process_file(self, source, output_directory, options=None, *, source_camera=None, target_model=None, profile='auto',

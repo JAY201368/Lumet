@@ -112,7 +112,7 @@ class _Conversion:
 def _select_mapping(registry, adapter, options):
     pair = registry.resolve_pair(adapter.source_id, options.target_model, strategy_id=options.strategy)
     mapper = registry.mappers[pair.strategy_id]
-    if options.mode not in [m.id for m in mapper.supported_modes]:
+    if options.mode not in [m.id for m in registry.modes_for_pair(pair)]:
         raise ValueError('无效的转换选项')
     return pair, mapper
 
