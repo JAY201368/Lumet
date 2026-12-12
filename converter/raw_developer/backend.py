@@ -18,17 +18,15 @@ from threading import Lock
 from jpeg_export import export_jpeg
 from lumix_raw_contract import LumixRawFrame, bayer_phase_xor, verify_neutral_conversion_sidecar
 from . import rw2_reader
-from .cameras.s5m2 import FRAMEWORK_SHA, PRELUT_FILE, STYLES, _BINARY
 from .models import file_sha256 as _sha
 from .registry import default_model_registry
 from .cube_lut import read_cube, metal_buffers
-from .reference_frontend import f32, front_end_params, pack_params
-from .reference_raw_state import style_weight
+from .reference_frontend import front_end_params, pack_params
 from .reference_style import read_psl1
 from .reference_cnv2 import pack_neutral_params
 from .reference_detail import sharpness_factor
 from .reference_chroma import normal_raw_chroma_params
-from .reference_lens import distortion_rate, aberration_rates, pack_lens
+from .reference_lens import pack_lens
 from .reference_wb import _bounded_number, validate_wb_controls
 
 HERE = Path(__file__).resolve().parent
@@ -43,7 +41,7 @@ class LUTLayer:
 
 @dataclass(frozen=True)
 class RenderOptions:
-    photo_style: str = 'standard'
+    photo_style: str | None = None
     luts: tuple[LUTLayer, ...] = field(default_factory=tuple)
     sharpness: float = 50.0
     noise_reduction: float = 50.0
@@ -54,6 +52,9 @@ class RenderOptions:
     wb_tint: float = 0.0
     wb_kelvin: float | None = None
     wb_dbb: float | None = None
+
+    def for_camera(self, profile):
+        return self if self.photo_style is not None else replace(self, photo_style=profile.default_photo_style)
 
 
 def adjustment_gains(exposure_ev: float = 0.0, wb_temp: float = 0.0,
@@ -116,7 +117,8 @@ def _validate_options(options, *, profile=None, registry=None):
     _bounded_number('exposure_ev', options.exposure_ev, -3, 3)
     validate_wb_controls(options.wb_temp, options.wb_tint, options.wb_kelvin, options.wb_dbb)
     models = [profile] if profile else (registry or default_model_registry()).list_models()
-    if not isinstance(options.photo_style, str) or not any(options.photo_style in model.styles for model in models):
+    if options.photo_style is not None and (not isinstance(options.photo_style, str) or
+            not any(options.photo_style in model.styles for model in models)):
         raise ValueError('Unknown photo style: ' + str(options.photo_style))
     if len(options.luts) > 2:
         raise ValueError('At most two LUT layers are supported')
@@ -130,6 +132,21 @@ def _validate_options(options, *, profile=None, registry=None):
         raise ValueError('JPEG quality must be within 1–100')
     for layer in options.luts:
         _cube(layer.path)
+
+
+def _subtract_black(mosaic, black, pattern):
+    if isinstance(black, int):
+        return cv2.subtract(mosaic, black)
+    # Preserve both green sites and the original CFA phase in the full-sensor shell.
+    phase = bayer_phase_xor(pattern)
+    output = np.empty_like(mosaic)
+    for site in range(4):
+        level = black[(0, 1, 1, 2)[site ^ phase]]
+        samples = mosaic[site//2::2, site%2::2]
+        corrected = output[site//2::2, site%2::2]
+        np.maximum(samples, level, out=corrected)
+        corrected -= level
+    return output
 
 
 def _publish_with_rename(destination, publish):
@@ -205,8 +222,8 @@ class Developer:
         if source.suffix.lower() != '.rw2':
             raise ValueError('Expected a native Lumix RW2')
         destination = self._destination(destination, collision)
-        options = options or RenderOptions()
-        _validate_options(options, registry=self.registry)
+        if options is not None:
+            _validate_options(options, registry=self.registry)
         frame = rw2_reader.read_rw2_frame(source, registry=self.registry, progress=progress)
         return self.develop_frame(frame, destination, options, collision=collision, progress=progress)
 
@@ -225,10 +242,9 @@ class Developer:
     def _process(self, frame, options, *, destination=None, collision=None, progress=None, linear=None, rendered=None):
         meta = frame.metadata
         profile = self.registry.get(meta.camera_model)
-        options = options or RenderOptions()
+        options = (options or RenderOptions()).for_camera(profile)
         _validate_options(options, profile=profile)
-        if meta.maxima[1] != profile.pixel_max or meta.bayer_pattern != profile.bayer_pattern:
-            raise ValueError(f'Invalid sampling maximum or Bayer pattern for {profile.model_id}')
+        profile.validate_signal(meta.maxima, meta.black_level, meta.bayer_pattern)
         width, height, crop = meta.width, meta.height, meta.crop
         if (frame.mosaic.shape != (height, width) or frame.mosaic.dtype != np.uint16
                 or min(crop.width, crop.height) <= 0 or min(crop.left, crop.top) < 0
@@ -242,7 +258,7 @@ class Developer:
                 if rendered.shape != (height, width, 3) or rendered.dtype != np.uint8:
                     raise ValueError('Invalid rendered pixels')
             elif linear is None:
-                cv2.subtract(frame.mosaic, int(meta.black_level)).tofile(root / 'input')
+                _subtract_black(frame.mosaic, meta.black_level, meta.bayer_pattern).tofile(root / 'input')
             else:
                 if linear.shape != (height, width, 3) or linear.dtype != np.uint16:
                     raise ValueError('Invalid linear RAW buffer')
@@ -254,12 +270,12 @@ class Developer:
         iso, source_style = meta.iso, meta.source_style
         width, height, crop = meta.width, meta.height, meta.crop.as_libraw_dict()
         source, source_hash, orientation = meta.source_path, meta.source_sha256, meta.orientation
-        maxima, ca, distortion = meta.maxima, meta.lens.aberration_blob, meta.lens.distortion_blob
+        maxima = meta.maxima
         bayer_xor = bayer_phase_xor(meta.bayer_pattern)
         target_id = profile.styles[options.photo_style][0]
         policy = profile.style_policy(iso, source_style, target_id)
         wr, wb, _, green_gain = profile.wb_outputs(iso, source_style, meta.wb_levels, meta.digital_gains)
-        maximum = int(maxima[1])
+        maximum = profile.pixel_max
         runner = self._runner() if rendered is None else None
 
         def put(name, data):
@@ -267,8 +283,10 @@ class Developer:
         def floats(name, values):
             np.asarray(values, dtype='<f4').tofile(root / name)
         put('size', struct.pack('<2I', width, height))
-        put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'], bayer_xor=bayer_xor)))
-        put('demosaic', struct.pack('<3fI', 819., f32(math.log(819)), f32((f32(math.log(17199)) - f32(math.log(819))) / 4095), bayer_xor))
+        encoding = profile.log_encoding
+        put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'],
+                                                  bayer_xor=bayer_xor, encoding=encoding)))
+        put('demosaic', encoding.demosaic_params(bayer_xor))
         jobs = []
         previous = 'input'
         def job(name, kernel, buffers, channels=3, output_index=1, item_size=2):
@@ -277,12 +295,9 @@ class Developer:
                              output=name, outputBufferIndex=output_index, outputBytes=width * height * channels * item_size,
                              pixels=width * height, gridWidth=width, gridHeight=height))
             previous = name
-        lens = {}
-        if options.lens_correction:
-            if ca and len(ca) == 64 and ca[29] == 1:
-                lens['aberration'] = True
-            if distortion and len(distortion) == 32 and distortion[14] == 1:
-                lens['distortion'] = True
+        distortion, ca = profile.lens_corrections(meta) if options.lens_correction else (None, None)
+        lens = {name: True for name, table in (('aberration', ca), ('distortion', distortion))
+                if table is not None}
         if not use_linear and rendered is None:
             # FrontEnd uses a linear thread index; the other kernels use uint2.
             job('front_out', 'FrontEnd', [previous, '', 'front', 'size'], 1)
@@ -290,24 +305,23 @@ class Developer:
             for name, count in (('PreProcess', 7), ('FirstProcess', 3), ('SecondProcess', 3)):
                 job(name, name, [previous, '', 'demosaic', 'size'], count)
             if 'aberration' in lens:
-                red, blue = aberration_rates(ca, width, height)
+                red, blue = ca
                 floats('ca_red', red); floats('ca_blue', blue)
                 parameters = bytearray(pack_lens(width, height, pixel_max=maximum))
                 struct.pack_into('<i', parameters, 44, 1); put('ca', parameters)
                 job('ca_out', 'LensA', [previous, '', 'ca', 'size', 'ca_red', 'ca_blue'])
             if 'distortion' in lens:
-                values = struct.unpack('<16h', distortion)
-                floats('rates', distortion_rate([values[i] for i in (5, 8, 4, 11)]))
+                floats('rates', distortion)
                 put('lens', pack_lens(width, height, pixel_max=maximum))
                 job('lens_out', 'LensD', [previous, '', 'lens', 'size', 'rates'])
             if destination is None:
                 _run_jobs(runner, root, jobs)
                 return np.fromfile(root / previous, dtype='<u2').reshape(height, width, 3)
 
-        wb_state = profile.wb_calc(meta.wb_info).evaluate(
+        wb_state = profile.wb_calc(profile.parse_wb_info(meta.wb_info)).evaluate(
             (wr, wb), wb_temp=options.wb_temp, wb_tint=options.wb_tint,
             wb_kelvin=options.wb_kelvin, wb_dbb=options.wb_dbb)
-        _, weight = style_weight(ctemp_tag=meta.ctemp_tag, fallback_kelvin=wb_state['as_shot_kelvin'])
+        _, weight = profile.style_weight(ctemp_tag=meta.ctemp_tag, fallback_kelvin=wb_state['as_shot_kelvin'])
         paths = profile.style_paths(self.bundle, options.photo_style)
         gamma, low, high = _style_tables(paths)
         correction = np.asarray(low.values, dtype=np.float32) * np.float32(1 - weight) + np.asarray(high.values, dtype=np.float32) * np.float32(weight)

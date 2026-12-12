@@ -134,11 +134,12 @@ def main():
     parser.add_argument('--profiles', nargs='+', default=['auto', 'match'],
                         help='Conversion modes or pcs_matrix to force automatic PCS composition')
     parser.add_argument('--pcs-home', type=Path, help='Isolated root containing assets/{sources,targets}/…/pcs.json')
-    parser.add_argument('--target', default='DC-S5M2')
+    parser.add_argument('--target')
     parser.add_argument('-o', '--output', type=Path, required=True)
     args = parser.parse_args()
-    options = RenderOptions()
     flow = PhotoWorkflow()
+    args.target = args.target or flow.default_target_model()
+    options = RenderOptions().for_camera(flow.developer_registry.get(args.target))
     pairs = [evaluate_pair(flow, source, target, args.profiles, options, args.target, pcs_home=args.pcs_home)
              for source, target in args.pair]
     report = dict(target_model=args.target, options=asdict(options), patch_names=PATCH_NAMES, pairs=pairs)

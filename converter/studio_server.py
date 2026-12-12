@@ -142,17 +142,14 @@ class StudioSession:
                 raise ValueError(f'此源机型没有可用的目标 Lumix 机型：{source_id}')
             preferred = self.store.get_settings().get('default_target_model')
             pair = pairs.get(preferred) or pairs.get(self.workflow.default_target_model()) or next(iter(pairs.values()))
-            recipe = default_recipe(pair.target_model_id, source_camera=source_id)
+            recipe = default_recipe(pair.target_model_id, source_camera=source_id,
+                                    developer_registry=self.workflow.developer_registry)
             modes = reg.modes_for_pair(pair)
             if not any(m.id == recipe['profile'] for m in modes):
                 recipe['profile'] = modes[0].id
         else:
             source_id = None
-            recipe = default_recipe(meta['camera_model'])
-        if self.workflow.developer_registry.has(recipe['target_model']):
-            camera = self.workflow.developer_registry.get(recipe['target_model'])
-            if recipe['photo_style'] not in camera.styles:
-                recipe['photo_style'] = next(iter(camera.styles))
+            recipe = default_recipe(meta['camera_model'], developer_registry=self.workflow.developer_registry)
         return dict(id=uuid4().hex, path=str(path), name=path.name, source_kind=path.suffix.lower()[1:],
                     recipe=recipe, requires_conversion=convertible, source_camera=source_id,
                     detected_source_camera=source_id, detected_camera=meta.get('camera') or meta.get('camera_model'),
@@ -439,6 +436,8 @@ class StudioSession:
             for photo in photos:
                 recipe = photo['recipe']
                 target = recipe['target_model']
+                if photo['requires_conversion']:
+                    self.workflow.require_target(target, mode)
                 if mode != 'rw2_only':
                     if not registry.has(target):
                         raise ValueError(f'此机型尚无 JPG 显影配置：{target}')
@@ -698,11 +697,12 @@ class _Handler(BaseHTTPRequestHandler):
                 meta['as_shot_wb_header'] = ','.join(f'{v:.10g}' for v in meta['as_shot_wb'])
                 meta['as_shot_kelvin_header'] = f"{meta['as_shot_kelvin']:.6f}"
                 meta['as_shot_dbb_header'] = f"{meta['as_shot_dbb']:.8f}"
+                meta['exposure_header'] = json.dumps(meta['exposure_response'], separators=(',', ':'), allow_nan=False)
                 meta['wb_anchors_header'] = ','.join(f'{v:.10g}' for v in meta['wb_anchors'])
                 route_headers = [(name, key) for name, key in (('Pair-Tier', 'pair_tier'), ('Strategy', 'strategy'),
                                   ('Calibration-Quality', 'calibration_quality')) if meta.get(key)]
                 return self._binary(meta, body, [*route_headers, ('Photo-Info', 'photo_info'), ('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
-                    ('Style-Weight', 'style_weight'), ('ISO', 'iso'), ('Source-Style', 'source_style'),
+                    ('Exposure-Response', 'exposure_header'), ('Style-Weight', 'style_weight'), ('ISO', 'iso'), ('Source-Style', 'source_style'),
                     ('Ctemp-Tag', 'ctemp_tag'), ('Orientation', 'orientation'), ('Output-Width', 'out_w'),
                     ('Output-Height', 'out_h'), ('Camera-Model', 'camera_model'),
                     ('Requires-Conversion', 'requires_conversion'), ('Source-Kind', 'source_kind'), ('Source-Camera', 'source_header'),
@@ -711,7 +711,7 @@ class _Handler(BaseHTTPRequestHandler):
             case ['style', style_id, 'pack']:
                 meta, body = session.workflow.style_pack(style_id, camera_model=query.get('model', session.workflow.default_target_model()),
                                                        iso=int(query.get('iso', 800)),
-                                                       source_style=int(query.get('source_style', 1)))
+                                                       source_style=query.get('source_style'))
                 meta['tone_enabled'] = int(meta['tone_enabled'])
                 return self._binary(meta, body, [('Vlog-Clip', 'vlog_clip'), ('Tone-Enabled', 'tone_enabled'),
                     ('Gamma-Floats', 'gamma_floats'), ('Cube-Size', 'cube_size'), ('Tone-Floats', 'tone_floats')])

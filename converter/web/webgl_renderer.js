@@ -2,6 +2,15 @@ import {detailAt} from './refinement.js';
 import {adjustmentGains} from './wb_model.js';
 import {clamp} from './ui.js';
 
+// A single coefficient represents a linear camera. Other responses are sampled
+// at every Studio exposure stop by the same profile used for Metal exports.
+export function displayBrightness(gain, response = [1]) {
+    if (response.length === 1) return Math.fround(Math.fround(gain) * response[0]);
+    const index = clamp((Math.log2(gain)+3)*(response.length-1)/6, 0, response.length-1);
+    const lo = Math.floor(index), hi = Math.ceil(index);
+    return Math.fround(response[lo]+(response[hi]-response[lo])*(index-lo));
+}
+
 // All incoming image rows are already EXIF-oriented, top to bottom.
 const vertex = `#version 300 es
 uniform vec2 extent, offset;
@@ -228,7 +237,7 @@ export class StudioGLRenderer {
             ? {brightness: 1, wbR: 1, wbB: 1}
             : adjustmentGains(recipe.exposure_ev, recipe.wb_temp, recipe.wb_tint, base);
         gl.uniform3f(this.u.wb, wbR, 1, wbB);
-        gl.uniform1f(this.u.brightness, Math.fround(brightness) * Math.fround(base.green));
+        gl.uniform1f(this.u.brightness, displayBrightness(brightness,base.exposureResponse));
         gl.uniform1i(this.u.styled,Boolean(pack));
         gl.uniform1i(this.u.toneEnabled,Boolean(pack?.tone));
         gl.uniform1f(this.u.clipCode,pack?.clip ?? 4095);

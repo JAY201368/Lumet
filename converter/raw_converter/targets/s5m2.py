@@ -9,7 +9,7 @@ import rawpy
 from lumix_raw_contract import SensorCrop, kelvin_position, normalize_bayer_pattern
 from ..assets_loader import HOME
 from ..mappers.pcs_matrix import load_pcs_calibration
-from ..models import CodecParameters
+from ..codecs import Pana8Encoder
 from . import rw2_container as container
 from .base import TargetLumixSpec, TargetLumixWriter
 from .templates import Rw2TemplateProvider, S5M2TemplateProvider, S5M2_ASSETS
@@ -91,8 +91,8 @@ class S5M2Rw2Writer(TargetLumixWriter):
                                    min_processing_iso=self.spec.min_processing_iso, default_lens_name=default_lens_name)
 
     def codec_parameters(self, prefix):
-        return CodecParameters(*container.codec_parameters(prefix, expected_size=self.spec.coded_size,
-                                                            expected_bits=self.spec.bit_depth))
+        return Pana8Encoder(*container.codec_parameters(prefix, expected_size=self.spec.coded_size,
+                                                        expected_bits=self.spec.bit_depth))
 
     assemble_rw2 = staticmethod(container.assemble)
 

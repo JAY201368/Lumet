@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 from lumix_raw_contract import SensorCrop
+from .codecs import Pana8Encoder as CodecParameters  # legacy public name
 
 VERSION = '2.0.1'
 CONVERTER_NAME = 'Lumet'
@@ -20,7 +21,7 @@ class ModeOption:
 
 @dataclass(frozen=True)
 class ConversionOptions:
-    target_model: str = 'DC-S5M2'
+    target_model: str | None = None
     mode: str = 'auto'
     lens_policy: str = 'neutral'
     include_previews: bool = True
@@ -57,16 +58,9 @@ class CropGeometry:
 
 @dataclass(frozen=True)
 class TemplateRenderTags:
-    digital_gains: tuple[int, int, int]
+    digital_gains: tuple[int, int, int] | None
     maxima: tuple[int, int, int]
     wb_info: bytes | None
-
-
-@dataclass
-class CodecParameters:
-    stripe_widths: list[int]
-    stripe_lefts: list[int]
-    huffman_table: list[int]
 
 
 @dataclass(frozen=True)

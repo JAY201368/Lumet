@@ -47,17 +47,29 @@ class Rw2TemplateProvider(ABC):
     def read_render_tags(self, template_id: str) -> TemplateRenderTags: ...
 
 
+@dataclass(frozen=True)
+class TemplateTagLayout:
+    """IFD fields copied from a shell when bypassing RW2 encoding."""
+    maxima: tuple[int, int, int]
+    digital_gains: tuple[int, int, int] | None = None
+    wb_info: int | None = None
+
+
+PANA8_TAGS = TemplateTagLayout((14, 15, 16), (24, 25, 26), 0x27)
+
+
 @lru_cache(maxsize=32)
-def _read_render_tags(template_dir: Path, template_id: str) -> TemplateRenderTags:
+def _read_render_tags(template_dir: Path, template_id: str, layout: TemplateTagLayout) -> TemplateRenderTags:
     prefix = zlib.decompress((template_dir/f'{template_id}.prefix.z').read_bytes())
     tags = rw2_container.root(prefix)
-    return TemplateRenderTags(tuple(tags.get(i) for i in (24, 25, 26)),
-                              tuple(tags.get(i) for i in (14, 15, 16)),
-                              tags.get(0x27) if 0x27 in tags.tags else None)
+    gains = tuple(tags.get(i) for i in layout.digital_gains) if layout.digital_gains else None
+    return TemplateRenderTags(gains, tuple(tags.get(i) for i in layout.maxima),
+                              tags.get(layout.wb_info) if layout.wb_info in tags.tags else None)
 
 
 class DirectoryRw2TemplateProvider(Rw2TemplateProvider):
-    def __init__(self, template_dir: Path):
+    def __init__(self, template_dir: Path, *, layout: TemplateTagLayout = PANA8_TAGS):
+        self.layout = layout
         self.template_dir = Path(template_dir).resolve()
 
     def available_template_ids(self) -> tuple[str, ...]:
@@ -72,7 +84,7 @@ class DirectoryRw2TemplateProvider(Rw2TemplateProvider):
         return Rw2TemplateShell(template_id, bytearray(prefix), bytearray(exif_app))
 
     def read_render_tags(self, template_id: str) -> TemplateRenderTags:
-        return _read_render_tags(self.template_dir, template_id)
+        return _read_render_tags(self.template_dir, template_id, self.layout)
 
     def _require_shell(self, template_id: str) -> str:
         for part in ('prefix', 'exif'):
@@ -83,8 +95,8 @@ class DirectoryRw2TemplateProvider(Rw2TemplateProvider):
 
 
 class SingleShellTemplateProvider(DirectoryRw2TemplateProvider):
-    def __init__(self, template_dir: Path, template_id: str | None = None):
-        super().__init__(template_dir)
+    def __init__(self, template_dir: Path, template_id: str | None = None, *, layout: TemplateTagLayout = PANA8_TAGS):
+        super().__init__(template_dir, layout=layout)
         if template_id is None:
             available = self.available_template_ids()
             if not available:
@@ -105,8 +117,9 @@ class SingleShellTemplateProvider(DirectoryRw2TemplateProvider):
 
 class DualIlluminantIsoTemplateProvider(DirectoryRw2TemplateProvider):
     def __init__(self, template_dir: Path, iso_anchors: tuple[int, ...] = DEFAULT_ISO_ANCHORS,
-                 cool_scene: str = 'daylight', warm_scene: str = 'lowlight', ctemp_midpoint: int = 455):
-        super().__init__(template_dir)
+                 cool_scene: str = 'daylight', warm_scene: str = 'lowlight', ctemp_midpoint: int = 455,
+                 *, layout: TemplateTagLayout = PANA8_TAGS):
+        super().__init__(template_dir, layout=layout)
         self.iso_anchors = tuple(iso_anchors)
         if not self.iso_anchors or self.iso_anchors[0] <= 0 or any(
                 lo >= hi for lo, hi in zip(self.iso_anchors, self.iso_anchors[1:])):

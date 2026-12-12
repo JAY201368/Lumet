@@ -24,7 +24,7 @@ class LumixModelRegistry:
     def default_model_id(self) -> str:
         if not self._models:
             raise ValueError('No Lumix camera profiles registered')
-        return 'DC-S5M2' if self.has('DC-S5M2') else next(iter(self._models))
+        return next(iter(self._models))
 
 
 def default_model_registry() -> LumixModelRegistry:

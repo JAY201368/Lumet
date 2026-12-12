@@ -3,7 +3,6 @@ from copy import deepcopy
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
-import struct
 from threading import Lock, RLock
 
 import cv2
@@ -13,10 +12,24 @@ from . import rw2_reader
 from .working_set import WorkingSet, DecodeSlots
 from .backend import DEFAULT_BUNDLE, Developer, _sha, _style_tables, adjustment_gains
 from .cube_lut import CubeLUT, apply_layers
-from .reference_lens import aberration_rates, distortion_rate
-from .reference_raw_state import style_weight
+from .reference_frontend import f32
 from .reference_wb import pack_anchors
 from .registry import default_model_registry
+
+
+@lru_cache(maxsize=128)
+def preview_exposure(brightness, green):
+    """Compile the exact host policy at the Studio slider stops (-3…3 EV in 0.05 EV)."""
+    gains = tuple(2**(step/20) for step in range(-60, 61))
+    values = tuple(f32(brightness(gain, green)) for gain in gains)
+    if not all(0 < v < float('inf') for v in values):
+        raise ValueError('Invalid preview exposure response')
+    # A linear policy only needs its unit-exposure multiplier on the wire.
+    unit = values[60]
+    if all(v == f32(f32(gain)*unit) for v, gain in zip(values, gains)):
+        return (unit,)
+    return values
+
 
 def _orient_array(arr, orientation):
     if orientation not in range(1, 9):
@@ -45,17 +58,18 @@ def _crop_rect(mosaic, crop):
 
 def _quad_rgb(sub, black, clamp_black, bayer_xor=0):
     rgb = np.empty((sub.shape[0]//2, sub.shape[1]//2, 3), dtype=np.float32)
-    if bayer_xor == 0:
-        rgb[..., 0] = sub[::2, ::2]
-        np.add(sub[::2, 1::2], sub[1::2, ::2], dtype=np.float32, out=rgb[..., 1])
-        rgb[..., 1] *= .5
-        rgb[..., 2] = sub[1::2, 1::2]
+    sites = (sub[::2, ::2], sub[::2, 1::2], sub[1::2, ::2], sub[1::2, 1::2])
+    g1, g2 = sites[1 ^ bayer_xor], sites[2 ^ bayer_xor]
+    if clamp_black and isinstance(black, tuple):
+        # Clip each green site before averaging, using the unfilled red plane for scratch.
+        np.maximum(g1, black[1], out=rgb[..., 0])
+        np.maximum(g2, black[1], out=rgb[..., 1])
+        rgb[..., 1] += rgb[..., 0]
     else:
-        sites = (sub[::2, ::2], sub[::2, 1::2], sub[1::2, ::2], sub[1::2, 1::2])
-        rgb[..., 0] = sites[bayer_xor]
-        np.add(sites[1 ^ bayer_xor], sites[2 ^ bayer_xor], dtype=np.float32, out=rgb[..., 1])
-        rgb[..., 1] *= .5
-        rgb[..., 2] = sites[3 ^ bayer_xor]
+        np.add(g1, g2, dtype=np.float32, out=rgb[..., 1])
+    rgb[..., 1] *= .5
+    rgb[..., 0] = sites[bayer_xor]
+    rgb[..., 2] = sites[3 ^ bayer_xor]
     rgb -= np.float32(black)
     if clamp_black:
         np.maximum(rgb, 0, out=rgb)
@@ -83,7 +97,7 @@ def _radial_factor(x, y, radius, rates):
     return 1 + rate
 
 
-def _rw2_lens_quad_preview(mosaic, crop, black, dimensions, dist_blob, ca_blob, bayer_xor=0):
+def _rw2_lens_quad_preview(mosaic, crop, black, dimensions, distortion, ca, bayer_xor=0):
     """Back-map the crop through LensD and LensA on the full-sensor quad grid."""
     left, top, width, height = _crop_rect(mosaic, crop)
     sh, sw = mosaic.shape
@@ -92,11 +106,9 @@ def _rw2_lens_quad_preview(mosaic, crop, black, dimensions, dist_blob, ca_blob, 
     radius = np.hypot(cx, cy)
     gx = left + np.arange(0, width, 2, dtype=np.float32)[None, :] + 0.5
     gy = top + np.arange(0, height, 2, dtype=np.float32)[:, None] + 0.5
-    if dist_blob and len(dist_blob) == 32 and dist_blob[14] == 1:
-        values = struct.unpack('<16h', dist_blob)
-        rates = distortion_rate([values[i] for i in (5, 8, 4, 11)])
+    if distortion is not None:
         dx, dy = gx - cx, gy - cy
-        factor = _radial_factor(dx, dy, radius, rates)
+        factor = _radial_factor(dx, dy, radius, distortion)
         gx, gy = dx * factor + cx, dy * factor + cy
 
     def remap(image, x, y, site):
@@ -111,8 +123,8 @@ def _rw2_lens_quad_preview(mosaic, crop, black, dimensions, dist_blob, ca_blob, 
     blue_site = 1 - red_site[0], 1 - red_site[1]
     warped = np.empty(((height + 1)//2, (width + 1)//2, 3), dtype=np.float32)
     warped[..., 1] = remap(rgb[..., 1], gx, gy, (0.5, 0.5))
-    if ca_blob and len(ca_blob) == 64 and ca_blob[29] == 1:
-        red, blue = aberration_rates(ca_blob, sw, sh)
+    if ca is not None:
+        red, blue = ca
         dx, dy = gx - cx, gy - cy
         for channel, site, rates in ((0, red_site, red), (2, blue_site, blue)):
             # Query LensA at quad center (gx, gy), then sample each Bayer lattice (R=0, G=0.5, B=1).
@@ -160,6 +172,8 @@ class PreviewEngine:
             valid = profile.bundle_tone_valid(self.bundle, hash_fn=lambda p: self._framework_hash(_file_key(p)))
             bundled = self.bundle.resolve() == DEFAULT_BUNDLE.resolve()
             return dict(model_id=profile.model_id, display_name=profile.display_name, bundle_path=str(self.bundle),
+                        default_source_style=profile.default_source_style, default_photo_style=profile.default_photo_style,
+                        native_rw2=profile.rw2_layout is not None,
                         bundled=bundled, available=bool(styles), styles=styles, style_groups=profile.style_groups,
                         framework_valid=valid, missing_reason=None if styles else
                         f'未在 {self.bundle} 找到 {profile.display_name} 照片格调资源')
@@ -180,12 +194,13 @@ class PreviewEngine:
             self.bundle, iso_name, target, hash_fn=lambda p: self._framework_hash(_file_key(p)))
         return np.asarray(tone, dtype='<f4').tobytes()
 
-    def style_pack(self, style_id, *, camera_model=None, iso=800, source_style=1):
+    def style_pack(self, style_id, *, camera_model=None, iso=800, source_style=None):
         profile = self.registry.get(camera_model or self.registry.default_model_id())
         if style_id not in profile.styles:
             raise ValueError(f'Unknown photo style: {style_id}')
         target = profile.styles[style_id][0]
-        policy = profile.style_policy(int(iso), int(source_style), target)
+        source_style = profile.default_source_style if source_style is None else int(source_style)
+        policy = profile.style_policy(int(iso), source_style, target)
         enabled = bool(policy['valid_tone_correct'])
         with self._style_lock:
             tables = self._style(profile.model_id, style_id)
@@ -253,6 +268,7 @@ class PreviewEngine:
         return linear_key, replace(options, jpeg_quality=95, luts=tuple(options.luts)), tuple(_file_key(p) for p in paths)
 
     def reusable_pixels(self, key, frame, options):
+        options = options.for_camera(self.registry.get(frame.metadata.camera_model))
         linear_key = self._linear_key(key, frame.metadata, options)
         rendered = self._finished.get(self._look_key(linear_key, frame.metadata, options))
         if rendered is not None:
@@ -281,6 +297,7 @@ class PreviewEngine:
             if x+w > width or y+h > height:
                 raise ValueError('Preview window outside the image')
             profile = self.registry.get(meta.camera_model)
+            options = options.for_camera(profile)
             linear_key = self._linear_key(key, meta, options)
             developer = Developer(self.bundle, registry=self.registry)
             if cancelled():
@@ -315,13 +332,11 @@ class PreviewEngine:
     def _prepare_quads(self, frame):
         meta = frame.metadata
         profile = self.registry.get(meta.camera_model)
+        profile.validate_signal(meta.maxima, meta.black_level, meta.bayer_pattern)
         phase = bayer_phase_xor(meta.bayer_pattern)
         crop = meta.crop.as_dict()
-        lens = meta.lens
-        dist, ca = lens.distortion_blob, lens.aberration_blob
-        corrected = bool(profile.lens_correction_supported and lens.correction_allowed and
-                         ((dist and len(dist) == 32 and dist[14] == 1) or (ca and len(ca) == 64 and ca[29] == 1)))
-        if corrected:
+        dist, ca = profile.lens_corrections(meta)
+        if dist is not None or ca is not None:
             return _rw2_lens_quad_preview(frame.mosaic, crop, meta.black_level, None, dist, ca, phase), True
         return _quad_preview(frame.mosaic, crop, meta.black_level, None, clamp_black=True, bayer_xor=phase), False
 
@@ -340,7 +355,7 @@ class PreviewEngine:
         wr, wb, _, green = profile.wb_outputs(iso, source_style, meta.wb_levels, meta.digital_gains)
         anchors = profile.parse_wb_info(meta.wb_info)
         as_shot_kelvin, as_shot_dbb = profile.wb_calc(anchors).wb_to_kelvin(wr, wb)
-        _, weight = style_weight(ctemp_tag=ctemp, fallback_kelvin=as_shot_kelvin)
+        _, weight = profile.style_weight(ctemp_tag=ctemp, fallback_kelvin=as_shot_kelvin)
         rgb *= np.array([wr, 1, wb], dtype=np.float32)
         rgb /= np.float32(profile.pixel_max)
         oriented = _orient_array(rgb, orientation)
@@ -352,6 +367,7 @@ class PreviewEngine:
                                           'source_pcs_origin', 'target_pcs_origin')}
         route['calibration_quality'] = audit.get('calibration_quality', audit.get('calibration_tier'))
         return dict(**route, width=rgba.shape[1], height=rgba.shape[0], format='rgba16f', green_gain=green,
+                    exposure_response=preview_exposure(profile.cnv2_brightness, green),
                     style_weight=weight, iso=iso, source_style=source_style,
                     ctemp_tag=ctemp, orientation=orientation, output_size=output_size,
                     as_shot_wb=[float(wr), float(wb)], as_shot_kelvin=as_shot_kelvin,
@@ -363,7 +379,7 @@ def render_preview_cpu_rgb8(preview_meta, rgba16f_bytes, style_meta, style_bytes
                             exposure_ev=0., wb_temp=0., wb_tint=0., wb_kelvin=None, wb_dbb=None, luts=(), registry=None):
     """Reference for sampling the wire textures. luts contains (CubeLUT, strength) pairs."""
     registry = registry or default_model_registry()
-    profile = registry.get(preview_meta.get('camera_model') or 'DC-S5M2')
+    profile = registry.get(preview_meta.get('camera_model') or registry.default_model_id())
     h, w = preview_meta['height'], preview_meta['width']
     rgb = np.frombuffer(rgba16f_bytes, '<f2').reshape(h, w, 4)[..., :3].astype(np.float32)
     tables = np.frombuffer(style_bytes, '<f4')

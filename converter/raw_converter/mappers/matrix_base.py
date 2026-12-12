@@ -10,6 +10,18 @@ from ..sources.bayer_fit import prepare_bayer
 from .base import ColorMapperStrategy
 
 
+def target_wb_levels(matrix, source_wb, unit):
+    neutral = (1.0 / source_wb) @ matrix.astype(float)
+    if not np.all(np.isfinite(neutral) & (neutral > 0)):
+        raise ValueError('当前白平衡超出可计算范围')
+    target = 1.0 / neutral
+    target /= target[1]
+    levels = np.rint(target * unit)
+    if not np.all((levels >= 1) & (levels <= 65535)):
+        raise ValueError('目标白平衡系数超出 RW2 范围')
+    return levels.astype(int)
+
+
 def apply_highlight_rolloff(rgb, matrix, src_ceiling=15375.0, dst_ceiling=15871.0):
     src_ceiling, dst_ceiling = np.float32(src_ceiling), np.float32(dst_ceiling)
     rgb, matrix = np.asarray(rgb, dtype=np.float32), np.asarray(matrix, dtype=np.float32)
@@ -105,9 +117,13 @@ class MatrixColorMapper(ColorMapperStrategy):
         return MappedMosaic(output, crop)
 
     def map_and_encode_rw2(self, mosaic, info, geometry, target, plan, codec_params, *, work_dir, home):
+        fused = getattr(codec_params, 'encode_matrix', None)
+        if fused is None:
+            return super().map_and_encode_rw2(mosaic, info, geometry, target, plan, codec_params,
+                                               work_dir=work_dir, home=home)
         mosaic, geometry = prepare_bayer(mosaic, geometry, info.white_level)
         crop = geometry.output_crop
-        output, stripes, low, high = native_engine.convert_and_encode_native(
-            mosaic, geometry, info.black_by_site, info.bit_scale, info.src_ceiling, plan.strategy_data['matrix'],
-            target.coded_size, (crop.left, crop.top), codec_params, work_dir, home=home, **self._signal(info, target))
+        output, stripes, low, high = fused(
+            mosaic, geometry, info, plan.strategy_data['matrix'], target.coded_size,
+            (crop.left, crop.top), work_dir, home=home, **self._signal(info, target))
         return MappedMosaic(output, crop, low, high), stripes

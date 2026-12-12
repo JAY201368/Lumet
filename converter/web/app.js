@@ -1,4 +1,4 @@
-import {evaluateWbDisplay,registerModelCalibration} from './wb_model.js';
+import {evaluateWbDisplay,registerModelCalibration,setDefaultWbModel,defaultWbModelId} from './wb_model.js';
 import {Preview,createReferenceBase} from './preview.js';
 import {$,element,icon,button,segments,pressed,optionList,keyValues,cancelConfirm,confirmInline,notice,signed,frameNumber,clamp,lutSelectionPatch} from './ui.js';
 
@@ -24,13 +24,15 @@ const snapshots = new Map();
 const meta = new Map(), metaLoading = new Set(), previewErrors = new Set();
 const active = ()=>state.queue.find(p=>p.id===activeId);
 function activeModelId(photo) {
-    const fallback = state.capabilities?.default_target_model || 'DC-S5M2';
+    const fallback = state.capabilities?.default_target_model || defaultWbModelId();
     if (!photo) return fallback;
     return photo.requires_conversion ? photo.recipe.target_model || fallback
         : meta.get(photo.id)?.camera_model || photo.recipe.target_model || fallback;
 }
 function modelBundle(modelId) {
-    return state.capabilities?.developer_models?.[modelId] || state.bundle;
+    if (!state.capabilities) return state.bundle;
+    return state.capabilities.developer_models[modelId] ||
+        {available:false,styles:[],style_groups:{},model_id:modelId,display_name:modelId};
 }
 const activeBundle = () => modelBundle(activeModelId(active()));
 function conversionPairs(sourceCamera) {
@@ -153,6 +155,11 @@ function edit(patch, immediate=false) {
 function accept(data) {
     for (const [id,info] of Object.entries(data.capabilities?.developer_models || {})) {
         registerModelCalibration(id,info.wb_calibration);
+    }
+    const models=data.capabilities?.developer_models;
+    if (models && Object.keys(models).length) {
+        const target=data.capabilities.default_target_model;
+        setDefaultWbModel(models[target] ? target : Object.keys(models)[0]);
     }
     const staleBatch=data.batch_report?.status==='running' && state.batch_report?.status==='finished'
         && data.batch_report.batch_id===state.batch_report.batch_id;
@@ -738,10 +745,10 @@ function changeRoute(nextSource, preferredTarget) {
         throw Error('此源机型没有可用的目标 Lumix 机型');
     }
     const target=pair.target_model_id, styles=modelBundle(target).styles;
-    const style=byId(styles,p.recipe.photo_style) || styles[0];
+    const style=byId(styles,p.recipe.photo_style) || byId(styles,modelBundle(target).default_photo_style) || styles[0];
     const profile=byId(pair.modes,p.recipe.profile) || pair.modes[0];
     if (style) group=style.group;
-    edit({source_camera:nextSource,target_model:target,profile:profile.id,photo_style:style?.id || p.recipe.photo_style},true);
+    edit({source_camera:nextSource,target_model:target,profile:profile.id,photo_style:style?.id || modelBundle(target).default_photo_style || defaults.photo_style},true);
     paint();
 }
 $('source-camera').onchange=guard(()=>changeRoute($('source-camera').value,active().recipe.target_model));
@@ -853,12 +860,21 @@ function exportTargetIds() {
 }
 function exportUI() {
     const batch=state.batch_report, exp=state.export_state, busy=!!exp.running;
-    const ready = state.queue.filter(p=>selected.has(p.id)).every(p=>modelBundle(activeModelId(p)).available)
-        && activeBundle().available;
+    const photos=state.queue.filter(p=>selected.has(p.id));
+    function unavailable(mode) {
+        if (mode==='rw2_only') return '';
+        for (const photo of photos) {
+            const id=activeModelId(photo);
+            const target=photo.requires_conversion && state.capabilities.target_models.find(t=>t.model_id===id);
+            if (target && !target.output_modes.includes(mode)) return target.limitation;
+            if (!modelBundle(id).available) return '缺少照片格调资源，无法导出 JPG';
+        }
+        return '';
+    }
     pressed('modes',state.settings.output_mode);
     for (const b of $('modes').children) {
-        const missing=b.dataset.value!=='rw2_only' && !ready;
-        b.disabled=busy || missing;b.title=missing?'缺少照片格调资源，无法导出 JPG':'';
+        const reason=unavailable(b.dataset.value);
+        b.disabled=busy || !!reason;b.title=reason;
     }
     document.querySelectorAll('[data-pick]').forEach(b=>b.disabled=busy && !b.dataset.pick.startsWith('lut'));
     const path=state.settings.output_dir || '';
@@ -869,7 +885,7 @@ function exportUI() {
         && targetIds.every(id=>items.has(id));
     const label=state.queue.length>1 ? (repeated?'重新导出选中':'导出选中') : (repeated?'重新导出':'开始导出');
     $('export').querySelector('span').textContent=label+'（'+targetIds.length+' 张）';
-    $('export').disabled=!targetIds.length || busy || (state.settings.output_mode!=='rw2_only' && !ready);
+    $('export').disabled=!targetIds.length || busy || !!unavailable(state.settings.output_mode);
     $('export').hidden=busy;$('export-progress').hidden=!busy;
     if (busy) {
         const idx=batch.items.findIndex(i=>i.photo_id===exp.photo_id);
@@ -921,7 +937,8 @@ $('lut-library-overlay').addEventListener('close',e=>{
 function library() {
     forgetLibrary();
     const photo=active(),bundle=activeBundle();
-    const reference=photo?null:{...createReferenceBase(),cameraModel:activeModelId()};
+    const reference=photo?null:{...createReferenceBase(),cameraModel:activeModelId(),
+        sourceStyle:bundle.default_source_style};
     const focus=document.activeElement.closest('[data-library-id]');
     const focusedControl=focus && [...focus.querySelectorAll('button,select')].indexOf(document.activeElement);
     $('library-source').textContent=photo?'预览源：当前帧 '+frame(photo.id)+' · '+photo.name:'预览源：标准色阶参考';
@@ -945,7 +962,7 @@ function library() {
         const canvas=previous?.canvas || element('canvas');
         canvas.library=true;
         // Gallery cards always grade with exactly one LUT at full strength.
-        const recipe={...defaults,...photo?.recipe,lut1_id:null,lut2_id:null,lut1_enabled:true,lut1_strength:1,
+        const recipe={...defaults,photo_style:bundle.default_photo_style,...photo?.recipe,lut1_id:null,lut2_id:null,lut1_enabled:true,lut1_strength:1,
             lut2_enabled:true,lut2_strength:1};
         Object.assign(recipe,lutSelectionPatch('lut1',l,recipe,[],bundle));
         const source=photo?{...photo,recipe}:{id:'reference',reference,recipe};

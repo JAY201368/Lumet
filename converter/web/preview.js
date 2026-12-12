@@ -2,7 +2,7 @@ import {Refinements} from './refinement.js';
 import {StudioGLRenderer} from './webgl_renderer.js';
 import {$, element, clamp, notice} from './ui.js';
 import {histogram,drawHistogram,drawLoupe} from './scopes.js';
-import {decodeFloat16,solveNeutralWbSliders,defaultAsShotWbForModel, wbCalcForModel} from './wb_model.js';
+import {decodeFloat16,solveNeutralWbSliders,defaultAsShotWbForModel,defaultWbModelId,wbCalcForModel} from './wb_model.js';
 
 function ratioHeader(value, length) {
     const ratios = value?.split(',').map(Number);
@@ -31,7 +31,7 @@ export function createReferenceBase() {
         for (let c=0;c<3;c++) data[at+c]=half(rgb[c]);
         data[at+3]=0x3c00;
     }
-    return reference={w,h,outW:w,outH:h,data,iso:100,sourceStyle:1,weight:0,green:1,cameraModel:'DC-S5M2'};
+    return reference={w,h,outW:w,outH:h,data,iso:100,sourceStyle:1,weight:0,green:1,cameraModel:defaultWbModelId()};
 }
 
 export function sampleLinear(base,[u,v]) {
@@ -163,7 +163,11 @@ export class Preview {
             const {data,header}=response;
             const w = +header('Width'), h = +header('Height');
             if (!w || !h || data.byteLength !== w*h*8) throw Error('RAW 预览数据长度不匹配');
-            const cameraModel = header('Camera-Model') || 'DC-S5M2';
+            const cameraModel = header('Camera-Model');
+            if (!cameraModel) throw Error('RAW 预览缺少机型');
+            const exposureResponse = JSON.parse(header('Exposure-Response') || 'null');
+            if (!Array.isArray(exposureResponse) || ![1,121].includes(exposureResponse.length)
+                || !exposureResponse.every(v=>Number.isFinite(v) && v>0)) throw Error('无效的曝光响应');
             const requiresConversion = header('Requires-Conversion') === '1';
             const asShotWb = ratioHeader(header('As-Shot-Wb'), 2) ?? defaultAsShotWbForModel(cameraModel);
             const wbAnchors = ratioHeader(header('Wb-Anchors'), 8);
@@ -172,7 +176,7 @@ export class Preview {
                 ? undefined : wbCalcForModel(cameraModel, wbAnchors).wbToKelvin(...asShotWb);
             const encoded=header('Photo-Info');
             const info=encoded && JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))));
-            return {key,info,data:new Uint16Array(data),w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
+            return {key,info,exposureResponse,data:new Uint16Array(data),w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
                 weight:+header('Style-Weight'),iso:+header('ISO'),sourceStyle:+header('Source-Style'),
                 asShotWb,wbAnchors,asShotKelvin:Number.isFinite(kelvin) ? kelvin : fallback[0],
                 asShotDbb:Number.isFinite(dbb) ? dbb : fallback[1]};
@@ -180,7 +184,7 @@ export class Preview {
     }
     style(id,base,bundle) {
         if (!bundle.available) return null;
-        const url = 'style/'+encodeURIComponent(id)+'/pack?iso='+base.iso+'&source_style='+base.sourceStyle+'&model='+encodeURIComponent(base.cameraModel || 'DC-S5M2');
+        const url = 'style/'+encodeURIComponent(id)+'/pack?iso='+base.iso+'&source_style='+base.sourceStyle+'&model='+encodeURIComponent(base.cameraModel || defaultWbModelId());
         return this.styles.get(bundle.bundle_path+url,async()=>{
             const {data,header} = await this.binary(url);
             if (data.byteLength !== 1166368) throw Error('格调资源长度不匹配');
@@ -198,7 +202,7 @@ export class Preview {
     async styledBase(photo,size) {
         const base = photo.reference || await this.base(photo,size);
         const bundle = this.bundleForModel(base.cameraModel);
-        const baselineId = bundle.styles.some(s=>s.id==='standard') ? 'standard' : bundle.styles[0]?.id;
+        const baselineId = bundle.styles.find(s=>s.id===bundle.default_photo_style)?.id ?? bundle.styles[0]?.id;
         const [style,baseline] = await Promise.all([
             this.style(photo.recipe.photo_style,base,bundle),
             size==='full' && baselineId ? this.style(baselineId,base,bundle) : null

@@ -1,6 +1,6 @@
 """Orchestrate camera adapters, calibrated pairs and target writers."""
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
@@ -14,7 +14,7 @@ from PIL import Image
 import rawpy
 
 from lumix_raw_contract import (CONVERSION_SIDECAR_SCHEMA, LensCalibrationData, LumixRawFrame,
-                                LumixRawMetadata, PhotoExifSummary, SensorCrop)
+                                LumixRawMetadata, PhotoExifSummary, SensorCrop, valid_sampling_maxima)
 from .assets_loader import HOME
 from .models import (CONVERTER_NAME, VERSION, ConversionOptions, ConversionPairSpec, CropGeometry,
                      MappingPlan, SourceRawInfo)
@@ -120,6 +120,8 @@ def _select_mapping(registry, adapter, options):
 def _prepare(source, options, registry, home, status, output_dir=None, probe=None):
     registry = registry or default_registry(home)
     source = _source_path(source, registry)
+    if options.target_model is None:
+        options = replace(options, target_model=registry.default_target_model())
     writer = registry.get_target(options.target_model)
     if options.lens_policy not in ('neutral', 'template'):
         raise ValueError('无效的转换选项')
@@ -171,11 +173,13 @@ def convert_to_frame(source, options=None, *, region='full_shell', registry=None
     options, home = options or ConversionOptions(), Path(home or HOME)
     c = _prepare(source, options, registry, home, status, probe=probe)
     target, plan = c.writer.spec, c.plan
+    tags = c.writer.read_render_tags(c.template_id)
+    if not valid_sampling_maxima(tags.maxima, target.raw_max):
+        raise ValueError(f'{target.model_id} 模板与写入器的 RAW 采样上限不一致')
     with tempfile.TemporaryDirectory() as directory:
         mapped = c.mapper.map_mosaic(c.mosaic, c.info, c.geometry, target, plan, region=region,
                                      work_dir=Path(directory), home=home)
     _check_mapping(mapped, c.geometry, target, region)
-    tags = c.writer.read_render_tags(c.template_id)
     neutral = options.lens_policy == 'neutral'
     height, width = mapped.mosaic.shape
     metadata = LumixRawMetadata(camera_model=target.model_id, width=width, height=height,
@@ -192,7 +196,7 @@ def convert_to_frame(source, options=None, *, region='full_shell', registry=None
     return LumixRawFrame(metadata, mapped.mosaic, plan.warnings, audit)
 
 
-def publish(tmp, output_dir, stem, report, short_name='S5M2'):
+def publish(tmp, output_dir, stem, report, short_name):
     output_hash = sha(tmp)
     for i in range(1, 100000):
         suffix = '' if i == 1 else f'_{i}'
@@ -241,6 +245,8 @@ def convert_to_rw2(source, output_dir, options=None, *, registry=None, status=la
         c = _prepare(source, options, registry, home, status, output_dir=outdir, probe=probe)
     else:
         c = prepared
+        if options.target_model is None:
+            options = replace(options, target_model=(registry or default_registry(home)).default_target_model())
         _check_directory(outdir)
         if c.source != Path(source).resolve() or c.options != options:
             raise ValueError('Prepared conversion does not match the source or target')

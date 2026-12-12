@@ -9,7 +9,7 @@ from .backend import DEFAULT_BUNDLE, Developer, RenderOptions, LUTLayer
 def add_render_arguments(parser):
     parser.add_argument('source', type=Path)
     parser.add_argument('-o', '--output', type=Path, required=True, help='Existing output directory')
-    parser.add_argument('--style', default='standard')
+    parser.add_argument('--style', help='Use the camera default when omitted')
     parser.add_argument('--lut', action='append', type=Path, default=[])
     parser.add_argument('--strength', action='append', type=float, default=[], help='0..1 per LUT; defaults to 1')
     parser.add_argument('--sharpness', type=float, default=50)

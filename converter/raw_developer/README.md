@@ -54,11 +54,15 @@ result = workflow.process_file(
 
 接口同步运行，不访问 GUI；调用者应使用后台线程并自行转发进度。返回审计包含机型、原片/输出/格调数据/LUT 哈希、有效镜头策略、ISO、裁切与降噪参数。`workflow` 的 `rw2_and_jpg` 模式在显影失败时保留已生成的 RW2 及转换记录；`jpg_only` 模式由 `raw_converter.convert_to_frame(region='full_shell')` 生成 `LumixRawFrame` 后直通 `Developer.develop_frame()`，跳过 RW2 编码、落盘和回读，与 `rw2_and_jpg` 的 JPG 解码像素逐值一致。
 
+## 机型选择
+
+原生 RW2 按文件中的机身型号选择 `LumixCameraProfile`，内存帧按 `metadata.camera_model` 选择。未显式指定 `--style` 或 `RenderOptions.photo_style` 时，显影和预览使用该机型的默认格调。机型配置提供原生标签布局、黑电平规则、对数变换、镜头校正、格调混合和亮度响应。详见[目标机型接入步骤](../../docs/CAMERA_ONBOARDING_SOP.md)。
+
 ## 白平衡与曝光
 
-Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZWBCalc` 校准和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个白平衡锚点，缺失或无效时使用 S5M2 默认值。零白平衡调整保留拍摄时的增益，曝光倍率为 `2 ** exposure_ev`。
+内置 DC-S5M2 的 Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZWBCalc` 校准和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个白平衡锚点，缺失或无效时使用 S5M2 默认值。零白平衡调整保留拍摄时的增益，曝光倍率为 `2 ** exposure_ev`。
 
-`RenderOptions` 支持 `exposure_ev`（−3 至 3）、`wb_temp` 和 `wb_tint`（均为 −100 至 100），也可用 `wb_kelvin`（2000 至 90000 K）和 `wb_dbb`（−0.05 至 0.05）直接指定目标。DBB 按目标色温限制到有效范围。导出审计记录拍摄及目标 Kelvin、DBB 与实际倍率。格调混合权重使用原始 `0x011c`，该标签缺失时根据拍摄色温计算。
+`RenderOptions` 支持 `exposure_ev`（−3 至 3）、`wb_temp` 和 `wb_tint`（均为 −100 至 100），也可用 `wb_kelvin`（2000 至 90000 K）和 `wb_dbb`（−0.05 至 0.05）直接指定目标。DBB 按目标色温限制到有效范围。导出审计记录拍摄及目标 Kelvin、DBB 与实际倍率。S5M2 格调混合权重使用原始 `0x011c`，该标签缺失时根据拍摄色温计算。
 
 ## 格调与 LUT
 
@@ -66,7 +70,7 @@ Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZW
 
 `.cube` 要求 `LUT_3D_SIZE 33` 与完整的 35,937 行 RGB 数据，支持 `DOMAIN_MIN/MAX`，拒绝 1D、其他尺寸、非有限数和不完整表。这里的 33 指每轴网格点数。先选择 LUT 制作者要求的照片格调，再按第一层、第二层顺序应用三线性采样与浓度混合；各层范围独立。程序不猜测 LUT 适用格调。
 
-处理顺序为 RAW 解包/扣黑与增益 → 去马赛克 → 全传感器 14 位线性 RGB 镜头色差/畸变校正 → 格调/色调 → 色差降噪 → 六段降噪 → 锐化 → 两层 LUT → 8 位截断 → 裁切与方向 → JPG。JPG 为 4:4:4，嵌入 sRGB ICC，方向物理转换并记录为 1；不复制全部原始拍摄 EXIF。V-Log 保留格调编码，适合再接对应 LUT，色彩标签不代表已自动转换成普通标准格调。
+S5M2 的处理顺序为 RAW 解包/扣黑与增益 → 去马赛克 → 全传感器 14 位线性 RGB 镜头色差/畸变校正 → 格调/色调 → 色差降噪 → 六段降噪 → 锐化 → 两层 LUT → 8 位截断 → 裁切与方向 → JPG。JPG 为 4:4:4，嵌入 sRGB ICC，方向物理转换并记录为 1；不复制全部原始拍摄 EXIF。V-Log 保留格调编码，适合再接对应 LUT，色彩标签不代表已自动转换成普通标准格调。
 
 ## 环境与镜头策略
 

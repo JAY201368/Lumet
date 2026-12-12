@@ -9,7 +9,7 @@
 *.npy
 *.u16
 *.bin
-!converter/raw_developer/photoStyleLUT/S5M2/*.bin
+!converter/raw_developer/photoStyleLUT/*/*.bin
 *.bits
 *.zip
 *.whl

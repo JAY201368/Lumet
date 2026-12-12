@@ -12,9 +12,12 @@ from .inspect_raw_metadata import inspect
 from .registry import default_model_registry
 
 
-def metadata_command(home):
+def metadata_command(home, *, registry=None):
+    profiles = (registry or default_model_registry()).list_models()
+    extra = dict.fromkeys(field for profile in profiles for field in profile.native_exif_fields())
     return exiftool_command(home) + [
-        '-config', '', '-j', '-n', '-ExifIFD:ISO', '-StandardOutputSensitivity', '-PhotoStyle', '-LensModel', '-ExposureTime', '-FNumber',
+        '-config', '', '-j', '-n', '-ExifIFD:ISO', '-StandardOutputSensitivity',
+        *('-'+field for field in extra), '-LensModel', '-ExposureTime', '-FNumber',
         '-FocalLength', '-FocalLengthIn35mmFormat', '-DateTimeOriginal']
 
 
@@ -24,26 +27,29 @@ def read_rw2_metadata(source: Path, *, registry=None, home=None, fields=None) ->
         raise ValueError('Expected a native Lumix RW2')
     registry = registry or default_model_registry()
     home = Path(home or getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))
-    metadata = inspect(source)
+    def profile_for(model):
+        if not isinstance(model, str) or not registry.has(model):
+            raise ValueError(f'不支持的松下机身：{model or "未知机型"}')
+        profile = registry.get(model)
+        if profile.rw2_layout is None:
+            raise ValueError(f'{model} 未注册原生 RW2 标签布局')
+        return profile
+
+    metadata = inspect(source, layout_for_model=lambda model: profile_for(model).rw2_layout)
     entries = metadata['root_ifd']
     tags = {int(name.split()[0], 16): v['value'] for name, v in entries.items() if v}
-    model = tags.get(0x110)
-    if not isinstance(model, str) or not registry.has(model):
-        raise ValueError(f'不支持的松下机身：{model or "未知机型"}')
-    profile = registry.get(model)
-    if tags.get(15) != profile.pixel_max:
-        raise ValueError(f'Unexpected RAW sampling maximum for {profile.model_id}')
+    profile = profile_for(tags.get(0x110))
     if fields is None:
-        result = run_tool(metadata_command(home) + [str(source)], capture_output=True, timeout=45)
+        result = run_tool(metadata_command(home, registry=registry) + [str(source)], capture_output=True, timeout=45)
         if result.returncode:
             raise ValueError('无法读取 RW2 拍摄信息：' + result.stderr.strip())
         fields = json.loads(result.stdout)[0]
-    if type(fields.get('PhotoStyle')) is not int:
-        raise ValueError('Missing or unsupported source photo-style metadata')
-    exif_iso = fields.get('ISO', tags[0x37])
+    sensor = profile.read_sensor_tags(tags, fields)
+    profile.validate_signal(sensor['maxima'], sensor['black_level'], profile.bayer_pattern)
+    exif_iso = fields.get('ISO', sensor['iso'])
     if exif_iso == 65535:
         exif_iso = fields.get('StandardOutputSensitivity', exif_iso)
-    fields.update(Model=tags[0x110], ISO=exif_iso, Orientation=tags.get(0x112, 1))
+    fields = dict(fields, Model=profile.model_id, ISO=exif_iso, Orientation=tags.get(0x112, 1))
     seconds = fields.get('ExposureTime')
     shutter = None
     if seconds and seconds > 0:
@@ -57,16 +63,10 @@ def read_rw2_metadata(source: Path, *, registry=None, home=None, fields=None) ->
                    focal_length=measure('FocalLength', 'mm'), focal_length_35mm=measure('FocalLengthIn35mmFormat', 'mm'),
                    taken_at=fields.get('DateTimeOriginal'), orientation=fields['Orientation'], source_kind='rw2')
 
-    def blob(tag):
-        entry = tags.get(tag)
-        return bytes.fromhex(entry['hex']) if isinstance(entry, dict) and 'hex' in entry else None
-
     neutral = verify_neutral_conversion_sidecar(source, metadata['sha256'])
-    lens = LensCalibrationData(blob(0x119), blob(0x11b), not neutral,
+    lens = LensCalibrationData(sensor.pop('distortion_blob'), sensor.pop('aberration_blob'), not neutral,
                                'verified-neutral-conversion' if neutral else None)
-    return dict(camera_model=profile.model_id, black_level=tags[29], maxima=tuple(tags[i] for i in (14, 15, 16)),
-                iso=tags[0x37], source_style=fields['PhotoStyle'], wb_levels=tuple(tags[i] for i in (36, 37, 38)),
-                digital_gains=tuple(tags[i] for i in (24, 25, 26)), wb_info=blob(0x27), ctemp_tag=tags.get(0x11c),
+    return dict(camera_model=profile.model_id, **sensor,
                 orientation=summary.orientation, exif=summary, lens=lens, source_sha256=metadata['sha256'],
                 source_path=source)
 

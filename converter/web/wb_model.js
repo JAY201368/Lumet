@@ -388,6 +388,13 @@ export function registerModelCalibration(modelId, calibration) {
 }
 registerModelCalibration('DC-S5M2', s5m2Calibration);
 
+let defaultModel;
+export function setDefaultWbModel(modelId) {
+    model(modelId);
+    defaultModel = modelId;
+}
+export function defaultWbModelId() { return defaultModel ?? models.keys().next().value; }
+
 function model(modelId) {
     if (!models.has(modelId)) throw new RangeError('Unknown Lumix camera model: ' + modelId);
     return models.get(modelId);
@@ -409,7 +416,7 @@ export function wbCalcForModel(modelId, anchors) {
 
 export function adjustmentGains(exposureEv = 0, wbTemp = 0, wbTint = 0, baseInfo = {}) {
     const brightness = 2 ** boundedNumber('exposure_ev', exposureEv, -3, 3);
-    const cameraModel = baseInfo.cameraModel || 'DC-S5M2';
+    const cameraModel = baseInfo.cameraModel || defaultWbModelId();
     const {asShotWb = defaultAsShotWbForModel(cameraModel), wbAnchors, wbKelvin = null, wbDbb = null} = baseInfo;
     if (wbTemp === 0 && wbTint === 0 && wbKelvin === null && wbDbb === null) {
         return {brightness, wbR: 1, wbB: 1};
@@ -419,7 +426,7 @@ export function adjustmentGains(exposureEv = 0, wbTemp = 0, wbTint = 0, baseInfo
 }
 
 export function evaluateWbDisplay(wbTemp = 0, wbTint = 0, baseInfo = {}) {
-    const model = baseInfo.cameraModel || 'DC-S5M2';
+    const model = baseInfo.cameraModel || defaultWbModelId();
     const shot = baseInfo.asShotWb || defaultAsShotWbForModel(model);
     const {asShotKelvin,targetKelvin,asShotDbb,targetDbb} =
         wbCalcForModel(model,baseInfo.wbAnchors).evaluate(shot,{wbTemp,wbTint});
@@ -436,7 +443,7 @@ function inverseSlider(target, origin, low, high, tolerance) {
 export function solveNeutralWbSliders(rgbLinear, baseInfo = {}) {
     const [r,g,b] = rgbLinear;
     if (![r,g,b].every(Number.isFinite) || Math.min(r,g,b)<0.004 || Math.max(r,g,b)>0.96) return null;
-    const model = baseInfo.cameraModel || 'DC-S5M2';
+    const model = baseInfo.cameraModel || defaultWbModelId();
     const shot = baseInfo.asShotWb || defaultAsShotWbForModel(model);
     const calc = wbCalcForModel(model,baseInfo.wbAnchors);
     try {

@@ -52,16 +52,45 @@ class PhotoWorkflow:
 
     def default_target_model(self):
         models = self.converter_registry.list_targets()
-        preferred = self.converter_registry.default_target_model()
-        if any(t.spec.model_id == preferred for t in models):
-            return preferred
-        return models[0].spec.model_id if models else self.developer_registry.default_model_id()
+        return self.converter_registry.default_target_model() if models else self.developer_registry.default_model_id()
 
     def set_bundle(self, bundle):
         self.preview.set_bundle(bundle)
 
     def bundle_status(self, camera_model=None):
+        if camera_model is None:
+            camera_model = self.default_target_model()
+            if not self.developer_registry.has(camera_model):
+                spec = self.converter_registry.get_target(camera_model).spec
+                return dict(model_id=camera_model, display_name=spec.display_name, available=False, styles=[],
+                            style_groups={}, framework_valid=False, missing_reason=f'{camera_model} 尚未注册显影配置')
         return self.preview.bundle_status(camera_model)
+
+    def _target_support(self, target):
+        """Check the producer/consumer contract without opening the user's RAW."""
+        spec = self.converter_registry.get_target(target).spec
+        reason = None
+        modes = ['rw2_only']
+        if not self.developer_registry.has(target):
+            reason = f'{target} 尚未注册显影配置'
+        else:
+            camera = self.developer_registry.get(target)
+            if spec.raw_max != camera.pixel_max or spec.bayer_pattern != camera.bayer_pattern:
+                reason = f'{target} 的写入器与显影配置的 RAW 采样上限或 Bayer 排列不一致'
+            elif spec.wb_unit != camera.wb_unit:
+                reason = f'{target} 的写入器与显影配置的白平衡单位不一致'
+            else:
+                modes.append('jpg_only')
+                if camera.rw2_layout is not None:
+                    modes.append('rw2_and_jpg')
+                else:
+                    reason = f'{target} 缺少原生 RW2 回读布局'
+        return dict(can_preview='jpg_only' in modes, output_modes=modes, limitation=reason)
+
+    def require_target(self, target, output_mode):
+        support = self._target_support(target)
+        if output_mode not in support['output_modes']:
+            raise ValueError(support['limitation'])
 
     def capabilities(self):
         reg = self.converter_registry
@@ -69,7 +98,8 @@ class PhotoWorkflow:
                     source_cameras=[dict(source_id=s.source_id, brand=s.brand, display_name=s.display_name,
                                          extensions=list(s.extensions)) for s in reg.list_sources()],
                     target_models=[dict(model_id=t.spec.model_id, short_name=t.spec.short_name, display_name=t.spec.display_name,
-                                        coded_size=list(t.spec.coded_size), active_max_size=list(t.spec.active_max_size))
+                                        coded_size=list(t.spec.coded_size), active_max_size=list(t.spec.active_max_size),
+                                        **self._target_support(t.spec.model_id))
                                    for t in reg.list_targets()],
                     conversion_pairs=[dict(pair_id=p.pair_id, source_id=p.source_id, target_model_id=p.target_model_id,
                                            strategy_id=p.strategy_id, tier=p.tier, modes=[dict(id=m.id, label=m.label)
@@ -113,7 +143,9 @@ class PhotoWorkflow:
             if len(keys) < 2:
                 continue
             try:
-                run = run_tool([*reader.metadata_command(self.home), *keys], capture_output=True, timeout=45)
+                command = (rw2_reader.metadata_command(self.home, registry=self.developer_registry)
+                           if reader is rw2_reader else reader.metadata_command(self.home))
+                run = run_tool([*command, *keys], capture_output=True, timeout=45)
                 rows = json.loads(run.stdout)
             except (OSError, ValueError, TimeoutExpired):
                 continue
@@ -170,6 +202,7 @@ class PhotoWorkflow:
                 status('解包 RAW')
                 frame = self.preview.read_native(key)
             else:
+                self.require_target(target, 'jpg_only')
                 options = ConversionOptions(source_camera=camera, target_model=target, mode=profile)
                 frame = raw_converter.convert_to_frame(key[0], options, region='full_shell',
                     registry=self.converter_registry, home=self.home, status=status, probe=self._probes.get((key, camera)))
@@ -203,6 +236,8 @@ class PhotoWorkflow:
         if mode == 'rw2_only' and not self.requires_conversion(source):
             return
         route = self._route(source, camera, target, profile)
+        if route[2] is not None:
+            self.require_target(route[2], mode)
         if mode == 'jpg_only' or route[2] is None:
             self._frame(route)
         else:
@@ -210,7 +245,7 @@ class PhotoWorkflow:
             return raw_converter.prepare_rw2(source, directory, options, registry=self.converter_registry,
                                              home=self.home, probe=self._probes.get((route[0], camera)))
 
-    def style_pack(self, style_id, *, camera_model=None, iso=800, source_style=1):
+    def style_pack(self, style_id, *, camera_model=None, iso=800, source_style=None):
         return self.preview.style_pack(style_id, camera_model=camera_model, iso=iso, source_style=source_style)
 
     def _validate_conversion(self, source, target, profile, source_camera=None):
@@ -243,17 +278,20 @@ class PhotoWorkflow:
             raise ValueError('Unsupported RAW extension')
         if kind == 'convertible':
             self._validate_conversion(source, target, profile, source_camera)
+            self.require_target(target, output_mode)
         else:
             if target_model:
                 self.developer_registry.get(target_model)
             if profile != 'auto' and not any(m.id == profile for mapper in self.converter_registry.mappers.values()
                                              for m in mapper.supported_modes):
                 raise ValueError(f'Unknown conversion profile: {profile}')
-        options = options or RenderOptions()
         destination = directory / (source.stem + '.jpg')
         if output_mode != 'rw2_only':
             camera = self.developer_registry.get(target) if kind == 'convertible' else None
-            _validate_options(options, profile=camera, registry=self.developer_registry)
+            if camera is not None:
+                options = (options or RenderOptions()).for_camera(camera)
+            if options is not None:
+                _validate_options(options, profile=camera, registry=self.developer_registry)
             if collision == 'error' and os.path.lexists(destination):
                 raise FileExistsError(destination)
             developer = self.developer_factory(bundle=self.preview.bundle, registry=self.developer_registry)
@@ -261,8 +299,9 @@ class PhotoWorkflow:
             raise FileNotFoundError(source)
         notify = progress or (lambda _: None)
         def develop(route, frame):
-            cached = self.preview.reusable_pixels(route, frame, options) if type(developer) is Developer else {}
-            return developer.develop_frame(frame, destination, options, collision=collision, progress=notify, **cached)
+            settings = (options or RenderOptions()).for_camera(self.developer_registry.get(frame.metadata.camera_model))
+            cached = self.preview.reusable_pixels(route, frame, settings) if type(developer) is Developer else {}
+            return developer.develop_frame(frame, destination, settings, collision=collision, progress=notify, **cached)
 
         if kind == 'native_lumix':
             if output_mode == 'rw2_only':
@@ -277,7 +316,7 @@ class PhotoWorkflow:
             return dict(result, output_mode=output_mode, jpg_output=result['output'],
                         rw2_output=str(source) if output_mode == 'rw2_and_jpg' else None)
 
-        conv_opts = ConversionOptions(source_camera=source_camera, target_model=target, mode=profile)
+        conv_opts = ConversionOptions(source_camera=source_camera, target_model=target_model, mode=profile)
         def convert_notify(stage):
             if stage != '完成' or output_mode == 'rw2_only':
                 notify(stage)
@@ -306,6 +345,8 @@ class PhotoWorkflow:
             # the metadata and hash of the published file, including its sidecar policy.
             notify('读取 RAW 与格调')
             info = rw2_reader.read_rw2_metadata(rw2, registry=self.developer_registry)
+            if info['camera_model'] != target:
+                raise ValueError(f'RW2 回读机型与选定目标 {target} 不一致')
             if info['source_sha256'] != conversion['output_sha256']:
                 raise RuntimeError('已导出的 RW2 发生变化，已停止保存 JPG')
             mosaic, crop, pattern = verified[0]

@@ -131,17 +131,26 @@ PY
    PY
    ```
 
-3. 将成对 `<id>.prefix.z`、`<id>.exif.z` 放到 `converter/assets/targets/<model_id>/templates/`。单外壳用 `SingleShellTemplateProvider`。实测有双光源和 ISO 外壳时，用 `DualIlluminantIsoTemplateProvider`，传入已具备完整模板的 ISO 锚点。后者按对数 ISO 就近选择，并按暖光权重或色温位置选择光源。
-4. 参照 [S5M2 的 `spec.json`](../converter/assets/targets/DC-S5M2/spec.json) 编写 `converter/assets/targets/<model_id>/spec.json`。填入 `model_id`、名称、`sensor_family`、`coded_size`、`active_max_size`、`active_inset`、`bayer_pattern`、`bit_depth`、`pedestal`、`raw_max`、`target_ceiling`、`xyz_to_cam`、`min_processing_iso`、`default_source_style`。尺寸按宽、高，`active_inset` 按 x、y。`xyz_to_cam` 按列向量约定。S5M2 writer 从 JSON 另取 `iso_anchors` 构建 provider，按新机型的模板实际配置处理。
-5. 在 `converter/raw_converter/targets/<model>.py` 实现 `TargetLumixWriter`，参照 [`S5M2Rw2Writer`](../converter/raw_converter/targets/s5m2.py) 实现元数据、编码参数、浏览 JPEG、色温位置、组装和 LibRaw 回读。核对预览去马赛克的 Bayer 相位与色彩矩阵。只有条带格式兼容时才复用 `rw2_container.py` 和 `encode_pana8` 的现有写入路径。用 `registry.register_target(...)` 注册至 `default_registry()`。
+3. 将成对 `<id>.prefix.z`、`<id>.exif.z` 放到 `converter/assets/targets/<model_id>/templates/`。单外壳用 `SingleShellTemplateProvider`。实测有双光源和 ISO 外壳时，用 `DualIlluminantIsoTemplateProvider`，传入已具备完整模板的 ISO 锚点。后者按对数 ISO 就近选择，并按暖光权重或色温位置选择光源。内存直出通过 `TemplateTagLayout(maxima=..., digital_gains=..., wb_info=...)` 读取模板。将布局传给 provider 的 `layout` 参数，缺少的可选字段设为 `None`。使用其他容器结构时可直接实现 `read_render_tags()`。
+4. 参照 [S5M2 的 `spec.json`](../converter/assets/targets/DC-S5M2/spec.json) 编写 `converter/assets/targets/<model_id>/spec.json`。填入 `model_id`、名称、`sensor_family`、`coded_size`、`active_max_size`、`active_inset`、`bayer_pattern`、`bit_depth`、`pedestal`、`raw_max`、`target_ceiling`、`xyz_to_cam`、`min_processing_iso`、`default_source_style` 和 `wb_unit`。直配矩阵和 PCS 都按 `wb_unit` 将绿色归一化的白平衡倍率量化为目标整数，S5M2 取 256。尺寸按宽、高，`active_inset` 按 x、y。`xyz_to_cam` 按列向量约定。S5M2 writer 从 JSON 另取 `iso_anchors` 构建 provider，按新机型的模板实际配置处理。
+5. 在 `converter/raw_converter/targets/<model>.py` 实现 `TargetLumixWriter`，参照 [`S5M2Rw2Writer`](../converter/raw_converter/targets/s5m2.py) 实现元数据、编码参数、浏览 JPEG、色温位置、组装和 LibRaw 回读。核对预览去马赛克的 Bayer 相位与色彩矩阵。由 `codec_parameters(prefix)` 返回目标的 `MosaicEncoder`。实现 `encode(mosaic, work_dir, *, home)` 即可接收映射完成的 Bayer 平面并返回编码数据块。可选的 `encode_matrix` 将矩阵映射和编码合并执行。只有容器和条带格式兼容时才复用 `rw2_container.py` 和 `Pana8Encoder`。用 `registry.register_target(...)` 注册至 `default_registry()`。
 6. 按 SOP C 以该机身的原生 RAW 标定，可选安装 `converter/assets/targets/<model_id>/pcs.json`。校验转换 sidecar 的 `calibration_tier`、`source_pcs_origin` 和 `target_pcs_origin`。单边实测应得到 `pcs_hybrid`，两边实测应得到 `pcs_measured`。
 
 ### B2 · 显影层，注册原生 RW2 与格调资源
 
-- 在 `converter/raw_developer/cameras/<model>.py` 继承 `LumixCameraProfile`，参照 [`S5M2CameraProfile`](../converter/raw_developer/cameras/s5m2.py)。使 `model_id` 与 writer 和原生 RW2 机身标识一致。实现 `style_paths()`、`style_policy()`、`wb_calibration_data()`、`wb_outputs()`、`cnv2_brightness()`、`low_iso_tone()`、`low_iso_tone_source()`、`bundle_tone_valid()`、`nr_buffers()`。核对 Bayer、像素上限、默认 WB 锚点、镜头校正支持、格调 ID 和分组。
+- 在 `converter/raw_developer/cameras/<model>.py` 继承 `LumixCameraProfile`，参照 [`S5M2CameraProfile`](../converter/raw_developer/cameras/s5m2.py)。使 `model_id` 与 writer 和原生 RW2 机身标识一致。实现 `style_paths()`、`style_policy()`、`style_weight()`、`wb_calibration_data()`、`wb_outputs()`、`cnv2_brightness()`、`low_iso_tone()`、`low_iso_tone_source()`、`bundle_tone_valid()`、`nr_buffers()`。核对 Bayer、像素上限、默认 WB 锚点、镜头校正支持、格调 ID 和分组。
+- 原生 RW2 先读 TIFF Model，随后按该机型的 `Rw2Layout` 选择处理 ISO、采样上限、黑电平、白平衡和可选镜头等标签。`black` 可以是单个标签或按 RGB 排列的三个标签。格调字段由 `style_field` 指定。遇到不同的数据编码时可覆盖 `read_sensor_tags()` 和 `parse_wb_info()`。仅处理内存帧的 profile 可以不声明原生布局。
+- 用 `LogEncoding(epsilon, linear_span)` 同时定义 Metal 前端的对数变换与去马赛克的逆变换。核对写入器与显影配置的 `wb_unit`、Bayer 排列一致，`raw_max`、`pixel_max` 与三个采样上限的最大值一致。这里的上限属于输入传感器，后续格调和降噪使用的 12 位工作精度独立于输入位深。
+- 启用镜头校正时在 `lens_tables(meta)` 解码该机型的镜头块。共用内核接受 101 项畸变表和红、蓝各 1024 项色差表。缺少的表返回 `None`。快速预览与 Metal 共用该结果的定义和禁用条件。Studio 按 `cnv2_brightness()` 生成曝光滑块各档的倍率，线性响应只传一个系数。
 - 在显影资源根目录准备新机型的 `photoStyleLUT/` 资产，并由 `style_paths()` 解析。S5M2 路径为 `photoStyleLUT/S5M2/lut_<格调数值ID>{,_low,_high}.bin`。按新机型核对格调混合、低 ISO pre-LUT 及其来源摘要和 NR 曲线，参考 `low-iso-prelut.json`、`reference_raw_state.py`、`reference_nr_parameters.py` 与 `nr-parameter-curves.json`。
 - 参考 `wb-calibration.json` 的机型矩阵、锚点与滑块标定字段，让 `wb_calibration_data()` 返回当前机型的数据。注册后 `PhotoWorkflow.capabilities()` 将其放入 `capabilities.developer_models[model_id].wb_calibration`，Studio 从 `/api/bootstrap` 接收并用 `registerModelCalibration()` 注册给 WebGL。
 - 在 `converter/raw_developer/registry.py` 的 `default_model_registry()` 注册 profile。用原生 RW2 与转换帧各做一次实际显影，覆盖标准格调、低 ISO、非默认 WB、双 LUT、裁切与方向。打包时核对 profile 所引用的资源均可在包内定位，尤其是新建的子目录。
+
+### B3 · 检查能力与默认值
+
+在 `PhotoWorkflow.capabilities()` 中检查新目标的 `output_modes`、`can_preview` 和 `limitation`。只有写入器时支持单独导出 RW2。匹配的显影配置还可预览和直出 JPG，联合导出需要原生 RW2 回读布局。显影还需相应格调文件。未指定目标时默认使用首个注册的写入器。未指定格调时使用目标 profile 的 `default_photo_style`。
+
+从仓库根目录运行 `PYTHONPATH=converter:converter/tests .venv/bin/python -m unittest test_target_policies`。其中的 LAB12 是 12 位 BGGR 测试配置，使用合成数据以及已有的白平衡和格调资源。它检查机型切换和参数传递。实机验收仍需对照原生 RW2、直出 JPG 和写入回读后的 JPG。
 
 ## SOP C · 标定工具操作
 

@@ -23,10 +23,11 @@ import converter
 import raw_converter
 from workflow import PhotoWorkflow
 from raw_developer import rw2_reader
-from raw_developer.cameras.s5m2 import STYLE_GROUPS, S5M2CameraProfile
+from raw_developer.cameras import s5m2
+from raw_developer.cameras.s5m2 import STYLE_GROUPS, S5M2CameraProfile, PRELUT_FILE
 from jpeg_export import export_jpeg
 from raw_developer import Developer, RenderOptions, adjustment_gains, backend
-from raw_developer.backend import DEFAULT_BUNDLE, PRELUT_FILE, _validate_options
+from raw_developer.backend import DEFAULT_BUNDLE, _validate_options
 from raw_developer.cube_lut import CubeLUT, apply_layers, read_cube
 from raw_developer.preview import (PreviewEngine, _orient_array,
                                    _rw2_lens_quad_preview, render_preview_cpu_rgb8)
@@ -239,16 +240,16 @@ class PreviewTests(TempCase):
         crop = dict(left=2, top=2, width=8, height=8)
         ca = bytearray(64)
         ca[29] = 1
-        with patch('raw_developer.preview.aberration_rates',
-                   return_value=([0.125] * 1024, [-0.125] * 1024)) as rates:
-            actual = _rw2_lens_quad_preview(mosaic, crop, 0, (4, 4), None, bytes(ca))
-        rates.assert_called_once_with(bytes(ca), 16, 16)
+        meta = SimpleNamespace(width=16, height=16, lens=SimpleNamespace(
+            distortion_blob=None, aberration_blob=bytes(ca), correction_allowed=True))
+        with patch.object(s5m2, 'aberration_rates', return_value=([0.125] * 1024, [-0.125] * 1024)) as decode:
+            dist, rates = S5M2CameraProfile().lens_corrections(meta)
+        decode.assert_called_once_with(bytes(ca), 16, 16)
+        actual = _rw2_lens_quad_preview(mosaic, crop, 0, (4, 4), dist, rates)
         # First quad center x=2.5 (dx=-5.5): R at 8-5.5*1.125=1.8125, G at 2.5, B at 8-5.5*0.875=3.1875.
         np.testing.assert_array_equal(actual[0, 0], [29, 40, 51])
         # Zero CA must co-register R, G, and B onto the quad center without false chroma fringes.
-        with patch('raw_developer.preview.aberration_rates',
-                   return_value=([0.0] * 1024, [0.0] * 1024)):
-            neutral = _rw2_lens_quad_preview(mosaic, crop, 0, (4, 4), None, bytes(ca))
+        neutral = _rw2_lens_quad_preview(mosaic, crop, 0, (4, 4), None, ([0.] * 1024, [0.] * 1024))
         np.testing.assert_array_equal(neutral[0, 0], [40, 40, 40])
 
     @unittest.skipUnless(DAYLIGHT_NEF.is_file(), 'local daylight NEF sample required')
@@ -290,7 +291,7 @@ class PreviewTests(TempCase):
         engine = PreviewEngine()
         builtin_styles = Developer().styles()
         self.assertEqual(len(builtin_styles), 16)
-        self.assertEqual({style['id'] for style in builtin_styles}, set(backend.STYLES))
+        self.assertEqual({style['id'] for style in builtin_styles}, set(s5m2.STYLES))
         calibration = json.loads((DEFAULT_BUNDLE / PRELUT_FILE).read_text(encoding='utf-8'))
         with patch('raw_developer.cameras.s5m2._calibrated_tone', side_effect=AssertionError('framework read')), \
                 patch('raw_developer.preview._sha', side_effect=AssertionError('framework hash')):
@@ -318,7 +319,7 @@ class PreviewTests(TempCase):
         invalid['isos']['50']['1']['x'][0] = False
         missing = json.loads(good)
         del missing['isos']['50']['1']
-        for reason, content in (('hash', good.replace(backend.FRAMEWORK_SHA, 'invalid')),
+        for reason, content in (('hash', good.replace(s5m2.FRAMEWORK_SHA, 'invalid')),
                                 ('syntax', '{broken json'),
                                 ('coordinates', json.dumps(invalid)),
                                 ('missing entry', json.dumps(missing))):
@@ -333,7 +334,7 @@ class PreviewTests(TempCase):
 
     def test_legacy_bundle_rejects_tampered_framework(self):
         (self.root / 'photoStyleLUT').symlink_to(STYLES_DIR.parent, target_is_directory=True)
-        binary = self.root / backend._BINARY
+        binary = self.root / s5m2._BINARY
         binary.parent.mkdir(parents=True)
         binary.write_bytes(b'unrecognized framework')
         engine = PreviewEngine(self.root)
@@ -911,6 +912,8 @@ class ServerTests(TempCase):
         self.assertEqual(headers['X-Output-Height'], '4000')
         meta = self.call('GET', path+'/meta?profile=daylight')
         self.assertEqual(meta['exif']['iso'], 800)
+        self.assertEqual(json.loads(headers['X-Exposure-Response']), meta['exposure_response'])
+        self.assertEqual(len(meta['exposure_response']), 1)
         self.assertEqual(headers['X-As-Shot-Wb'], ','.join(f'{v:.10g}' for v in meta['as_shot_wb']))
         self.assertEqual(headers['X-As-Shot-Kelvin'], f"{meta['as_shot_kelvin']:.6f}")
         self.assertEqual(headers['X-As-Shot-Dbb'], f"{meta['as_shot_dbb']:.8f}")

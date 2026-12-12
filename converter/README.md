@@ -77,6 +77,8 @@ The codebase separates cross-camera RAW conversion (`raw_converter/`), native Lu
 - `raw_developer/` uses `LumixModelRegistry` to route `LumixCameraProfile` implementations, with `DC-S5M2` built in. It develops native `.RW2` files or `LumixRawFrame` objects through Photo Styles and up to two 33³ `.cube` LUTs to JPEG, with zero dependency on `raw_converter` or `encode_pana8`. See the [RAW developer guide](raw_developer/README.md).
 - `workflow.py` (`PhotoWorkflow`) composes both layers for Studio and the unified CLI. In `jpg_only` mode it passes a converted `LumixRawFrame` directly to the developer.
 
+A target writer owns the WB quantization unit, shell tag layout, and mosaic encoder. The S5M2 encoder keeps the fused matrix and Pana8 path. A camera profile supplies native RW2 tags, sensor normalization, log encoding, lens tables, exposure response, and style mixing. Studio checks compatible Bayer patterns, signal ranges, and WB units before offering JPEG output. Combined output also requires a native RW2 reader for the target.
+
 For source adapters, target writers and profiles, calibration, and regression checks, see the [camera onboarding and PCS calibration SOP](../docs/CAMERA_ONBOARDING_SOP.md).
 
 ## Studio backend

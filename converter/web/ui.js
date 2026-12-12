@@ -112,6 +112,6 @@ export function lutSelectionPatch(slotKey, lut, recipe, luts, bundle) {
         ? luts?.find(item => item.id === recipe?.[otherSlot+'_id']) || null
         : null;
     const otherStyle = styleFor(otherLut);
-    patch.photo_style = (otherStyle && otherStyle.id !== 'standard' ? otherStyle : newStyle).id;
+    patch.photo_style = (otherStyle && otherStyle.id !== (bundle.default_photo_style ?? 'standard') ? otherStyle : newStyle).id;
     return patch;
 }

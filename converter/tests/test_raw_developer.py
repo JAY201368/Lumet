@@ -15,7 +15,7 @@ import numpy as np
 
 from dataclasses import replace
 from raw_developer import rw2_reader, default_model_registry
-from raw_developer.cameras.s5m2 import S5M2CameraProfile
+from raw_developer.cameras.s5m2 import S5M2CameraProfile, FRAMEWORK_SHA, PRELUT_FILE
 from raw_developer.reference_wb import LumixWBCalc, wb_calc_for_calibration
 from raw_developer.backend import _effective_lens_options
 from raw_developer import Developer, RenderOptions, LUTLayer, adjustment_gains, backend
@@ -237,8 +237,8 @@ class RenderJobTests(unittest.TestCase):
         self.metadata['root_ifd']['0x0037 field']['value'] = 50
         x = [65535 * index // 48 for index in range(49)]
         y = [value // 2 for value in x]
-        calibration = dict(source_sha256=backend.FRAMEWORK_SHA, isos={'50': {'1': dict(x=x, y=y)}})
-        (self.root / backend.PRELUT_FILE).write_text(json.dumps(calibration), encoding='utf-8')
+        calibration = dict(source_sha256=FRAMEWORK_SHA, isos={'50': {'1': dict(x=x, y=y)}})
+        (self.root / PRELUT_FILE).write_text(json.dumps(calibration), encoding='utf-8')
         self.render(lens_correction=False)
         self.assertEqual(self.params['tone'], np.asarray(tone_curve(x, y), dtype='<f4').tobytes())
 

@@ -149,7 +149,9 @@ class ConverterRegistry:
         return pairs
 
     def default_target_model(self):
-        return 'DC-S5M2'
+        if not self.targets:
+            raise ValueError('No target cameras registered')
+        return next(iter(self.targets))
 
 
 def default_registry(home=None):

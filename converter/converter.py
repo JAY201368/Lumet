@@ -45,7 +45,7 @@ def crop_geometry(size, shape):
 
 
 def publish(tmp, output_dir, stem, report):
-    return _publish(tmp, output_dir, stem, report)
+    return _publish(tmp, output_dir, stem, report, _writer.spec.short_name)
 
 
 def write_mapping_params(path, geometry, black, scale, ceiling, matrix, dst_size, inset, stripes=()):

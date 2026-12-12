@@ -8,6 +8,7 @@ Input to front_end is ALREADY black-subtracted, cropped RGGB uint16 Bayer.
 The host's optical-black arguments must be supplied explicitly: metadata tag
 values have not yet been proven to reach those Swift arguments unchanged.
 """
+from dataclasses import dataclass
 import math
 import struct
 
@@ -37,7 +38,31 @@ def crop_bayer(samples, width, height, left, top, crop_width, crop_height):
             for v in samples[y*width+left:y*width+left+crop_width]]
 
 
-def front_end_params(wb_r, wb_b, optical_black, sampling_max, valid_clip, *, bayer_xor=0):
+@dataclass(frozen=True)
+class LogEncoding:
+    """One calibrated log interval for the paired encode and inverse Metal kernels."""
+    epsilon: float
+    linear_span: float
+
+    def __post_init__(self):
+        if not all(math.isfinite(v) and 0 < v <= 65535 for v in (self.epsilon, self.linear_span)):
+            raise ValueError('Invalid sensor log encoding')
+        if self.log_range <= 0:
+            raise ValueError('Empty sensor log interval at float32 precision')
+
+    @property
+    def log_min(self):
+        return f32(math.log(self.epsilon))
+
+    @property
+    def log_range(self):
+        return f32(math.log(self.linear_span + self.epsilon)) - self.log_min
+
+    def demosaic_params(self, bayer_xor):
+        return struct.pack('<3fI', self.epsilon, self.log_min, f32(self.log_range / 4095), bayer_xor)
+
+
+def front_end_params(wb_r, wb_b, optical_black, sampling_max, valid_clip, *, bayer_xor=0, encoding=None):
     if bayer_xor not in (0, 1, 2, 3):
         raise ValueError("Invalid Bayer phase")
     if not all(math.isfinite(v) and 0 < v <= 65535 for v in (wb_r,wb_b)):
@@ -49,9 +74,11 @@ def front_end_params(wb_r, wb_b, optical_black, sampling_max, valid_clip, *, bay
     maxima = [f32(a-b) for a,b in zip(sampling_max,optical_black)]
     if valid_clip not in (0,1) or (valid_clip and min(maxima) < 0):
         raise ValueError('Unsupported clipping state')
-    log_epsilon = f32(math.log(819.0))
-    scale = f32(4095.0/f32(f32(math.log(17199.0))-log_epsilon))
-    return (819.0,log_epsilon,scale,f32(wb_r),f32(wb_b),valid_clip,*maxima,int(bayer_xor))
+    # Keep the original standalone research API. Production passes the profile's encoding.
+    encoding = encoding or LogEncoding(819., 16380.)
+    scale = f32(4095.0/f32(encoding.log_range))
+    return (encoding.epsilon, encoding.log_min, scale, f32(wb_r), f32(wb_b), valid_clip,
+            *maxima, int(bayer_xor))
 
 
 def pack_params(params):

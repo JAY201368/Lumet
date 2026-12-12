@@ -4,7 +4,8 @@ from typing import Any
 
 import numpy as np
 
-from ..models import TemplateRenderTags, CodecParameters
+from ..models import TemplateRenderTags
+from ..codecs import MosaicEncoder
 from .templates import Rw2TemplateProvider, Rw2TemplateShell, TemplateContext
 
 
@@ -25,6 +26,7 @@ class TargetLumixSpec:
     min_processing_iso: int = 100
     default_source_style: int = 1
     sensor_family: str | None = None
+    wb_unit: int = 256
 
 
 class TargetLumixWriter(ABC):
@@ -46,7 +48,7 @@ class TargetLumixWriter(ABC):
                          *, default_lens_name): ...
 
     @abstractmethod
-    def codec_parameters(self, prefix) -> CodecParameters: ...
+    def codec_parameters(self, prefix) -> MosaicEncoder: ...
 
     @abstractmethod
     def browsing_preview(self, mosaic, crop, wb): ...

@@ -3,8 +3,11 @@ import json
 from pathlib import Path
 import struct
 
+from ..rw2_layout import Rw2Layout
+from ..reference_frontend import LogEncoding
+from ..reference_lens import aberration_rates, distortion_rate
 from ..models import LumixCameraProfile, file_sha256
-from ..reference_raw_state import PRELUT_ADDRESSES, s5m2_cnv2_brightness, s5m2_style_policy, s5m2_wb_outputs
+from ..reference_raw_state import PRELUT_ADDRESSES, s5m2_cnv2_brightness, s5m2_style_policy, s5m2_wb_outputs, style_weight
 from ..reference_nr_parameters import normal_raw_nr_buffers
 from ..reference_tone import tone_curve
 from ..reference_wb import _CAL
@@ -102,6 +105,14 @@ class S5M2CameraProfile(LumixCameraProfile):
     display_name = 'S5M2'
     bayer_pattern = 'RGGB'
     pixel_max = 16383
+    wb_unit = 256
+    log_encoding = LogEncoding(epsilon=819., linear_span=16380.)
+    # The traced decoder uses the green black tag for every Bayer position.
+    rw2_layout = Rw2Layout(iso=0x37, maxima=(14, 15, 16), black=29, wb_levels=(36, 37, 38),
+                           digital_gains=(24, 25, 26), wb_info=0x27, ctemp=0x11c,
+                           distortion=0x119, aberration=0x11b)
+    lens_correction_supported = True
+    style_weight = staticmethod(style_weight)
     styles = STYLES
     style_groups = STYLE_GROUPS
     style_paths = staticmethod(_style_paths)
@@ -110,6 +121,16 @@ class S5M2CameraProfile(LumixCameraProfile):
     low_iso_tone = staticmethod(_calibrated_tone_from_bundle)
     bundle_tone_valid = staticmethod(_bundle_tone_valid)
     nr_buffers = staticmethod(normal_raw_nr_buffers)
+
+    def lens_tables(self, meta):
+        distortion, ca = meta.lens.distortion_blob, meta.lens.aberration_blob
+        rates = channels = None
+        if distortion and len(distortion) == 32 and distortion[14] == 1:
+            values = struct.unpack('<16h', distortion)
+            rates = distortion_rate([values[i] for i in (5, 8, 4, 11)])
+        if ca and len(ca) == 64 and ca[29] == 1:
+            channels = aberration_rates(ca, meta.width, meta.height)
+        return rates, channels
 
     def style_policy(self, iso, source_style, target_style_id):
         return s5m2_style_policy(iso, source_style, target_style_id)

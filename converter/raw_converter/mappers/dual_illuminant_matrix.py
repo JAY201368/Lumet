@@ -5,7 +5,7 @@ from platform_support import encoder_path
 from ..assets_loader import load_profile
 from ..models import MappingPlan, ModeOption
 from .camera_match import apply_camera_match, match_calibration
-from .matrix_base import MatrixColorMapper, apply_highlight_rolloff, _map_mosaic_numpy
+from .matrix_base import MatrixColorMapper, target_wb_levels, apply_highlight_rolloff, _map_mosaic_numpy
 
 
 def anchors(iso, profile):
@@ -37,10 +37,10 @@ def scene_profile(scene, iso, profile):
     return result
 
 
-def _choose_mapping(bracket, wb, mode, profile):
+def _choose_mapping(bracket, wb, mode, profile, wb_unit):
     wb = np.asarray(wb[:3], float)
     if wb.shape != (3,) or not np.isfinite(wb).all() or np.any(wb <= 0):
-        raise ValueError('NEF 拍摄白平衡无效')
+        raise ValueError('RAW 拍摄白平衡无效')
     wb = wb/wb[1]
     day, warm = (_interpolate_scene(scene, bracket, profile) for scene in ('daylight', 'lowlight'))
     a, b = (np.log(data['source_wb'][[0, 2]]) for data in (day, warm))
@@ -52,20 +52,13 @@ def _choose_mapping(bracket, wb, mode, profile):
     if t > 1-1e-10:
         t = 1.
     matrix = ((1-t)*day['matrix'] + t*warm['matrix']).astype(np.float32)
-    neutral = (1.0/wb) @ matrix.astype(float)
-    if not np.all(np.isfinite(neutral) & (neutral > 0)):
-        raise ValueError('当前白平衡超出可计算范围')
-    target = 1.0/neutral
-    target /= target[1]
-    levels = np.rint(target*256).astype(int)
-    if np.any(levels < 1) or np.any(levels > 65535):
-        raise ValueError('目标白平衡系数超出 RW2 范围')
+    levels = target_wb_levels(matrix, wb, wb_unit)
     return matrix, levels, t, projection
 
 
-def choose_profile(iso, wb, mode, profile):
+def choose_profile(iso, wb, mode, profile, *, wb_unit=256):
     bracket = anchors(iso, profile)
-    matrix, levels, t, projection = _choose_mapping(bracket, wb, mode, profile)
+    matrix, levels, t, projection = _choose_mapping(bracket, wb, mode, profile, wb_unit)
     lo, hi, iso_weight = bracket
     scene = 'daylight' if t < .5 else 'lowlight'
     template = profile['scenes'][scene][str(lo if iso_weight < .5 else hi)]['template']
@@ -91,7 +84,8 @@ class DualIlluminantMatrixMapper(MatrixColorMapper):
         profile = load_profile(pair.profile_path)
         iso = exif['ISO']
         base_mode = 'auto' if mode == 'match' else mode
-        matrix, wb, t, projection = _choose_mapping(anchors(iso, profile), info.camera_whitebalance, base_mode, profile)
+        matrix, wb, t, projection = _choose_mapping(anchors(iso, profile), info.camera_whitebalance, base_mode,
+                                                   profile, writer.spec.wb_unit)
         warnings = []
         extra = {}
         if mode == 'match':

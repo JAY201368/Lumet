@@ -14,6 +14,7 @@ from uuid import uuid4
 import numpy as np
 
 from raw_developer import adjustment_gains, default_model_registry
+from raw_developer.reference_wb import _bounded_number, validate_wb_controls
 from workflow import PhotoWorkflow
 from raw_developer.cube_lut import read_cube
 
@@ -66,8 +67,11 @@ def resolve_lut_name(title, fallback_stem):
     return title
 
 
-def default_recipe(target_model='DC-S5M2', source_camera=None):
-    return dict(source_camera=source_camera, target_model=target_model, profile='auto', photo_style='standard',
+def default_recipe(target_model=None, source_camera=None, *, developer_registry=None):
+    registry = developer_registry or default_model_registry()
+    target_model = target_model or registry.default_model_id()
+    style = registry.get(target_model).default_photo_style if registry.has(target_model) else 'standard'
+    return dict(source_camera=source_camera, target_model=target_model, profile='auto', photo_style=style,
                 lut1_id=None, lut1_strength=1., lut1_enabled=True, lut2_id=None, lut2_strength=1., lut2_enabled=True,
                 exposure_ev=0., wb_temp=0., wb_tint=0., sharpness=50., noise_reduction=50.)
 
@@ -79,28 +83,37 @@ def _string(value, field):
 
 
 def validate_recipe(patch, *, converter_registry=None, developer_registry=None):
-    recipe = default_recipe()
-    if not isinstance(patch, dict) or patch.keys() - recipe.keys():
+    developer_registry = developer_registry or default_model_registry()
+    if not isinstance(patch, dict):
+        raise ValueError('Unknown recipe field or invalid patch')
+    converter_registry = converter_registry or PhotoWorkflow().converter_registry
+    if 'target_model' in patch:
+        target = _string(patch['target_model'], 'target_model')
+    elif converter_registry.list_targets():
+        target = converter_registry.default_target_model()
+    else:
+        target = developer_registry.default_model_id()
+    recipe = default_recipe(target, developer_registry=developer_registry)
+    if patch.keys() - recipe.keys():
         raise ValueError('Unknown recipe field or invalid patch')
     recipe.update(patch)
-    developer_registry = developer_registry or default_model_registry()
-    converter_registry = converter_registry or PhotoWorkflow().converter_registry
     source = recipe['source_camera']
     if source is not None and (not isinstance(source, str) or source not in converter_registry.sources):
         raise ValueError('Unknown source_camera')
-    target = _string(recipe['target_model'], 'target_model')
-    if developer_registry.has(target):
-        models = [developer_registry.get(target)]
-    else:
+    model = developer_registry.get(target) if developer_registry.has(target) else None
+    if model is None:
         converter_registry.get_target(target)
-        models = developer_registry.list_models()
     modes = {m.id for mapper in converter_registry.mappers.values() for m in mapper.supported_modes}
     style = _string(recipe['photo_style'], 'photo_style')
-    model = next((p for p in models if style in p.styles), None)
-    if _string(recipe['profile'], 'profile') not in modes | {'auto'} or model is None:
+    if _string(recipe['profile'], 'profile') not in modes | {'auto'} or style not in (model.styles if model else ('standard',)):
         raise ValueError('Unknown profile or photo style')
-    adjustment_gains(recipe['exposure_ev'], recipe['wb_temp'], recipe['wb_tint'],
-                     camera_model=model.model_id, registry=developer_registry)
+    if model is None:
+        # A writer-only target has no color calibration. Validate controls without borrowing another model.
+        _bounded_number('exposure_ev', recipe['exposure_ev'], -3, 3)
+        validate_wb_controls(recipe['wb_temp'], recipe['wb_tint'], None, None)
+    else:
+        adjustment_gains(recipe['exposure_ev'], recipe['wb_temp'], recipe['wb_tint'],
+                         camera_model=model.model_id, registry=developer_registry)
     for key, limit in (('sharpness', 100), ('noise_reduction', 100), ('lut1_strength', 1), ('lut2_strength', 1)):
         value = recipe[key]
         if type(value) not in (float, int) or not 0 <= value <= limit:

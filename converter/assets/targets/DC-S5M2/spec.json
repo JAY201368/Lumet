@@ -9,6 +9,7 @@
   "bayer_pattern": "RGGB",
   "bit_depth": 14,
   "pedestal": 512,
+  "wb_unit": 256,
   "raw_max": 16383,
   "target_ceiling": 15871,
   "min_processing_iso": 100,

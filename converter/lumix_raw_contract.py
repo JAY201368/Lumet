@@ -56,13 +56,13 @@ class LumixRawMetadata:
     width: int
     height: int
     bayer_pattern: str
-    black_level: int
+    black_level: int | tuple[int, int, int]  # common level or RGB levels before WB
     maxima: tuple[int, int, int]
     crop: SensorCrop
     iso: int
     source_style: int
     wb_levels: tuple[int, int, int]
-    digital_gains: tuple[int, int, int]
+    digital_gains: tuple[int, int, int] | None
     wb_info: bytes | None
     ctemp_tag: int | None
     orientation: int
@@ -78,6 +78,12 @@ class LumixRawFrame:
     mosaic: Any
     warnings: tuple[str, ...] = ()
     provenance: dict[str, Any] | None = None
+
+
+def valid_sampling_maxima(maxima, pixel_max: int) -> bool:
+    """Channel clipping levels can differ. The largest defines the shared linear range."""
+    return (len(maxima) == 3 and all(type(v) is int and 0 < v <= 65535 for v in maxima)
+            and max(maxima) == pixel_max)
 
 
 def bayer_phase_xor(pattern: str) -> int:

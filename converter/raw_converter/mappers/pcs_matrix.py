@@ -9,7 +9,7 @@ import numpy as np
 
 from ..assets_loader import HOME
 from ..models import MappingPlan, ModeOption
-from .matrix_base import MatrixColorMapper
+from .matrix_base import MatrixColorMapper, target_wb_levels
 
 PCS_VERSION = '1.0.0'
 D65_XYZ = np.array([0.95047, 1.0, 1.08883], dtype=float)
@@ -428,15 +428,7 @@ class PcsMatrixMapper(MatrixColorMapper):
         else:
             matrix = m_day.astype(np.float32)
 
-        neutral = (1.0 / wb) @ matrix.astype(float)
-        if not np.all(np.isfinite(neutral) & (neutral > 0)):
-            raise ValueError('当前白平衡超出可计算范围')
-        target_wb = 1.0 / neutral
-        target_wb /= target_wb[1]
-        levels = np.rint(target_wb * 256)
-        if not np.all((levels >= 1) & (levels <= 65535)):
-            raise ValueError('目标白平衡系数超出 RW2 范围')
-        levels = levels.astype(int)
+        levels = target_wb_levels(matrix, wb, writer.spec.wb_unit)
 
         if src_cal.is_measured and dst_cal.is_measured:
             tier = 'pcs_measured'

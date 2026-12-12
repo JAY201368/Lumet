@@ -14,7 +14,7 @@ ROOT_TAGS = {0x1:'raw_version', 0xa:'raw_bits', 0xe:'sampling_max_r', 0xf:'sampl
              0x112:'orientation', 0x119:'distortion_info', 0x11b:'aberration_info', 0x110:'model', 0x11c:'ctemp_position'}
 
 
-def inspect(path):
+def inspect(path, *, layout_for_model=None):
     # Bounded seek reads: no embedded previews or Bayer data are interpreted.
     with path.open('rb') as stream:
         size = path.stat().st_size
@@ -55,13 +55,20 @@ def inspect(path):
                 decoded = {'hex':raw.hex()}
             return {'type':kind, 'count':n, 'value':decoded}
         root = directory(struct.unpack_from('<I', header, 4)[0])
-        wb_info = root.get(0x27)
+        selected_tags, wb_tag = ROOT_TAGS, 0x27
+        if layout_for_model is not None:
+            # The model and orientation are TIFF fields shared by all RW2 layouts.
+            model = value(root[0x110])['value'] if 0x110 in root else None
+            layout = layout_for_model(model)
+            selected_tags = {0x110: 'model', 0x112: 'orientation', **layout.tag_names()}
+            wb_tag = layout.wb_info
+        wb_info = root.get(wb_tag)
         if wb_info:
             kind, _, pos, length = wb_info
             if kind != 7 or length > 4096 or pos + length > size:
-                del root[0x27]
+                del root[wb_tag]
         selected = {f'0x{tag:04x} {name}':value(root[tag]) if tag in root else None
-                    for tag, name in ROOT_TAGS.items()}
+                    for tag, name in selected_tags.items()}
         exif = directory(value(root[0x8769])['value']) if 0x8769 in root else {}
         selected_exif = {f'0x{tag:04x} {name}':value(exif[tag]) if tag in exif else None
                          for tag, name in {0x8827:'iso', 0xa001:'colorspace'}.items()}
