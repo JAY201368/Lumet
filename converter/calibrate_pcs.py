@@ -14,7 +14,7 @@ from PIL import Image
 import rawpy
 
 from raw_converter import load_pcs_calibration
-from raw_converter.mappers.pcs_matrix import D65_KELVIN, D65_XYZ, PCS_VERSION, STDA_KELVIN
+from raw_converter.mappers.pcs_matrix import BRADFORD, D65_KELVIN, D65_XYZ, PCS_VERSION, STDA_KELVIN, illuminant_white
 from raw_converter.sources.base import extract_libraw_xyz_to_cam
 
 PATCH_NAMES = (
@@ -37,7 +37,6 @@ REFERENCE_LAB_D50 = np.array([
 ])
 WHITE_D50 = np.array([0.9642119944211994, 1.0, 0.8251882845188288])
 WHITE_D65 = D65_XYZ.copy()
-BRADFORD = np.array([[.8951, .2664, -.1614], [-.7502, 1.7135, .0367], [.0389, -.0685, 1.0296]])
 SRGB_LUMINANCE = np.array([.212671, .715160, .072169])
 
 
@@ -436,7 +435,10 @@ def calibrate_pcs(daylight_inputs, lowlight_inputs, output_path, *, fit_directio
                                                     allow_clipped=allow_clipped, overlay_path=overlay)
                 rgb = np.asarray(samples['cam_rgb_norm'])
                 matrix, fit = fit_weighted_matrix(REFERENCE_XYZ, rgb)
+                light = illuminant_white(samples['libraw_xyz_to_cam'], samples['source_wb'], kelvin[scene])
+                samples['illuminant_xyz'] = light.tolist()
                 anchor = {'xyz_to_cam': matrix.tolist(), 'kelvin': kelvin[scene],
+                          'illuminant_xyz': light.tolist(),
                           'reference_xyz': WHITE_D65.tolist(), 'source_wb': samples['source_wb']}
                 fits = {'xyz_to_cam': fit}
                 if fit_direction == 'both':

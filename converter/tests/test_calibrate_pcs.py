@@ -247,6 +247,8 @@ class CliTests(unittest.TestCase):
             for anchor in anchors:
                 self.assertEqual('cam_to_xyz' in anchor, both)
                 np.testing.assert_array_equal(anchor['reference_xyz'], pcs.WHITE_D65)
+                self.assertEqual(anchor['illuminant_xyz'][1], 1.)
+                self.assertTrue(np.all(np.array(anchor['illuminant_xyz']) > 0))
             for iso in iso_anchors or (800,):
                 anchor, clamped = calibration.anchor(scene, iso)
                 self.assertFalse(clamped)
@@ -354,8 +356,11 @@ class RealSampleTests(unittest.TestCase):
             writer = S5M2Rw2Writer()
             writer.pcs_calibration = None
             wbs = {entry['illuminant']: entry['camera_whitebalance'] for entry in diagnostics['inputs']}
-            for wb in wbs.values():
-                self.assertEqual(resolve(home, wb, writer=writer).audit_fields['calibration_tier'], 'pcs_hybrid')
+            for scene, wb in wbs.items():
+                plan = resolve(home, wb, writer=writer)
+                self.assertEqual(plan.audit_fields['calibration_tier'], 'pcs_hybrid')
+                self.assertEqual(plan.audit_fields['projected_illuminant_side'], 'target')
+                self.assertAlmostEqual(plan.warm_light_weight, 0. if scene == 'daylight' else .74, delta=.04)
 
             target = home / 'assets/targets/DC-S5M2/pcs.json'
             if S5M2_DAY.is_file() and S5M2_WARM.is_file():
@@ -373,3 +378,13 @@ class RealSampleTests(unittest.TestCase):
 
             with rawpy.imread(str(ZF_DAY)) as raw:
                 np.testing.assert_array_equal(diagnostics['inputs'][0]['rgb_xyz_matrix'], raw.rgb_xyz_matrix)
+                xyz = raw.rgb_xyz_matrix[:3].copy()
+            if S5M2_DAY.is_file() and S5M2_WARM.is_file():
+                output.unlink()
+                for scene, wb in wbs.items():
+                    info = SimpleNamespace(camera_whitebalance=wb, xyz_to_cam=xyz)
+                    plan = PcsMatrixMapper(home=home).resolve_plan({'ISO': 800}, info, PAIR, writer, 'auto')
+                    self.assertEqual(plan.audit_fields['projected_illuminant_side'], 'source')
+                    self.assertAlmostEqual(plan.warm_light_weight, 0. if scene == 'daylight' else .74, delta=.04)
+                    if scene == 'lowlight':
+                        np.testing.assert_allclose(plan.target_wb_levels, [348, 256, 593], atol=12)

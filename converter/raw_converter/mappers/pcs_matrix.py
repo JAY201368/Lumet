@@ -16,6 +16,19 @@ D65_XYZ = np.array([0.95047, 1.0, 1.08883], dtype=float)
 D65_KELVIN = 6504.0
 STDA_XYZ = np.array([1.09850, 1.0, 0.35585], dtype=float)
 STDA_KELVIN = 2856.0
+BRADFORD = np.array([[.8951, .2664, -.1614], [-.7502, 1.7135, .0367], [.0389, -.0685, 1.0296]])
+
+
+def illuminant_white(matrix, wb, kelvin):
+    # Approximate the capture light in XYZ, independently of the chart's PCS white.
+    if matrix is not None and wb is not None:
+        white = np.linalg.solve(_matrix(matrix, 'camera matrix'), 1 / _positive_vector(wb, 'source_wb'))
+        if np.all(np.isfinite(white)) and np.all(white > 0):
+            return white / white[1]
+    # A temperature tag alone cannot describe tint. Interpolate in reciprocal K
+    # within the two known standards rather than extrapolating to negative XYZ.
+    t = np.clip((1/kelvin - 1/D65_KELVIN) / (1/STDA_KELVIN - 1/D65_KELVIN), 0., 1.)
+    return (1-t)*D65_XYZ + t*STDA_XYZ
 
 
 def _array(value, shape, name):
@@ -53,11 +66,12 @@ class PcsAnchor:
     illuminant_kelvin: float
     reference_xyz: np.ndarray
     source_wb: np.ndarray | None = None
+    illuminant_xyz: np.ndarray | None = None
     _provided_direction: str | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_matrices(cls, *, xyz_to_cam=None, cam_to_xyz=None, illuminant_kelvin=D65_KELVIN,
-                      reference_xyz=D65_XYZ, source_wb=None) -> 'PcsAnchor':
+                      reference_xyz=D65_XYZ, source_wb=None, illuminant_xyz=None) -> 'PcsAnchor':
         if xyz_to_cam is None and cam_to_xyz is None:
             raise ValueError('PCS anchor requires xyz_to_cam or cam_to_xyz')
         forward = _matrix(xyz_to_cam, 'xyz_to_cam') if xyz_to_cam is not None else None
@@ -77,7 +91,11 @@ class PcsAnchor:
         wb = _positive_vector(source_wb, 'source_wb') if source_wb is not None else None
         if wb is not None:
             wb = _positive_vector(wb / wb[1], 'normalized source_wb')
-        return cls(forward, reverse, kelvin, white, wb, direction)
+        light = None
+        if illuminant_xyz is not None:
+            light = _positive_vector(illuminant_xyz, 'illuminant_xyz')
+            light = _positive_vector(light / light[1], 'normalized illuminant_xyz')
+        return cls(forward, reverse, kelvin, white, wb, light, direction)
 
     def effective_wb(self, reference_xyz=None) -> np.ndarray:
         if reference_xyz is None and self.source_wb is not None:
@@ -130,7 +148,10 @@ class PcsIlluminant:
         wb = None
         if first.source_wb is not None and second.source_wb is not None:
             wb = np.exp(interpolate(np.log(first.source_wb), np.log(second.source_wb)))
-        return PcsAnchor.from_matrices(**matrices, source_wb=wb,
+        light = None
+        if first.illuminant_xyz is not None and second.illuminant_xyz is not None:
+            light = interpolate(first.illuminant_xyz, second.illuminant_xyz)
+        return PcsAnchor.from_matrices(**matrices, source_wb=wb, illuminant_xyz=light,
                                        illuminant_kelvin=interpolate(first.illuminant_kelvin, second.illuminant_kelvin),
                                        reference_xyz=interpolate(first.reference_xyz, second.reference_xyz)), clamped
 
@@ -161,7 +182,7 @@ class CameraPcsCalibration:
         return cls(version, calibration_source, {'daylight': PcsIlluminant(anchor)}, is_measured)
 
 
-_ANCHOR_FIELDS = {'xyz_to_cam', 'cam_to_xyz', 'kelvin', 'reference_xyz', 'source_wb'}
+_ANCHOR_FIELDS = {'xyz_to_cam', 'cam_to_xyz', 'kelvin', 'reference_xyz', 'illuminant_xyz', 'source_wb'}
 
 
 def _check_object(value, name, fields=None):
@@ -181,6 +202,7 @@ def _load_anchor(fields, defaults, name):
             xyz_to_cam=fields.get('xyz_to_cam'), cam_to_xyz=fields.get('cam_to_xyz'),
             illuminant_kelvin=fields.get('kelvin', defaults['kelvin']),
             reference_xyz=fields.get('reference_xyz', defaults['reference_xyz']),
+            illuminant_xyz=fields.get('illuminant_xyz', defaults.get('illuminant_xyz')),
             source_wb=fields.get('source_wb', defaults.get('source_wb')))
     except ValueError as exc:
         raise ValueError(f'{name}: {exc}') from exc
@@ -199,7 +221,7 @@ def _load_illuminant(name, fields):
     _check_object(by_iso, f'{context}.by_iso')
     if not by_iso:
         raise ValueError(f'{context}.by_iso must contain at least one ISO anchor')
-    defaults.update({key: fields[key] for key in ('kelvin', 'reference_xyz', 'source_wb') if key in fields})
+    defaults.update({key: fields[key] for key in ('kelvin', 'reference_xyz', 'illuminant_xyz', 'source_wb') if key in fields})
     anchors = {}
     for key, anchor in by_iso.items():
         if not key.isascii() or not key.isdecimal() or int(key) <= 0:
@@ -256,6 +278,33 @@ def compose_pcs_matrix(src_anchor: PcsAnchor, dst_anchor: PcsAnchor) -> np.ndarr
     return (matrix / neutral_dst[1]).astype(np.float32)
 
 
+def _estimate_warm(day, peer_day, peer_warm, peer_matrix):
+    """Transfer the change of scene illuminant to a daylight-only camera.
+
+    The chart fitter uses D65 for *both* matrix fits. For a missing leg we
+    must transform the camera matrix too: changing the projection alone would
+    apply the warm cast twice when composing the two cameras.
+    """
+    def light(anchor):
+        if anchor.illuminant_xyz is not None:
+            return anchor.illuminant_xyz
+        # Pre-existing calibration files do not have illuminant_xyz.
+        return illuminant_white(peer_matrix, anchor.source_wb, anchor.illuminant_kelvin)
+
+    start = day.illuminant_xyz
+    if start is None:
+        start = light(peer_day) if day.source_wb is not None else day.reference_xyz
+    end = light(peer_warm)
+    cones = BRADFORD @ np.column_stack((start, end))
+    if np.any(cones <= 0):
+        raise ValueError('Invalid PCS capture illuminant for chromatic adaptation')
+    adapt = np.linalg.solve(BRADFORD, (cones[:, 1] / cones[:, 0])[:, None] * BRADFORD)
+    return PcsAnchor.from_matrices(
+        xyz_to_cam=day.xyz_to_cam @ adapt, cam_to_xyz=np.linalg.solve(adapt, day.cam_to_xyz),
+        illuminant_kelvin=peer_warm.illuminant_kelvin, reference_xyz=day.reference_xyz,
+        illuminant_xyz=end)
+
+
 class PcsMatrixMapper(MatrixColorMapper):
     strategy_id = 'pcs_matrix'
     supported_modes = (ModeOption('auto', '自动'), ModeOption('daylight', '日光'), ModeOption('lowlight', '暖光'))
@@ -304,7 +353,10 @@ class PcsMatrixMapper(MatrixColorMapper):
         dst_day, dst_day_clamped = dst_cal.anchor('daylight', iso)
         m_day = compose_pcs_matrix(src_day, dst_day).astype(float)
         src_has_warm = src_cal.has_illuminant('lowlight')
-        has_dual = src_has_warm or dst_cal.has_illuminant('lowlight')
+        dst_has_warm = dst_cal.has_illuminant('lowlight')
+        has_dual = src_has_warm or dst_has_warm
+        projected_side = None
+        warnings = []
         iso_clamped = src_day_clamped or dst_day_clamped
         warm_light_weight = {'auto': None, 'daylight': 0.0, 'lowlight': 1.0}[mode]
         projection = None
@@ -313,14 +365,24 @@ class PcsMatrixMapper(MatrixColorMapper):
             src_warm, src_warm_clamped = src_cal.anchor('lowlight', iso)
             dst_warm, dst_warm_clamped = dst_cal.anchor('lowlight', iso)
             iso_clamped = iso_clamped or src_warm_clamped or dst_warm_clamped
+            # Older, unadapted profiles express warm XYZ in a distinct space
+            # (usually illuminant A). Preserve that convention.
+            if not src_has_warm and np.allclose(dst_day.reference_xyz, dst_warm.reference_xyz):
+                src_warm = _estimate_warm(src_day, dst_day, dst_warm, writer.spec.xyz_to_cam)
+                projected_side = 'source'
+            elif not dst_has_warm and np.allclose(src_day.reference_xyz, src_warm.reference_xyz):
+                dst_warm = _estimate_warm(dst_day, src_day, src_warm, getattr(info, 'xyz_to_cam', None))
+                projected_side = 'target'
             m_warm = compose_pcs_matrix(src_warm, dst_warm).astype(float)
             day_wb = src_day.effective_wb()
-            warm_wb = (src_warm.effective_wb() if src_has_warm
+            warm_wb = (src_warm.effective_wb() if src_has_warm or projected_side == 'source'
                        else src_day.effective_wb(reference_xyz=dst_warm.reference_xyz))
             a, b = np.log(day_wb[[0, 2]]), np.log(warm_wb[[0, 2]])
             diff = b - a
             denom = float(np.dot(diff, diff))
             projection = float(np.dot(np.log(wb[[0, 2]]) - a, diff) / denom) if denom > 1e-12 else 0.0
+            if denom <= 1e-12 and mode == 'auto':
+                warnings.append('PCS 日光与暖光白平衡锚点重合，自动模式使用日光矩阵。')
             t = float(np.clip(projection, 0.0, 1.0)) if mode == 'auto' else warm_light_weight
             if t < 1e-10:
                 t = 0.0
@@ -341,7 +403,6 @@ class PcsMatrixMapper(MatrixColorMapper):
             raise ValueError('目标白平衡系数超出 RW2 范围')
         levels = levels.astype(int)
 
-        warnings = []
         if src_cal.is_measured and dst_cal.is_measured:
             tier = 'pcs_measured'
         elif src_cal.is_measured or dst_cal.is_measured:
@@ -357,6 +418,7 @@ class PcsMatrixMapper(MatrixColorMapper):
 
         audit = dict(calibration_tier=tier, pcs_version=PCS_VERSION, source_pcs_origin=src_origin,
                      target_pcs_origin=dst_origin, single_illuminant_pcs=not has_dual,
+                     projected_illuminant_side=projected_side,
                      warm_light_weight=warm_light_weight, unclamped_wb_projection=projection,
                      matrix_row_rgb=matrix.tolist())
         return MappingPlan(levels, writer.estimate_ctemp_position(levels), tuple(warnings),
