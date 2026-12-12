@@ -363,16 +363,19 @@ kbd {font:11px var(--mono);color:#babbb4;border:1px solid #414440;border-radius:
 #library-list>.quiet {grid-column:1/-1}
 #library-source {font-size:11px;color:var(--sub);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .library-item {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;align-content:start;min-width:0;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--edge)}
-.library-item .gate {width:100%;aspect-ratio:3/2;border:1px solid #444740}
+.library-item .gate {width:100%;aspect-ratio:3/2;border:1px solid #444740;padding:0;border-radius:0}
+.library-item .gate:hover:enabled {border-color:var(--brass)}
+.library-slot {position:absolute;top:6px;left:6px;padding:2px 6px;border-radius:4px;background:#141414db;color:var(--brass);font-size:11px}
+#lut-replace-dialog {overflow-wrap:anywhere}
+#lut-replace-dialog>button {width:100%;margin-top:10px;white-space:normal;overflow-wrap:anywhere;justify-content:flex-start;text-align:left}
 .library-caption {min-width:0}
 .library-item .name input {width:100%}
 .library-item .name strong,.library-item .name small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .library-item .name small {font-size:11px}
 .library-caption button {flex:none;padding:3px;border-color:transparent;background:transparent}
-.library-item .lut-default-style {width:100%}
-.library-controls {min-width:0;flex-wrap:wrap;justify-content:flex-start}
-.library-controls .danger {margin-left:auto}
-.library-controls [aria-pressed=true],.favorite[aria-pressed=true] {color:var(--brass)}
+.library-controls .lut-default-style {flex:1;min-width:0}
+.library-controls {min-width:0}
+.favorite[aria-pressed=true] {color:var(--brass)}
 input::placeholder,textarea::placeholder {color:#a9aba4;opacity:1}
 @container (max-width:950px) {
   .hud button[data-icon] {font-size:0;gap:0;min-width:28px}

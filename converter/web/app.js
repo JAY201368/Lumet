@@ -934,6 +934,33 @@ function forgetLibrary() {
 $('lut-library-overlay').addEventListener('close',e=>{
     if (!e.target.open) forgetLibrary();
 });
+function applyLibraryLut(lut) {
+    const photo=active();
+    if (!photo || running()) return;
+    const slots=['lut1','lut2'];
+    const ids=slots.map(slot=>photo.recipe[slot+'_id']);
+    const apply=slot=>{
+        const current=active();
+        if (current?.id!==photo.id || running() || !byId(state.luts,lut.id)) return;
+        if (slots.some((key,i)=>current.recipe[key+'_id']!==ids[i])) return;
+        assignSlot(current,slot,lut);
+        library();
+    };
+    const empty=slots.find((_,i)=>!ids[i]);
+    if (empty) return apply(empty);
+
+    const dialog=$('lut-replace-dialog');
+    $('lut-replace-summary').textContent='两个槽位都已占用。要将「'+lut.name+'」套用到哪个槽位？';
+    slots.forEach((slot,i)=>{
+        const choice=$('replace-'+slot);
+        choice.textContent='替换 LUT '+(i+1)+' · '+(byId(state.luts,ids[i])?.name || ids[i]);
+        choice.onclick=()=>{
+            dialog.close();
+            apply(slot);
+        };
+    });
+    selectDialog(dialog.id);
+}
 function library() {
     forgetLibrary();
     const photo=active(),bundle=activeBundle();
@@ -1006,24 +1033,19 @@ function library() {
         const del=button('删除',()=>confirmInline(del,'确认删除',guard(()=>mutate('luts/'+l.id,{},'DELETE'))));
         del.className='danger';del.disabled=!!running();
         row.dataset.libraryId=l.id;
-        const gate=element('div','gate'),error=element('span','thumb-error','预览不可用');
-        canvas.setAttribute('aria-label',l.name+' LUT 预览');
+        const gate=button('',()=>applyLibraryLut(l)),error=element('span','thumb-error','预览不可用');
+        gate.className='gate';
+        gate.disabled=!photo || !!running();
+        gate.title=photo?'点击套用 '+l.name:'导入照片后可套用 '+l.name;
+        const occupied=[1,2].filter(n=>photo?.recipe['lut'+n+'_id']===l.id).map(n=>'LUT '+n).join(' / ');
+        gate.setAttribute('aria-label',gate.title+(occupied?'，已装入 '+occupied:''));
         gate.append(canvas,error);error.hidden=!!preview.renderer;
+        if (occupied) gate.append(element('span','library-slot',occupied));
         preview.observe(canvas,source);
         const caption=element('div','library-caption'),controls=element('div','library-controls');
         caption.append(name,editName,favorite);
-        for (const n of [1,2]) {
-            const slot='lut'+n;
-            const load=button('装入 LUT '+n,()=>{
-                assignSlot(active(),slot,l);
-                library();
-            });
-            load.disabled=!photo || !!running();
-            load.setAttribute('aria-pressed',photo?.recipe[slot+'_id']===l.id);
-            controls.append(load);
-        }
-        controls.append(del);
-        row.append(gate,caption,select,controls);
+        controls.append(select,del);
+        row.append(gate,caption,controls);
         libraryRows.set(l.id,{key,row,canvas});
         return row;
     }));

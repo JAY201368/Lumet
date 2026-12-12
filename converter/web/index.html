@@ -87,6 +87,13 @@
   </aside>
 </main>
 <dialog id="lut-library-overlay" class="overlay" data-lut-zone aria-labelledby="library-heading"><header><button data-back data-icon="back">返回</button><h1 id="library-heading">33³ LUT 库</h1><button data-pick="lut_files" data-icon="plus">导入 .cube 文件</button><button data-pick="lut_folder" data-icon="folder">导入文件夹</button></header><div class="overlay-tools"><input type="search" id="lut-search" aria-label="搜索 LUT" placeholder="搜索名称或文件名"><span id="library-source" class="mono"></span><div id="lut-filters" class="segments"></div></div><div id="library-list" class="overlay-list"></div></dialog>
+<dialog id="lut-replace-dialog" class="small-dialog" aria-labelledby="lut-replace-title" aria-describedby="lut-replace-summary">
+    <h2 id="lut-replace-title">替换 LUT</h2>
+    <p id="lut-replace-summary" class="dialog-summary"></p>
+    <button id="replace-lut1"></button>
+    <button id="replace-lut2"></button>
+    <div class="actions"><button data-back autofocus>取消</button></div>
+</dialog>
 <dialog id="photo-import-dialog" class="small-dialog" aria-labelledby="photo-import-title"><h2 id="photo-import-title">部分照片未能导入</h2><p id="photo-import-summary" class="dialog-summary"></p><ul id="photo-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="lut-import-dialog" class="small-dialog" aria-labelledby="lut-import-title"><h2 id="lut-import-title">部分 LUT 未能导入</h2><p id="lut-import-summary" class="dialog-summary"></p><ul id="lut-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="batch-report-overlay" class="small-dialog export-result-dialog" aria-labelledby="report-heading"><h2 id="report-heading">导出完成</h2><p id="report-summary" class="dialog-summary"></p><div id="report-list" class="overlay-list export-failed-list" hidden></div><div class="actions"><button type="button" id="report-directory" data-icon="folder">打开输出目录</button><div class="spacer"></div><button type="button" class="primary" data-back autofocus>确定</button></div></dialog>
