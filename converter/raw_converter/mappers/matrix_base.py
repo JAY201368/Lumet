@@ -6,6 +6,7 @@ from platform_support import encoder_path
 from .. import native_engine
 from ..models import MappedMosaic
 from ..sources.base import mapping_phases
+from ..sources.bayer_fit import prepare_bayer
 from .base import ColorMapperStrategy
 
 
@@ -85,6 +86,7 @@ class MatrixColorMapper(ColorMapperStrategy):
                     target_ceiling=target.target_ceiling, pedestal=target.pedestal)
 
     def map_mosaic(self, mosaic, info, geometry, target, plan, *, region, work_dir, home):
+        mosaic, geometry = prepare_bayer(mosaic, geometry, info.white_level)
         crop = geometry.output_crop
         if region == 'full_shell':
             size = target.coded_size
@@ -103,6 +105,7 @@ class MatrixColorMapper(ColorMapperStrategy):
         return MappedMosaic(output, crop)
 
     def map_and_encode_rw2(self, mosaic, info, geometry, target, plan, codec_params, *, work_dir, home):
+        mosaic, geometry = prepare_bayer(mosaic, geometry, info.white_level)
         crop = geometry.output_crop
         output, stripes, low, high = native_engine.convert_and_encode_native(
             mosaic, geometry, info.black_by_site, info.bit_scale, info.src_ceiling, plan.strategy_data['matrix'],
