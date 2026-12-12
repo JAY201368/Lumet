@@ -262,6 +262,40 @@ class NativeBridgeContract(unittest.TestCase):
         """
         subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, check=True)
 
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_stage_samples_the_selected_refinement_texture(self):
+        script = r"""
+            import assert from 'node:assert/strict';
+            import {StudioGLRenderer} from './web/webgl_renderer.js';
+            const renderer=Object.create(StudioGLRenderer.prototype);
+            const base={cameraModel:'S5M2',asShotWb:[2,1.5]};
+            const linear={finished:false}, finished={finished:true};
+            renderer.scene={base,recipe:{}};
+            renderer.textures=(_,pack)=>[pack];
+            renderer.u=new Proxy({}, {get:(_,name)=>name});
+            const uniforms=new Map(), units=new Map();
+            let active;
+            renderer.gl={
+                TEXTURE0:0, activeTexture(unit){active=unit;},
+                bindTexture(_,texture){units.set(active,texture);},
+                uniform1i(name,value){uniforms.set(name,value);},
+                uniform1f(){}, uniform3f(){}, uniform3fv(){}, uniform4fv(){}, drawArrays(){}
+            };
+            const check=(mode,expected,stage)=>{
+                renderer.pass(mode);
+                assert.equal(uniforms.get('detailMode'),stage);
+                const sampler=stage ? 'detail' : 'base';
+                assert.equal(units.get(uniforms.get(sampler) ?? 0),expected);
+            };
+            check('current',base,0);
+            renderer.scene.linear=linear;
+            check('current',linear,1);
+            renderer.scene.finished=finished;
+            check('current',finished,2);
+            check('original',linear,1);
+        """
+        subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, check=True)
+
     @unittest.skipUnless(shutil.which('node'), 'Node.js syntax checker unavailable')
     def test_javascript_modules_parse(self):
         for path in (HOME/'web').glob('*.js'):

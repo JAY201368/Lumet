@@ -226,12 +226,15 @@ export class StudioGLRenderer {
         const patch = detailAt(source,original);
         gl.uniform4fv(this.u.detailRect,patch?.uv || [0,0,1,1]);
         gl.uniform1i(this.u.detailMode,patch ? (patch.finished ? 2 : 1) : 0);
-        const textures = [baseTex,gamma,low,high,tone,this.textures('lut',a)[0],this.textures('lut',b)[0],this.textures('detail',patch)[0]];
-        const names = ['base','gammaCurve','lowCube','highCube','toneCurve','lut1','lut2'];
-        textures.forEach((tex,i) => {
+        const samplers = [
+            ['base',baseTex], ['gammaCurve',gamma], ['lowCube',low], ['highCube',high], ['toneCurve',tone],
+            ['lut1',this.textures('lut',a)[0]], ['lut2',this.textures('lut',b)[0]],
+            ['detail',this.textures('detail',patch)[0]]
+        ];
+        samplers.forEach(([name,tex],i) => {
             gl.activeTexture(gl.TEXTURE0+i);
             gl.bindTexture(gl.TEXTURE_2D,tex || this.blank);
-            gl.uniform1i(this.u[names[i]],i);
+            gl.uniform1i(this.u[name],i);
         });
         const {brightness, wbR, wbB} = original
             ? {brightness: 1, wbR: 1, wbB: 1}
