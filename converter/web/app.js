@@ -898,6 +898,7 @@ function library() {
     const list=$('library-list');
     list.replaceChildren(...luts.map(l=>{
         const row=element('div','library-item'), name=element('div','name'), title=element('strong','',l.name);
+        title.title=l.name;
         const update=guard(async patch=>{
             await api('luts/'+l.id,'PATCH',patch);
             state.luts=await api('luts');
@@ -918,7 +919,9 @@ function library() {
         favorite.className='favorite';favorite.setAttribute('aria-pressed',l.favorite);
         favorite.setAttribute('aria-label',l.favorite?'取消收藏 '+l.name:'收藏 '+l.name);
         title.ondblclick=rename;
-        name.append(title,element('small','',l.filename));
+        const filename=element('small','',l.filename);
+        filename.title=l.filename;
+        name.append(title,filename);
         const editName=button('',rename,'edit');editName.setAttribute('aria-label','重命名 '+l.name);
         const select=element('select','lut-default-style');
         select.setAttribute('aria-label','默认格调 '+l.name);
