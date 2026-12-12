@@ -1,3 +1,4 @@
+import {detailAt} from './refinement.js';
 import {adjustmentGains} from './wb_model.js';
 import {clamp} from './ui.js';
 
@@ -18,6 +19,9 @@ precision highp sampler2D;
 in vec2 uv;
 out vec4 color;
 uniform sampler2D base, gammaCurve, toneCurve, lowCube, highCube, lut1, lut2;
+uniform sampler2D detail;
+uniform vec4 detailRect;
+uniform int detailMode;
 uniform bool styled, toneEnabled, showClipping;
 uniform float brightness, weight, clipCode, alpha1, alpha2;
 uniform vec3 wb, min1, max1, min2, max2;
@@ -49,8 +53,8 @@ vec3 cube(sampler2D table, vec3 rgb, bool correction) {
 vec3 layer(vec3 rgb, sampler2D table, vec3 lo, vec3 hi, float alpha) {
     return clamp(alpha*cube(table,(rgb-lo)/(hi-lo),false)+(1.-alpha)*rgb,0.,1.);
 }
-void main() {
-    vec3 rgb = clamp(clamp(texture(base,uv).rgb*wb,0.,1.)*brightness,0.,1.);
+vec3 develop(vec3 inputRGB) {
+    vec3 rgb = clamp(clamp(inputRGB*wb,0.,1.)*brightness,0.,1.);
     if (styled) {
         if (toneEnabled) {
             float y = dot(rgb,vec3(.299,.587,.114));
@@ -64,7 +68,13 @@ void main() {
     rgb = floor(rgb*4095.)/4095.;
     if (alpha1>0.) rgb = layer(rgb,lut1,min1,max1,alpha1);
     if (alpha2>0.) rgb = layer(rgb,lut2,min2,max2,alpha2);
-    vec3 q = floor(rgb*255.)/255.;
+    return floor(rgb*255.)/255.;
+}
+void main() {
+    vec2 at = (uv-detailRect.xy)/detailRect.zw;
+    bool useDetail = detailMode>0 && all(greaterThanEqual(at,vec2(0))) && all(lessThanEqual(at,vec2(1)));
+    vec3 sampleRGB = useDetail ? texture(detail,at).rgb : texture(base,uv).rgb;
+    vec3 q = useDetail && detailMode==2 ? sampleRGB : develop(sampleRGB);
     if (showClipping && mod(gl_FragCoord.x + gl_FragCoord.y, 9.) < 3.) {
         float peak = max(q.r,max(q.g,q.b));
         if (peak >= 254./255.) q = vec3(235.,94.,72.)/255.;
@@ -102,7 +112,7 @@ export class StudioGLRenderer {
             const name = gl.getActiveUniform(this.program,i).name;
             this.u[name] = gl.getUniformLocation(this.program,name);
         }
-        this.caches = {base:new Map(), style:new Map(), lut:new Map()};
+        this.caches = {detail:new Map(), base:new Map(), style:new Map(), lut:new Map()};
         this.blank = this.texture(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
         this.zoom = null; // null fits. 1 maps one output pixel to one physical display pixel.
         this.safeInsets = {top:0,right:0,bottom:0,left:0}; // CSS pixels, main stage only
@@ -127,7 +137,11 @@ export class StudioGLRenderer {
         const cache = this.caches[kind], gl = this.gl;
         let entry = cache.get(pack);
         if (entry) cache.delete(pack);
-        else if (kind === 'base') {
+        else if (kind === 'detail' && pack.finished) {
+            gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+            try {entry = [this.texture(pack.w,pack.h,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,pack.data,true)];}
+            finally {gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);}
+        } else if (kind === 'base' || kind === 'detail') {
             const pixels=pack.data instanceof Uint16Array ? pack.data : new Uint16Array(pack.data);
             entry = [this.texture(pack.w,pack.h,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,pixels,true)];
         } else {
@@ -137,12 +151,20 @@ export class StudioGLRenderer {
             entry = kind === 'lut' ? [cube(0)] : [curve(0),cube(2048),cube(2048+n),curve(2048+2*n)];
         }
         cache.set(pack,entry);
-        if (cache.size > (kind === 'base' ? 12 : kind === 'lut' ? 32 : 16)) {
+        if (cache.size > (kind === 'detail' ? 4 : kind === 'base' ? 12 : kind === 'lut' ? 32 : 16)) {
             const first = cache.keys().next().value;
             cache.get(first).forEach(texture => gl.deleteTexture(texture));
             cache.delete(first);
         }
         return entry;
+    }
+    releaseImages() {
+        this.scene=null;
+        this.thumbnails?.releaseImages();
+        for (const cache of [this.caches.base,this.caches.detail]) {
+            for (const textures of cache.values()) for (const texture of textures) this.gl.deleteTexture(texture);
+            cache.clear();
+        }
     }
     prepareLook({style,lut1,lut2}) {
         // Gallery textures belong to a separate WebGL context. Upload to the
@@ -167,7 +189,12 @@ export class StudioGLRenderer {
         // Keep the mat centered at fit, then release its offset as the image fills each axis.
         const offsetX = halfSpareX>0 ? clamp((left-right)/2,-halfSpareX,halfSpareX) : pan[0];
         const offsetY = halfSpareY>0 ? clamp((top-bottom)/2,-halfSpareY,halfSpareY) : pan[1];
-        return {fit,ex,ey,pan,centerX:.5+offsetX*dpr/w,centerY:.5+offsetY*dpr/h};
+        // At 1:1 even a half-pixel offset blends adjacent sensor samples.
+        const center=(offset,size,image)=>{
+            const value=size/2+offset*dpr;
+            return (scale===1 ? Math.round(value-image/2)+image/2 : value)/size;
+        };
+        return {fit,ex,ey,pan,centerX:center(offsetX,w,outW),centerY:center(offsetY,h,outH)};
     }
     imageBounds(visible = true) {
         const canvas = this.canvas;
@@ -187,7 +214,10 @@ export class StudioGLRenderer {
         const [gamma,low,high,tone] = this.textures('style',pack);
         const baseTex = this.textures('base',base)[0];
         const a = original ? null : source.lut1, b = original ? null : source.lut2;
-        const textures = [baseTex,gamma,low,high,tone,this.textures('lut',a)[0],this.textures('lut',b)[0]];
+        const patch = detailAt(source,original);
+        gl.uniform4fv(this.u.detailRect,patch?.uv || [0,0,1,1]);
+        gl.uniform1i(this.u.detailMode,patch ? (patch.finished ? 2 : 1) : 0);
+        const textures = [baseTex,gamma,low,high,tone,this.textures('lut',a)[0],this.textures('lut',b)[0],this.textures('detail',patch)[0]];
         const names = ['base','gammaCurve','lowCube','highCube','toneCurve','lut1','lut2'];
         textures.forEach((tex,i) => {
             gl.activeTexture(gl.TEXTURE0+i);
@@ -239,9 +269,13 @@ export class StudioGLRenderer {
             gl.uniform2f(this.u.offset,0,0);
             gl.uniform1i(this.u.showClipping,false);
             if (point) {
-                const x = clamp(Math.floor(point[0]*base.w),0,base.w-1);
-                const y = clamp(Math.floor(point[1]*base.h),0,base.h-1);
-                gl.uniform4f(this.u.sampleRect,(x-6)/base.w,(y-6)/base.h,w/base.w,h/base.h);
+                const source=mode==='snapshot' && this.scene.compare || this.scene;
+                const tile=detailAt(source,mode==='original');
+                const tw=tile ? Math.round(tile.w/tile.uv[2]) : base.w;
+                const th=tile ? Math.round(tile.h/tile.uv[3]) : base.h;
+                const x = clamp(Math.floor(point[0]*tw),0,tw-1);
+                const y = clamp(Math.floor(point[1]*th),0,th-1);
+                gl.uniform4f(this.u.sampleRect,(x-6)/tw,(y-6)/th,w/tw,h/th);
             } else gl.uniform4f(this.u.sampleRect,0,0,1,1);
             this.pass(mode);
             const data = new Uint8Array(w*h*4);
@@ -251,7 +285,7 @@ export class StudioGLRenderer {
             gl.bindFramebuffer(gl.FRAMEBUFFER,null);
         }
     }
-    render(width, height) {
+    render(width, height, beforeDraw) {
         if (!this.scene) return;
         const gl = this.gl, canvas = this.canvas;
         const dpr = window.devicePixelRatio || 1;
@@ -266,6 +300,7 @@ export class StudioGLRenderer {
         gl.uniform1i(this.u.showClipping,this.clipping);
         const {ex,ey,pan,centerX,centerY} = this.imageGeometry(w,h,dpr);
         this.pan = pan;
+        beforeDraw?.();
         gl.uniform2f(this.u.extent,ex,ey);
         gl.uniform2f(this.u.offset,2*centerX-1,1-2*centerY);
         if (this.split && !this.holdMode) {

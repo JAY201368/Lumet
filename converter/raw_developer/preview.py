@@ -1,14 +1,16 @@
 """Linear, as-shot-WB preview textures and the color tables consumed by Studio."""
 from copy import deepcopy
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 import struct
-from threading import RLock
+from threading import Lock, RLock
 
 import cv2
 import numpy as np
 from lumix_raw_contract import LumixRawFrame, bayer_phase_xor
 from . import rw2_reader
+from .working_set import WorkingSet, DecodeSlots
 from .backend import DEFAULT_BUNDLE, Developer, _sha, _style_tables, adjustment_gains
 from .cube_lut import CubeLUT, apply_layers
 from .reference_lens import aberration_rates, distortion_rate
@@ -31,7 +33,7 @@ def _orient_array(arr, orientation):
 def _file_key(source):
     path = Path(source).expanduser().resolve(strict=True)
     stat = path.stat()
-    return path, stat.st_mtime_ns, stat.st_size
+    return path, stat.st_mtime_ns, stat.st_size, stat.st_ctime_ns, stat.st_ino
 
 
 def _crop_rect(mosaic, crop):
@@ -66,7 +68,7 @@ def _quad_preview(mosaic, crop, black, dimensions, *, clamp_black=False, bayer_x
     y1 = min(mosaic.shape[0], top + height + 1) & ~1
     x1 = min(mosaic.shape[1], left + width + 1) & ~1
     rgb = _quad_rgb(mosaic[y0:y1, x0:x1], black, clamp_black, bayer_xor)
-    return cv2.resize(rgb, dimensions, interpolation=cv2.INTER_AREA)
+    return rgb if dimensions is None else cv2.resize(rgb, dimensions, interpolation=cv2.INTER_AREA)
 
 
 def _radial_factor(x, y, radius, rates):
@@ -119,21 +121,31 @@ def _rw2_lens_quad_preview(mosaic, crop, black, dimensions, dist_blob, ca_blob, 
     else:
         warped[..., 0] = remap(rgb[..., 0], gx, gy, red_site)
         warped[..., 2] = remap(rgb[..., 2], gx, gy, blue_site)
-    return cv2.resize(warped, dimensions, interpolation=cv2.INTER_AREA)
+    return warped if dimensions is None else cv2.resize(warped, dimensions, interpolation=cv2.INTER_AREA)
 
 
 class PreviewEngine:
     def __init__(self, bundle=None, *, registry=None, max_full_cache=16, max_thumb_cache=256):
         self.registry = registry or default_model_registry()
-        self._raw_lock = RLock()
         self._style_lock = RLock()
-        self._metadata = lru_cache(maxsize=1024)(lambda key: rw2_reader.read_rw2_metadata(key[0], registry=self.registry))
-        self._full = lru_cache(maxsize=max_full_cache)(self._decode)
-        self._thumb = lru_cache(maxsize=max_thumb_cache)(self._decode)
+        self.metadata = WorkingSet(1024)
+        self.frames = WorkingSet(3)
+        self.active_frame = WorkingSet(1)
+        self._linear = WorkingSet(1)
+        self._finished = WorkingSet(1)
+        self._refine_lock = Lock()
+        self._full = WorkingSet(max_full_cache)
+        self._thumb = WorkingSet(max_thumb_cache)
+        self._pairs = WorkingSet(0)
+        self.slots = DecodeSlots()
         self._style = lru_cache(maxsize=64)(self._read_style)
         self._tone = lru_cache(maxsize=192)(self._read_tone)
         self._framework_hash = lru_cache(maxsize=1)(lambda key: _sha(key[0]))
         self.set_bundle(bundle)
+
+    def release_images(self):
+        for cache in (self.frames, self.active_frame, self._linear, self._finished, self._full, self._thumb):
+            cache.clear()
 
     def set_bundle(self, bundle):
         with self._style_lock:
@@ -194,44 +206,137 @@ class PreviewEngine:
             sidecar = None
         return (*key, sidecar)
 
+    def rw2_metadata(self, key):
+        return self.metadata.load(key, lambda: rw2_reader.read_rw2_metadata(key[0], registry=self.registry))
+
     def inspect_rw2_meta(self, source):
-        with self._raw_lock:
-            info = self._metadata(self._rw2_key(source))
-            return dict(info['exif'].as_dict(), camera_model=info['camera_model'])
+        info = self.rw2_metadata(self._rw2_key(source))
+        return dict(info['exif'].as_dict(), camera_model=info['camera_model'])
+
+    def read_native(self, key):
+        return rw2_reader.read_rw2_frame(key[0], registry=self.registry, metadata=self.rw2_metadata(key))
 
     def preview_rw2(self, source, *, size='full'):
+        key = self._rw2_key(source)
+        return self.fast_preview(key, size, lambda: self.frames.load(key, lambda: self.read_native(key)))
+
+    def fast_preview(self, key, size, load_frame, *, background=False):
         if size not in ('full', 'thumb'):
             raise ValueError('Unknown preview size')
-        with self._raw_lock:
-            cache = self._full if size == 'full' else self._thumb
-            meta, data = cache(self._rw2_key(source), size)
-            return deepcopy(meta), data
+        cache = self._full if size == 'full' else self._thumb
+        result = cache.get(key)
+        if result is None:
+            def build():
+                with self.slots.take(size == 'full' and not background):
+                    frame = load_frame()
+                    prepared = self._prepare_quads(frame)
+                    pair = {s: self.preview_from_frame(frame, size=s, prepared=prepared) for s in ('full', 'thumb')}
+                    self._full.put(key, pair['full'])
+                    self._thumb.put(key, pair['thumb'])
+                    return pair
+            result = self._pairs.load(key, build)[size]
+        meta, data = result
+        return deepcopy(meta), data
 
-    def _decode(self, key, size):
-        frame = rw2_reader.read_rw2_frame(key[0], registry=self.registry, metadata=self._metadata(key))
-        return self.preview_from_frame(frame, size=size)
+    def _linear_key(self, key, meta, options):
+        profile = self.registry.get(meta.camera_model)
+        policy = profile.style_policy(meta.iso, meta.source_style, profile.styles[options.photo_style][0])
+        return key, meta.source_sha256, options.lens_correction, policy['valid_tone_correct']
 
-    def preview_from_frame(self, frame: LumixRawFrame, *, size='full'):
+    def _look_key(self, linear_key, meta, options):
+        profile = self.registry.get(meta.camera_model)
+        paths = list(profile.style_paths(self.bundle, options.photo_style))
+        if linear_key[-1]:
+            paths.append(profile.low_iso_tone_source(self.bundle))
+        paths.extend(layer.path for layer in options.luts)
+        # JPEG quality is applied after the shared RGB stage.
+        return linear_key, replace(options, jpeg_quality=95, luts=tuple(options.luts)), tuple(_file_key(p) for p in paths)
+
+    def reusable_pixels(self, key, frame, options):
+        linear_key = self._linear_key(key, frame.metadata, options)
+        rendered = self._finished.get(self._look_key(linear_key, frame.metadata, options))
+        if rendered is not None:
+            return dict(rendered=rendered)
+        linear = self._linear.get(linear_key)
+        return dict(linear=linear) if linear is not None else {}
+
+    def refine(self, key, load_frame, options, rect, edge, *, finished, cancelled=lambda: False):
+        """Cache unrotated sensor results. Transfer only the requested oriented viewport."""
+        if (not isinstance(rect, list) or len(rect) != 4 or any(type(v) is not int for v in rect)
+                or type(edge) is not int or not 1 <= edge <= 8192):
+            raise ValueError('Invalid preview window')
+        x, y, w, h = rect
+        if min(x, y) < 0 or min(w, h) < 1:
+            raise ValueError('Invalid preview window')
+        with self._refine_lock:
+            if cancelled():
+                raise InterruptedError('Preview superseded')
+            with self.slots.take():
+                frame = load_frame()
+            meta = frame.metadata
+            crop = meta.crop
+            width, height = crop.width, crop.height
+            if meta.orientation >= 5:
+                width, height = height, width
+            if x+w > width or y+h > height:
+                raise ValueError('Preview window outside the image')
+            profile = self.registry.get(meta.camera_model)
+            linear_key = self._linear_key(key, meta, options)
+            developer = Developer(self.bundle, registry=self.registry)
+            if cancelled():
+                raise InterruptedError('Preview superseded')
+            linear = self._linear.load(linear_key, lambda: developer.preview_pixels(frame, options))
+            if cancelled():
+                raise InterruptedError('Preview superseded')
+            if finished:
+                look = self._look_key(linear_key, meta, options)
+                pixels = self._finished.load(look, lambda: developer.preview_pixels(frame, options, linear=linear))
+            else:
+                pixels = linear
+            if cancelled():
+                raise InterruptedError('Preview superseded')
+            active = pixels[crop.top:crop.top+crop.height, crop.left:crop.left+crop.width]
+            window = _orient_array(active, meta.orientation)[y:y+h, x:x+w]
+            scale = min(1., edge/max(w, h))
+            if scale < 1:
+                window = cv2.resize(window, (max(1, round(w*scale)), max(1, round(h*scale))),
+                                    interpolation=cv2.INTER_AREA)
+            if not finished:
+                # The Metal front end already applied as-shot gains. Preserve headroom
+                # for exposure, white balance, style and LUT changes in WebGL.
+                rgba = np.ones((*window.shape[:2], 4), dtype='<f2')
+                for start in range(0, len(window), 128):
+                    rows = window[start:start+128, :, ::-1]
+                    rgba[start:start+128, :, :3] = rows.astype('f') / np.float32(profile.pixel_max)
+                window = rgba
+            return dict(width=window.shape[1], height=window.shape[0],
+                        format='rgb8' if finished else 'rgba16f'), window.tobytes()
+
+    def _prepare_quads(self, frame):
+        meta = frame.metadata
+        profile = self.registry.get(meta.camera_model)
+        phase = bayer_phase_xor(meta.bayer_pattern)
+        crop = meta.crop.as_dict()
+        lens = meta.lens
+        dist, ca = lens.distortion_blob, lens.aberration_blob
+        corrected = bool(profile.lens_correction_supported and lens.correction_allowed and
+                         ((dist and len(dist) == 32 and dist[14] == 1) or (ca and len(ca) == 64 and ca[29] == 1)))
+        if corrected:
+            return _rw2_lens_quad_preview(frame.mosaic, crop, meta.black_level, None, dist, ca, phase), True
+        return _quad_preview(frame.mosaic, crop, meta.black_level, None, clamp_black=True, bayer_xor=phase), False
+
+    def preview_from_frame(self, frame: LumixRawFrame, *, size='full', prepared=None):
         if size not in ('full', 'thumb'):
             raise ValueError('Unknown preview size')
         meta = frame.metadata
         profile = self.registry.get(meta.camera_model)
-        phase = bayer_phase_xor(meta.bayer_pattern)
         iso, source_style, orientation, ctemp = meta.iso, meta.source_style, meta.orientation, meta.ctemp_tag
         width, height = meta.crop.width, meta.crop.height
-        crop = meta.crop.as_dict()
-        _crop_rect(frame.mosaic, crop)
         max_edge = 1536 if size == 'full' else 340
         scale = min(1., max_edge / max(width, height))
         dims = max(16, round(width*scale)), max(16, round(height*scale))
-        lens = meta.lens
-        dist, ca = lens.distortion_blob, lens.aberration_blob
-        lens_corrected = bool(profile.lens_correction_supported and lens.correction_allowed and
-                              ((dist and len(dist) == 32 and dist[14] == 1) or (ca and len(ca) == 64 and ca[29] == 1)))
-        if lens_corrected:
-            rgb = _rw2_lens_quad_preview(frame.mosaic, crop, meta.black_level, dims, dist, ca, phase)
-        else:
-            rgb = _quad_preview(frame.mosaic, crop, meta.black_level, dims, clamp_black=True, bayer_xor=phase)
+        quads, lens_corrected = prepared if prepared is not None else self._prepare_quads(frame)
+        rgb = cv2.resize(quads, dims, interpolation=cv2.INTER_AREA)
         wr, wb, _, green = profile.wb_outputs(iso, source_style, meta.wb_levels, meta.digital_gains)
         anchors = profile.parse_wb_info(meta.wb_info)
         as_shot_kelvin, as_shot_dbb = profile.wb_calc(anchors).wb_to_kelvin(wr, wb)
@@ -242,7 +347,11 @@ class PreviewEngine:
         rgba = np.ones((*oriented.shape[:2], 4), dtype='<f2')
         rgba[..., :3] = np.clip(oriented, 0, 65000)
         output_size = [height, width] if orientation >= 5 else [width, height]
-        return dict(width=rgba.shape[1], height=rgba.shape[0], format='rgba16f', green_gain=green,
+        audit = frame.provenance or {}
+        route = {k: audit.get(k) for k in ('source_camera', 'source_camera_overridden', 'pair_tier', 'strategy',
+                                          'source_pcs_origin', 'target_pcs_origin')}
+        route['calibration_quality'] = audit.get('calibration_quality', audit.get('calibration_tier'))
+        return dict(**route, width=rgba.shape[1], height=rgba.shape[0], format='rgba16f', green_gain=green,
                     style_weight=weight, iso=iso, source_style=source_style,
                     ctemp_tag=ctemp, orientation=orientation, output_size=output_size,
                     as_shot_wb=[float(wr), float(wb)], as_shot_kelvin=as_shot_kelvin,

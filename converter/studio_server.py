@@ -1,4 +1,6 @@
 """Local Studio session and authenticated HTTP/SSE transport."""
+from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,6 +11,8 @@ from subprocess import TimeoutExpired
 import queue as queues
 import re
 import secrets
+import select
+import socket
 import sys
 import threading
 from tempfile import TemporaryDirectory
@@ -90,6 +94,7 @@ class StudioSession:
         self.store.developer_registry = self.workflow.developer_registry
         self.store.converter_registry = self.workflow.converter_registry
         self.lock = threading.RLock()
+        self._import_lock = threading.Lock()
         self.queue = []
         self.undo_queue_snapshot = self.undo_recipe_snapshot = None
         self._undo_stack = []
@@ -154,29 +159,46 @@ class StudioSession:
                     default_recipe=recipe.copy(), customized=False)
 
     def import_paths(self, paths):
-        with self.lock:
-            self._idle()
-        valid, unsupported, skipped = _discover_inputs(paths, extensions=self.workflow.supported_extensions())
+        with self._import_lock:
+            return self._import_paths(paths)
+
+    def _import_paths(self, paths):
         with self.lock:
             self._idle()
             known = {p['path'] for p in self.queue}
-            rejected = [dict(path=p, name=Path(p).name, reason=f'不支持的文件格式（{Path(p).suffix or "无后缀"}）')
-                        for p in unsupported]
-            added = []
-            for path in valid:
-                if str(path) in known:
-                    skipped.append(str(path))
-                    continue
+        valid, unsupported, skipped = _discover_inputs(paths, extensions=self.workflow.supported_extensions())
+        rejected = [dict(path=p, name=Path(p).name, reason=f'不支持的文件格式（{Path(p).suffix or "无后缀"}）')
+                    for p in unsupported]
+        skipped.extend(str(p) for p in valid if str(p) in known)
+        pending = [p for p in valid if str(p) not in known]
+        added = []
+        # Publish an early batch while the next ExifTool call runs without the session lock.
+        # Preserve the order of mixed folders and a single undo step for the whole import.
+        start = 0
+        while start < len(pending):
+            chunk = pending[start:start + (4 if not start and len(pending) > 24 else 24)]
+            start += len(chunk)
+            self.workflow.prime_metadata(chunk)
+            batch = []
+            for path in chunk:
                 try:
-                    added.append(self._new_photo(path))
+                    batch.append(self._new_photo(path))
                 except (ValueError, OSError, TimeoutExpired) as exc:
                     reason = '读取 EXIF 拍摄信息超时' if isinstance(exc, TimeoutExpired) else str(exc)
                     unsupported.append(str(path))
                     rejected.append(dict(path=str(path), name=path.name, reason=reason))
-            if added:
-                self._push_history(deepcopy(self.queue))
-                self.queue.extend(added)
-                self.undo_queue_snapshot = None
+            if not batch:
+                continue
+            with self.lock:
+                self._idle()
+                if not added:
+                    self._push_history(deepcopy(self.queue))
+                    self.undo_queue_snapshot = None
+                self.queue.extend(batch)
+                if start < len(pending):
+                    self._emit('import_progress', dict(added=batch, first=not added))
+                added.extend(batch)
+        with self.lock:
             return dict(added=deepcopy(added), skipped_duplicates=skipped, unsupported=unsupported,
                         rejected=rejected, **self._queue_state())
 
@@ -195,6 +217,8 @@ class StudioSession:
                 self._push_history(deepcopy(self.queue))
                 self.undo_queue_snapshot = dict(queue=deepcopy(self.queue))
                 self.queue = [p for p in self.queue if p['id'] not in removed]
+                if not self.queue:
+                    self.workflow.preview.release_images()
             return dict(removed_ids=sorted(removed), **self._queue_state())
 
     def clear_queue(self):
@@ -204,6 +228,7 @@ class StudioSession:
                 self._push_history(deepcopy(self.queue))
                 self.undo_queue_snapshot = dict(queue=deepcopy(self.queue))
                 self.queue.clear()
+                self.workflow.preview.release_images()
             self.export_state['error'] = None
             return self._queue_state()
 
@@ -378,6 +403,22 @@ class StudioSession:
         if worker:
             worker.join()
 
+    def render_options(self, recipe, *, linear=False, jpeg_quality=95, check_files=False):
+        layers = []
+        if not linear:
+            for slot in ('lut1', 'lut2'):
+                lut = recipe[slot+'_id']
+                enabled = recipe[slot+'_enabled']
+                if lut and (enabled or check_files):
+                    path = self.store.lut_path(lut)
+                    if check_files:
+                        with path.open('rb'):
+                            pass
+                    if enabled:
+                        layers.append(LUTLayer(path, recipe[slot+'_strength']))
+        return RenderOptions(luts=tuple(layers), jpeg_quality=jpeg_quality, **{k: recipe[k] for k in
+            ('photo_style', 'exposure_ev', 'wb_temp', 'wb_tint', 'sharpness', 'noise_reduction')})
+
     def start_export(self, payload):
         with self.lock:
             self._idle()
@@ -408,18 +449,7 @@ class StudioSession:
                         raise ValueError(status['missing_reason'])
                     if recipe['photo_style'] not in {s['id'] for s in status['styles']}:
                         raise ValueError('缺少照片格调资源：' + recipe['photo_style'])
-                layers = []
-                for slot in ('lut1', 'lut2'):
-                    lut = recipe[slot+'_id']
-                    if lut:
-                        path = self.store.lut_path(lut)
-                        with path.open('rb'):
-                            pass
-                        if recipe[slot+'_enabled']:
-                            layers.append(LUTLayer(path, recipe[slot+'_strength']))
-                options = RenderOptions(luts=tuple(layers), jpeg_quality=settings['jpeg_quality'],
-                                        **{k: recipe[k] for k in ('photo_style', 'exposure_ev', 'wb_temp', 'wb_tint',
-                                                                   'sharpness', 'noise_reduction')})
+                options = self.render_options(recipe, jpeg_quality=settings['jpeg_quality'], check_files=True)
                 jobs.append((photo['path'], recipe.get('source_camera'), target, recipe['profile'], options))
             out = Path(settings['output_dir']).expanduser().resolve()
             out.mkdir(parents=True, exist_ok=True)
@@ -445,10 +475,24 @@ class StudioSession:
             return self.export_status()
 
     def _run(self, jobs, out, mode, collision):
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix='studio-read') as reader:
+            self._process_jobs(jobs, out, mode, collision, reader)
+        with self.lock:
+            report = self.batch_report
+            outcome = 'stopped' if self.stop_event.is_set() else 'failed' if report['counts']['failed'] else 'completed'
+            report.update(status='finished', outcome=outcome, finished_at=_timestamp())
+            self.export_state.update(running=False, stopping=False, photo_id=None, stage=None)
+            self._emit('export_finished', self.export_status())
+
+    def _process_jobs(self, jobs, out, mode, collision, reader):
+        pending = None
         report = self.batch_report
         counts = report['counts']
         stages = STAGE_FRACTIONS if mode == 'rw2_only' else JPEG_STAGES
         for i, (source, source_camera, target, profile, options) in enumerate(jobs):
+            # A speculative failure is retried by the normal job, with normal diagnostics.
+            prepared = pending.result() if pending is not None and pending.exception() is None else None
+            pending = None
             item = report['items'][i]
             with self.lock:
                 if self.stop_event.is_set():
@@ -461,6 +505,11 @@ class StudioSession:
                 item['status'] = 'running'
                 self.export_state.update(photo_id=item['photo_id'], stage=None)
             def progress(stage):
+                nonlocal pending
+                if (stage in ('编码 RW2', '显影、格调与 LUT') and pending is None
+                        and i+1 < len(jobs) and not self.stop_event.is_set()):
+                    path, camera, model, preset, _ = jobs[i+1]
+                    pending = reader.submit(self.workflow.prepare_export, path, out, camera, model, preset, mode)
                 # convert() also sends 完成 before JPEG development starts.
                 if stage == '完成' and mode != 'rw2_only' and self.export_state['stage'] != '保存 JPG':
                     return
@@ -471,7 +520,7 @@ class StudioSession:
             try:
                 result = self.workflow.process_file(Path(source), out, options, source_camera=source_camera,
                                                     target_model=target, profile=profile, progress=progress,
-                                                    output_mode=mode, collision=collision)
+                                                    output_mode=mode, collision=collision, prepared=prepared)
                 if mode != 'rw2_only' and self.export_state['stage'] == '保存 JPG':
                     progress('完成')
                 warnings = [*result.get('warnings', []), *(result.get('conversion') or {}).get('warnings', [])]
@@ -485,11 +534,6 @@ class StudioSession:
                 if item['status'] == 'failed':
                     self.export_state['error'] = item['error']
                 self._emit('photo_result', item)
-        with self.lock:
-            outcome = 'stopped' if self.stop_event.is_set() else 'failed' if counts['failed'] else 'completed'
-            report.update(status='finished', outcome=outcome, finished_at=_timestamp())
-            self.export_state.update(running=False, stopping=False, photo_id=None, stage=None)
-            self._emit('export_finished', self.export_status())
 
     def stop_export(self):
         with self.lock:
@@ -640,9 +684,14 @@ class _Handler(BaseHTTPRequestHandler):
                 source_camera = query.get('source_camera', recipe.get('source_camera')) if photo['requires_conversion'] else None
                 meta, body = session.workflow.preview_base(
                     path, source_camera=source_camera, target_model=query.get('target_model', recipe['target_model']),
-                    profile=query.get('profile', recipe['profile']), size=query.get('size', 'thumb' if action == 'meta' else 'full'))
+                    profile=query.get('profile', recipe['profile']), size=query.get('size', 'thumb' if action == 'meta' else 'full'),
+                    background=query.get('background') == '1')
                 if action == 'meta':
                     return self._json({**meta['exif'], **meta})
+                # Include EXIF and routing with the pixels. The inspector never needs
+                # to request a thumbnail simply to obtain the current image's EXIF.
+                info = json.dumps({**meta['exif'], **meta}, ensure_ascii=False, allow_nan=False).encode()
+                meta['photo_info'] = b64encode(info).decode('ascii') if len(info) < 12000 else ''
                 meta['source_header'] = meta.get('source_camera') or ''
                 meta['requires_conversion'] = int(meta['requires_conversion'])
                 meta['out_w'], meta['out_h'] = meta['output_size']
@@ -652,7 +701,7 @@ class _Handler(BaseHTTPRequestHandler):
                 meta['wb_anchors_header'] = ','.join(f'{v:.10g}' for v in meta['wb_anchors'])
                 route_headers = [(name, key) for name, key in (('Pair-Tier', 'pair_tier'), ('Strategy', 'strategy'),
                                   ('Calibration-Quality', 'calibration_quality')) if meta.get(key)]
-                return self._binary(meta, body, [*route_headers, ('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
+                return self._binary(meta, body, [*route_headers, ('Photo-Info', 'photo_info'), ('Width', 'width'), ('Height', 'height'), ('Green-Gain', 'green_gain'),
                     ('Style-Weight', 'style_weight'), ('ISO', 'iso'), ('Source-Style', 'source_style'),
                     ('Ctemp-Tag', 'ctemp_tag'), ('Orientation', 'orientation'), ('Output-Width', 'out_w'),
                     ('Output-Height', 'out_h'), ('Camera-Model', 'camera_model'),
@@ -672,6 +721,30 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(200, data, 'application/octet-stream', headers)
             case _:
                 raise KeyError('Unknown endpoint')
+
+    def _refine(self, session, photo_id, data):
+        photo = session.photo(photo_id)
+        workflow = session.workflow
+        recipe = validate_recipe(data.get('recipe'), converter_registry=workflow.converter_registry,
+                                 developer_registry=workflow.developer_registry)
+        if not photo['requires_conversion']:
+            recipe.update(source_camera=None, target_model=photo['recipe']['target_model'], profile='auto')
+        stage = data.get('stage')
+        if stage not in ('linear', 'finished'):
+            raise ValueError('Unknown preview stage')
+        options = session.render_options(recipe, linear=stage == 'linear')
+
+        def cancelled():
+            if session._closed or session.export_state['running']:
+                raise ConflictError('Studio is closed or an export is in progress')
+            return bool(select.select([self.connection], [], [], 0)[0]) and not self.connection.recv(1, socket.MSG_PEEK)
+
+        try:
+            meta, body = workflow.refine_preview(photo['path'], recipe, options, data.get('rect'),
+                                                 data.get('edge'), stage == 'finished', cancelled)
+        except InterruptedError:
+            return  # The requesting view disconnected.
+        return self._binary(meta, body, [('Width', 'width'), ('Height', 'height'), ('Format', 'format')])
 
     def _mutate(self, route, data, session):
         store = session.store
@@ -739,6 +812,8 @@ class _Handler(BaseHTTPRequestHandler):
             route = path[5:].split('/')
             if self.command == 'GET':
                 return self._get(route, query, studio.session)
+            if self.command == 'POST' and len(route) == 3 and route[0] == 'photo' and route[2] == 'refine':
+                return self._refine(studio.session, route[1], self._body())
             if self.command == 'POST' and route == ['luts', 'upload']:
                 name = query.get('name', '')
                 length = int(self.headers.get('Content-Length', '0'))

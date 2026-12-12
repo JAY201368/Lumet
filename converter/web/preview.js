@@ -1,3 +1,4 @@
+import {Refinements} from './refinement.js';
 import {StudioGLRenderer} from './webgl_renderer.js';
 import {$, element, clamp, notice} from './ui.js';
 import {histogram,drawHistogram,drawLoupe} from './scopes.js';
@@ -72,6 +73,17 @@ export class Preview {
         this.notifyMeta = notifyMeta;
         this.notifyStatus = notifyStatus;
         this.full = new AssetCache(12);
+        this.fullRequests=new Map();
+        this.photoJobs=0;
+        this.refinements=new Refinements(fetchAsset,()=>{
+            this.measured=null;
+            this.frame();
+        },status=>{
+            if (this.qualityStatus===status) return;
+            this.qualityStatus=status;
+            $('quality-status').textContent=status;
+            $('preview-info').title=status+' · 实时预览与快捷键说明';
+        });
         this.thumb = new AssetCache(64);
         this.styles = new AssetCache(16);
         this.luts = new AssetCache(32);
@@ -111,6 +123,7 @@ export class Preview {
         catch (err) { this.diagnostic = err.message; }
         canvas.addEventListener('webglcontextlost', e=>{
             e.preventDefault();
+            this.refinements.clear();
             this.diagnostic = '图形上下文已中断，正在等待 GPU 恢复。';
             this.message(this.diagnostic);
         });
@@ -126,11 +139,11 @@ export class Preview {
         });
         this.gestures();
     }
-    async binary(url) {
-        const res = await this.fetch(url);
+    async binary(url,signal) {
+        const res = await this.fetch(url,'GET',undefined,signal);
         return {data:await res.arrayBuffer(),header:key=>res.headers.get('X-'+key)};
     }
-    base(photo,size) {
+    base(photo,size,background=false) {
         const query = new URLSearchParams({size});
         if (needsConversion(photo)) {
             if (photo.recipe.source_camera) query.set('source_camera', photo.recipe.source_camera);
@@ -139,7 +152,15 @@ export class Preview {
         }
         const key = photo.id+'/'+query;
         return this[size].get(key,async()=>{
-            const {data,header} = await this.binary('photo/'+photo.id+'/preview?'+query);
+            if (background) query.set('background','1');
+            const controller=new AbortController();
+            if (size==='full') this.fullRequests.set(key,{controller,id:photo.id});
+            let response;
+            try {response=await this.binary('photo/'+photo.id+'/preview?'+query,controller.signal);}
+            finally {
+                if (this.fullRequests.get(key)?.controller===controller) this.fullRequests.delete(key);
+            }
+            const {data,header}=response;
             const w = +header('Width'), h = +header('Height');
             if (!w || !h || data.byteLength !== w*h*8) throw Error('RAW 预览数据长度不匹配');
             const cameraModel = header('Camera-Model') || 'DC-S5M2';
@@ -149,7 +170,9 @@ export class Preview {
             const kelvin = Number(header('As-Shot-Kelvin') ?? NaN), dbb = Number(header('As-Shot-Dbb') ?? NaN);
             const fallback = Number.isFinite(kelvin) && Number.isFinite(dbb)
                 ? undefined : wbCalcForModel(cameraModel, wbAnchors).wbToKelvin(...asShotWb);
-            return {data:new Uint16Array(data),w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
+            const encoded=header('Photo-Info');
+            const info=encoded && JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))));
+            return {key,info,data:new Uint16Array(data),w,h,cameraModel,requiresConversion,outW:+header('Output-Width'),outH:+header('Output-Height'),green:+header('Green-Gain'),
                 weight:+header('Style-Weight'),iso:+header('ISO'),sourceStyle:+header('Source-Style'),
                 asShotWb,wbAnchors,asShotKelvin:Number.isFinite(kelvin) ? kelvin : fallback[0],
                 asShotDbb:Number.isFinite(dbb) ? dbb : fallback[1]};
@@ -180,7 +203,7 @@ export class Preview {
             this.style(photo.recipe.photo_style,base,bundle),
             size==='full' && baselineId ? this.style(baselineId,base,bundle) : null
         ]);
-        return {base,style,baseline};
+        return {base,style,baseline,bundlePath:bundle.bundle_path};
     }
     async scene(photo,size) {
         const recipe = photo.recipe;
@@ -237,10 +260,40 @@ export class Preview {
         this.syncScopes();
         if (text || !this.photo) {this.setPicking(false);this.pointer=null;$('spot-loupe').hidden=true;}
     }
+    cancelBackground(keepId) {
+        clearTimeout(this.neighborTimer);
+        this.refinements?.clear();
+        for (const [key,job] of this.fullRequests || []) {
+            if (job.id===keepId) continue;
+            job.controller.abort();
+            this.full.map.delete(key);
+            this.fullRequests.delete(key);
+        }
+    }
+    warmNeighbors() {
+        clearTimeout(this.neighborTimer);
+        if (!this.neighbors || !this.photo || this.paused?.() || $('stage').hidden) return;
+        const id=this.photo.id;
+        this.neighborTimer=setTimeout(async()=>{
+            for (const other of this.neighbors(id)) {
+                if (this.photo?.id!==id || this.paused?.() || $('stage').hidden) return;
+                try {await this.base(other,'full',true);}
+                catch { /* A foreground selection will retry with normal diagnostics. */ }
+            }
+        },260);
+    }
     async load(photo,bundle,{audition=false}={}) {
         this.bundle = bundle;
         const changed = this.photo?.id !== photo?.id;
+        this.audition=audition;
         if (changed) {
+            this.cancelBackground(photo?.id);
+            if (!photo) {
+                this.full.map.clear();
+                this.thumb.map.clear();
+                this.menuLooks.clear();
+                this.renderer?.releaseImages();
+            }
             this.setPicking(false);
             this.pointer=null;
             if (this.renderer) { this.renderer.holdMode=null; this.renderer.splitRef='original'; }
@@ -248,6 +301,15 @@ export class Preview {
         if (changed) this.measured=null;
         this.photo = photo;
         $('empty-state').hidden = Boolean(photo);
+        if ($('stage').hidden && photo) {
+            this.cancelBackground();
+            this.sequence++;
+            this.key='';
+            this.loading=false;
+            this.queuedLook=null;
+            if (this.renderer) this.renderer.scene=null;
+            return;
+        }
         if (!photo || this.diagnostic) {
             this.sequence++;
             this.queuedLook = null;
@@ -272,6 +334,7 @@ export class Preview {
             this.frame();
             return;
         }
+        const switching=changed && this.loading;
         this.key = key;
         this.loading = true;
         this.queuedLook = null;
@@ -295,6 +358,10 @@ export class Preview {
             this.renderer.scene = null;
             this.message(photo.name,true);
         }
+        if (switching) {
+            await new Promise(resolve=>setTimeout(resolve,55));
+            if (seq!==this.sequence) return;
+        }
         try {
             const [scene,compare] = await Promise.all([ready ? {...ready} : this.scene(photo,'full'),
                 snapshot ? this.scene({...photo,recipe:snapshot},'full') : null]);
@@ -312,6 +379,7 @@ export class Preview {
             this.frame();
             this.notifyMeta(photo,scene.base);
             this.notifyStatus(photo.id,false);
+            if (!audition) this.warmNeighbors();
         } catch (e) {
             if (seq !== this.sequence) return;
             this.renderer.scene = null;
@@ -345,7 +413,10 @@ export class Preview {
                 this.queuedLook = null;
             }
             this.updateSafeInsets();
-            this.renderer.render();
+            this.renderer.render(undefined,undefined,()=>{
+                this.refinements?.sync(this.renderer,this.photo,{paused:this.paused?.() || this.loading,
+                    audition:this.audition || this.editing?.()});
+            });
             $('stage').classList.toggle('zoomed',this.renderer.zoom>this.renderer.fit+1e-4);
             this.syncDivider();
             this.syncScopes();
@@ -441,7 +512,7 @@ export class Preview {
         queueMicrotask(()=>{
             this.scheduled = false;
             for (const canvas of this.visible) {
-                if (canvas.library ? this.libraryJobs < 6 : !this.photoJob) this.startThumb(canvas);
+                if (canvas.library ? this.libraryJobs < 6 : this.photoJobs < (this.loading ? 1 : 2)) this.startThumb(canvas);
             }
             // Don't let speculative requests fill the queue during fast scrolling.
             for (const canvas of this.nearby) {
@@ -456,7 +527,7 @@ export class Preview {
         if (canvas.thumbKey === key) return;
         const photo = canvas.photo, job = canvas.job = {};
         if (canvas.library) this.libraryJobs++;
-        else this.photoJob = true;
+        else this.photoJobs++;
         const current = ()=>canvas.job === job && canvas.isConnected &&
             (this.visible.has(canvas) || this.nearby.has(canvas)) && this.thumbKey(canvas) === key;
         try {
@@ -488,7 +559,7 @@ export class Preview {
         } finally {
             if (canvas.job === job) canvas.job = null;
             if (canvas.library) this.libraryJobs--;
-            else this.photoJob = false;
+            else this.photoJobs--;
             this.scheduleThumbs();
         }
     }
@@ -601,7 +672,10 @@ export class Preview {
                 const uv=this.canvasToImageUv(e.clientX,e.clientY);
                 if (!uv) return;
                 this.setPicking(false);
-                const solution=solveNeutralWbSliders(sampleLinear(r().scene.base,uv),r().scene.base);
+                const {base,linear}=r().scene;
+                const local=linear && uv.map((v,i)=>(v-linear.uv[i])/linear.uv[i+2]);
+                const rgb=local?.every(v=>v>=0 && v<=1) ? sampleLinear(linear,local) : sampleLinear(base,uv);
+                const solution=solveNeutralWbSliders(rgb,base);
                 if (solution) this.onNeutral(solution);
                 else notice('该区域过暗、高光已剪切或超出白平衡校准范围，请另选中性灰。');
                 return;

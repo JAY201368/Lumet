@@ -30,7 +30,7 @@ Lumet Studio 2.0.1 是 macOS Apple Silicon 上的离线 RAW 转换、调色与�
 
 ![33³ LUT 库在同一张 Nikon Zf NEF 上以两行三列实时预览六款 LUT，所有卡片使用标准格调](assets/studio-lut-library.webp)
 
-WebGL2 实时预览与 Metal 导出使用同源的曝光、白平衡、格调与 LUT 运算。Studio 以 `RGBA16F` 保存线性 RAW 预览纹理，用 `1089×33 RGBA32F` 纹理手动执行 3D LUT 三线性采样。全尺寸去马赛克、六段亮度降噪和锐化由导出管线执行。格调标识符和各阶段顺序见 [RAW 显影与导出文档](raw-development.md)。
+WebGL2 实时预览与 Metal 导出使用同源的曝光、白平衡、格调与 LUT 运算。Studio 以 `RGBA16F` 保存线性 RAW 预览纹理，用 `1089×33 RGBA32F` 纹理手动执行 3D LUT 三线性采样。主图先显示长边最多 1536 像素的快速预览，再从全尺寸去马赛克和镜头校正结果中加载当前视野的高清底图。拖动滑块时，WebGL2 即时更新调色。停止调节后，Metal 补上与导出一致的降噪、锐化和 LUT 处理。打开预览说明可查看当前阶段。检查细节时切到 100%，等状态显示「完整显影」即可查看 JPEG 压缩前的原尺寸像素。格调标识符和各阶段顺序见 [RAW 显影与导出文档](raw-development.md)。
 
 ## 导出与停止
 

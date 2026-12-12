@@ -87,6 +87,7 @@ class _Conversion:
     geometry: CropGeometry
     plan: MappingPlan
     template_id: str
+    options: ConversionOptions
 
     def audit(self, options, mapped):
         crop = self.geometry.output_crop
@@ -116,7 +117,7 @@ def _select_mapping(registry, adapter, options):
     return pair, mapper
 
 
-def _prepare(source, options, registry, home, status, output_dir=None):
+def _prepare(source, options, registry, home, status, output_dir=None, probe=None):
     registry = registry or default_registry(home)
     source = _source_path(source, registry)
     writer = registry.get_target(options.target_model)
@@ -129,18 +130,18 @@ def _prepare(source, options, registry, home, status, output_dir=None):
     status('读取 NEF 与拍摄信息' if source.suffix.lower() == '.nef' else '读取 RAW 与拍摄信息')
     source_hash = sha(source)
     if output_dir is not None:
-        output_dir.mkdir(parents=True, exist_ok=True)
-        if shutil.disk_usage(output_dir).free < 400*1024**2:
-            raise ValueError('输出磁盘剩余空间不足 400 MB')
+        _check_directory(output_dir)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        if options.source_camera is None:
+        if probe is not None:
+            job = None
+        elif options.source_camera is None:
             job = pool.submit(probe_source, source, registry=registry, home=home)
         else:
             job = pool.submit(probe_source_as, source, options.source_camera, registry=registry, home=home)
         with rawpy.imread(str(source)) as raw:
             # Materialize while the metadata reader is running and LibRaw owns the buffer.
             mosaic = raw.raw_image_visible.copy()
-            adapter, exif, summary = job.result()
+            adapter, exif, summary = probe if job is None else job.result()
             info = adapter.read_raw_info(raw)
             geometry = adapter.compute_crop_geometry(raw.sizes, mosaic.shape, writer.spec)
     pair, mapper = selection or _select_mapping(registry, adapter, options)
@@ -150,7 +151,7 @@ def _prepare(source, options, registry, home, status, output_dir=None):
         iso=exif['ISO'], ctemp_position=plan.ctemp_position, warm_light_weight=plan.warm_light_weight,
         preferred_template_id=plan.preferred_template_id))
     return _Conversion(source, source_hash, adapter, exif, summary, writer, pair, mapper, mosaic, info, geometry, plan,
-                       template_id)
+                       template_id, options)
 
 
 def _check_mapping(mapped, geometry, target, region):
@@ -164,11 +165,11 @@ def _check_mapping(mapped, geometry, target, region):
 
 
 def convert_to_frame(source, options=None, *, region='full_shell', registry=None, status=lambda s: None,
-                     home=None) -> LumixRawFrame:
+                     home=None, probe=None) -> LumixRawFrame:
     if region not in ('full_shell', 'active_crop'):
         raise ValueError(f'Unknown mapping region {region!r}')
     options, home = options or ConversionOptions(), Path(home or HOME)
-    c = _prepare(source, options, registry, home, status)
+    c = _prepare(source, options, registry, home, status, probe=probe)
     target, plan = c.writer.spec, c.plan
     with tempfile.TemporaryDirectory() as directory:
         mapped = c.mapper.map_mosaic(c.mosaic, c.info, c.geometry, target, plan, region=region,
@@ -221,12 +222,30 @@ def publish(tmp, output_dir, stem, report, short_name='S5M2'):
     raise ValueError('同名文件过多，请选择新的输出文件夹')
 
 
+def _check_directory(output_dir):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(output_dir).free < 400*1024**2:
+        raise ValueError('输出磁盘剩余空间不足 400 MB')
+
+
+def prepare_rw2(source, output_dir, options, *, registry, home, probe=None):
+    return _prepare(source, options, registry, home, lambda stage: None, Path(output_dir), probe)
+
+
 def convert_to_rw2(source, output_dir, options=None, *, registry=None, status=lambda s: None,
-                   home=None) -> tuple[Path, dict]:
+                   home=None, probe=None, on_verified=None, prepared=None) -> tuple[Path, dict]:
     start = time.monotonic()
     options, home = options or ConversionOptions(), Path(home or HOME)
     outdir = Path(output_dir).expanduser().resolve()
-    c = _prepare(source, options, registry, home, status, output_dir=outdir)
+    if prepared is None:
+        c = _prepare(source, options, registry, home, status, output_dir=outdir, probe=probe)
+    else:
+        c = prepared
+        _check_directory(outdir)
+        if c.source != Path(source).resolve() or c.options != options:
+            raise ValueError('Prepared conversion does not match the source or target')
+        c.check_source()
+        status('映射颜色与生成目标 RAW')
     writer, plan, crop = c.writer, c.plan, c.geometry.output_crop
     wb = plan.target_wb_levels
     with tempfile.TemporaryDirectory(prefix='.lumet-', dir=outdir) as directory:
@@ -243,7 +262,7 @@ def convert_to_rw2(source, output_dir, options=None, *, registry=None, status=la
         image = writer.browsing_preview(mapped.mosaic, crop, wb) if options.include_previews else Image.new('RGB', (16, 16))
         tmp = work_dir/'converted.RW2'
         tmp.write_bytes(writer.assemble_rw2(prefix, app, image, stripes))
-        writer.verify_rw2(tmp, mapped.mosaic, crop, wb)
+        pattern = writer.verify_rw2(tmp, mapped.mosaic, crop, wb)
         c.check_source()
         report = c.audit(options, mapped)
         report.update(decoded_samples=int(mapped.mosaic.size), raw_roundtrip_mismatch_count=0, crop_roundtrip_verified=True,
@@ -252,6 +271,8 @@ def convert_to_rw2(source, output_dir, options=None, *, registry=None, status=la
                       rendering_metadata=f'Built-in {writer.spec.display_name} compatibility shell; source exposure/date/orientation and inferred WB. Panasonic model identity required for decoder compatibility.',
                       elapsed_seconds=round(time.monotonic()-start, 2))
         out = publish(tmp, outdir, c.source.stem, report, writer.spec.short_name)
+    if on_verified and pattern == writer.spec.bayer_pattern:
+        on_verified(mapped.mosaic, crop, pattern)
     status('完成')
     return out, report
 

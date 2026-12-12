@@ -107,11 +107,17 @@ report = workflow.process_file(
 
 原生 RW2 默认按元数据启用镜头色差和畸变校正。外部 RAW 转换用 `neutral`，关闭模板的色差、畸变和暗角。重开转换 RW2 时，后端查找同名 `.json`，当 `converter=Lumet`（兼容历史 `Zf2Lumix` 与 `raw_converter`）或匹配 `lumix-raw-conversion/v1` schema、`output_sha256` 与当前 RW2 内容一致、`lens_policy=neutral` 时关闭镜头校正。RW2 与审计可一起改名。转换记录缺失时，可对已知的中性 RW2 用 `--no-lens-correction` 或 `RenderOptions(lens_correction=False)` 显式关闭。
 
-Studio 原生 RW2 预览用完整传感器坐标，对 Bayer 四像素合成的线性 RGB 先校正再缩放。预览元数据 `lens_corrected` 表示是否应用校正。NEF 与通过审计核验的中性 RW2 保持同一取样路径。
+Studio 的原生 RW2 快速预览和缩略图共用一次解码，用完整传感器坐标对 Bayer 四像素合成的线性 RGB 先校正再缩放。预览元数据 `lens_corrected` 表示是否应用校正。NEF 与通过审计核验的中性 RW2 保持同一取样路径。
+
+### Studio 主图与导出复用
+
+主图以完整传感器边界进行 Metal 去马赛克和镜头校正。后端保留一份全尺寸线性结果，按有效矩形和 EXIF 方向提取视野，以屏幕实际像素为限传输 `RGBA16F`。调节结束后，后端从线性结果继续显影，缓存全尺寸、压缩前的 `RGB8`，再提取视野。100% 视图一个图像像素对应一个屏幕物理像素。
+
+仅导出 JPG 时，原片、转换路径、格调资源、LUT 与调节参数匹配即可复用全尺寸结果。修改 JPEG 质量只影响编码。发布前仍会核对原片哈希。组合导出先用 LibRaw 回读并校验 RW2 样本、裁切和白平衡，再将核验过的 Bayer 数据与已发布 RW2 的元数据和哈希一起送入显影。
 
 ### Metal 中间缓冲
 
-`--prune-intermediates` 是底层 Swift runner 的选项。正常 Python API、显影 CLI 和 Studio 导出已由后端带上该选项。Metal 阶段的中间缓冲留在内存，在最后一次读取后释放，只将末级缓冲写盘。直接研究 runner 时可省略该选项，保留各级输出供检查。
+`--prune-intermediates` 是底层 Swift runner 的选项。正常 Python API、显影 CLI 和 Studio 导出已由后端带上该选项。Metal 阶段的中间缓冲留在内存，根据各阶段最后一次读取的位置复用存储空间，每次运行只将末级缓冲写盘。直接研究 runner 时可省略该选项，保留各级输出供检查。
 
 ## 精度与耗时
 

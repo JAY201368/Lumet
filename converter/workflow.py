@@ -1,10 +1,14 @@
 """Route photo inspection, preview and export between independent RAW layers."""
-from copy import deepcopy
 from dataclasses import replace
-from functools import lru_cache
+import json
 import os
 from pathlib import Path
-from threading import RLock
+from subprocess import TimeoutExpired
+
+from platform_support import run_tool
+from raw_developer import rw2_reader
+from raw_developer.working_set import WorkingSet
+from lumix_raw_contract import LumixRawFrame, LumixRawMetadata
 
 import raw_converter
 from rawpy import LibRawError
@@ -20,7 +24,7 @@ JPEG_STAGES = {'读取 NEF 与拍摄信息': .05, '读取 RAW 与拍摄信息': 
 def _file_key(path):
     path = Path(path).expanduser().resolve(strict=True)
     stat = path.stat()
-    return path, stat.st_size, stat.st_mtime_ns
+    return path, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino
 
 
 class PhotoWorkflow:
@@ -32,10 +36,7 @@ class PhotoWorkflow:
         self.developer_factory = developer_factory
         self.preview = preview_engine or PreviewEngine(bundle, registry=self.developer_registry,
                                                        max_full_cache=max_full_cache, max_thumb_cache=max_thumb_cache)
-        self._lock = RLock()
-        self._probe = lru_cache(maxsize=1024)(self._inspect_source)
-        self._full = lru_cache(maxsize=max_full_cache)(self._preview_source)
-        self._thumb = lru_cache(maxsize=max_thumb_cache)(self._preview_source)
+        self._probes = WorkingSet(2048)
 
     def supported_extensions(self):
         return tuple(sorted({'.rw2', *self.converter_registry.supported_extensions()}))
@@ -76,13 +77,65 @@ class PhotoWorkflow:
                     developer_models={p.model_id: dict(self.bundle_status(p.model_id), wb_calibration=p.wb_calibration_data())
                                       for p in self.developer_registry.list_models()})
 
-    def _inspect_source(self, key, source_camera=None):
-        args = dict(registry=self.converter_registry, home=self.home)
-        if source_camera is None:
-            adapter, _, summary = raw_converter.probe_source(key[0], **args)
-        else:
-            adapter, _, summary = raw_converter.probe_source_as(key[0], source_camera, **args)
-        return dict(summary.as_dict(), source_camera=adapter.source_id)
+    def _probe(self, key, camera):
+        def read():
+            args = dict(registry=self.converter_registry, home=self.home)
+            if camera is None:
+                return raw_converter.probe_source(key[0], **args)
+            return raw_converter.probe_source_as(key[0], camera, **args)
+        result = self._probes.load((key, camera), read)
+        if camera is None:
+            self._probes.put((key, result[0].source_id), result)
+        return result
+
+    def prime_metadata(self, paths):
+        """One ExifTool invocation per reader. Fall back per file on partial/invalid output."""
+        groups = {}
+        for path in paths:
+            try:
+                if self.classify_path(path) == 'native_lumix':
+                    key = self.preview._rw2_key(path)
+                    if self.preview.metadata.get(key) is not None:
+                        continue
+                    reader = rw2_reader
+                else:
+                    adapters = self.converter_registry.sources_for_extension(path.suffix)
+                    if len(adapters) != 1 or not hasattr(adapters[0], 'metadata_command'):
+                        continue
+                    reader = adapters[0]
+                    key = _file_key(path)
+                    if self._probes.get((key, None)) is not None:
+                        continue
+                groups.setdefault(reader, {})[str(path)] = key
+            except OSError:
+                continue
+        for reader, keys in groups.items():
+            if len(keys) < 2:
+                continue
+            try:
+                run = run_tool([*reader.metadata_command(self.home), *keys], capture_output=True, timeout=45)
+                rows = json.loads(run.stdout)
+            except (OSError, ValueError, TimeoutExpired):
+                continue
+            if not isinstance(rows, list):
+                continue
+            for fields in rows:
+                if not isinstance(fields, dict) or not isinstance(fields.get('SourceFile'), str):
+                    continue
+                key = keys.get(fields.get('SourceFile'))
+                if key is None or 'Error' in fields:
+                    continue
+                try:
+                    if reader is rw2_reader:
+                        info = rw2_reader.read_rw2_metadata(key[0], registry=self.developer_registry, fields=fields)
+                        self.preview.metadata.put(key, info)
+                    else:
+                        exif = reader.normalize_metadata(fields)
+                        adapter = self.converter_registry.match_source(key[0], exif)
+                        summary = adapter.format_exif_summary(exif, key[0])
+                        self._probes.put((key, None), (adapter, exif, summary))
+                except (ValueError, KeyError, TypeError, IndexError, OSError):
+                    continue
 
     def inspect_photo_meta(self, source, *, source_camera=None, target_model=None):
         kind = self.classify_path(source)
@@ -96,40 +149,66 @@ class PhotoWorkflow:
             return dict(meta, source_camera=None, requires_conversion=False)
         if kind == 'unsupported':
             raise ValueError('Unsupported RAW extension')
-        with self._lock:
-            return dict(self._probe(_file_key(source), source_camera), requires_conversion=True,
-                        camera_model=target_model or self.default_target_model())
+        adapter, _, summary = self._probe(_file_key(source), source_camera)
+        return dict(summary.as_dict(), source_camera=adapter.source_id, requires_conversion=True,
+                    camera_model=target_model or self.default_target_model())
 
-    def _preview_source(self, key, source_camera, target, profile, size):
-        options = ConversionOptions(source_camera=source_camera, target_model=target, mode=profile)
-        try:
-            frame = raw_converter.convert_to_frame(key[0], options, region='active_crop',
-                                                   registry=self.converter_registry, home=self.home)
-        except LibRawError as exc:
-            raise ValueError(f'Cannot decode RAW file {key[0].name}: {exc}') from exc
-        meta, data = self.preview.preview_from_frame(frame, size=size)
-        audit = frame.provenance or {}
-        return dict(meta, profile=profile, requires_conversion=True, target_model=target,
-                    source_camera=audit.get('source_camera'), source_camera_overridden=audit.get('source_camera_overridden'),
-                    pair_tier=audit.get('pair_tier'),
-                    strategy=audit.get('strategy'), calibration_quality=audit.get('calibration_quality', audit.get('calibration_tier')),
-                    source_pcs_origin=audit.get('source_pcs_origin'), target_pcs_origin=audit.get('target_pcs_origin')), data
-
-    def preview_base(self, source, *, source_camera=None, target_model=None, profile='auto', size='full'):
-        if size not in ('full', 'thumb'):
-            raise ValueError('Unknown preview size')
+    def _route(self, source, source_camera, target_model, profile):
         kind = self.classify_path(source)
         if kind == 'native_lumix':
-            meta, data = self.preview.preview_rw2(source, size=size)
-            return dict(meta, profile='auto', source_camera=None, requires_conversion=False), data
+            return self.preview._rw2_key(source), None, None, 'auto'
         if kind == 'unsupported':
             raise ValueError('Unsupported RAW extension')
         target = target_model or self.default_target_model()
         self._validate_conversion(source, target, profile, source_camera)
-        with self._lock:
-            cache = self._full if size == 'full' else self._thumb
-            meta, data = cache(_file_key(source), source_camera, target, profile, size)
-            return deepcopy(meta), data
+        return _file_key(source), source_camera, target, profile
+
+    def _frame(self, route, status=lambda stage: None):
+        key, camera, target, profile = route
+        def read():
+            if target is None:
+                status('解包 RAW')
+                frame = self.preview.read_native(key)
+            else:
+                options = ConversionOptions(source_camera=camera, target_model=target, mode=profile)
+                frame = raw_converter.convert_to_frame(key[0], options, region='full_shell',
+                    registry=self.converter_registry, home=self.home, status=status, probe=self._probes.get((key, camera)))
+            if route != self._route(key[0], camera, target, profile):
+                raise RuntimeError('读取过程中原片或转换记录发生变化，请重试')
+            return frame
+        try:
+            return self.preview.active_frame.get(route) or self.preview.frames.load(route, read)
+        except LibRawError as exc:
+            raise ValueError(f'Cannot decode RAW file {key[0].name}: {exc}') from exc
+
+    def preview_base(self, source, *, source_camera=None, target_model=None, profile='auto', size='full',
+                     background=False):
+        route = self._route(source, source_camera, target_model, profile)
+        meta, data = self.preview.fast_preview(route, size, lambda: self._frame(route), background=background)
+        if size == 'full' and not background:
+            frame = self.preview.frames.get(route)
+            if frame is not None:
+                self.preview.active_frame.put(route, frame)
+        meta.update(profile=route[3], requires_conversion=route[2] is not None, target_model=route[2] or meta['camera_model'])
+        return meta, data
+
+    def refine_preview(self, source, recipe, options, rect, edge, finished, cancelled):
+        route = self._route(source, recipe['source_camera'], recipe['target_model'], recipe['profile'])
+        def load():
+            return self.preview.active_frame.put(route, self._frame(route))
+        return self.preview.refine(route, load, options, rect, edge, finished=finished, cancelled=cancelled)
+
+    def prepare_export(self, source, directory, camera, target, profile, mode):
+        """Read at most one job ahead. No encoding, publishing or progress notifications here."""
+        if mode == 'rw2_only' and not self.requires_conversion(source):
+            return
+        route = self._route(source, camera, target, profile)
+        if mode == 'jpg_only' or route[2] is None:
+            self._frame(route)
+        else:
+            options = ConversionOptions(source_camera=camera, target_model=target, mode=profile)
+            return raw_converter.prepare_rw2(source, directory, options, registry=self.converter_registry,
+                                             home=self.home, probe=self._probes.get((route[0], camera)))
 
     def style_pack(self, style_id, *, camera_model=None, iso=800, source_style=1):
         return self.preview.style_pack(style_id, camera_model=camera_model, iso=iso, source_style=source_style)
@@ -149,7 +228,7 @@ class PhotoWorkflow:
             raise ValueError(f'Unknown conversion profile: {profile}')
 
     def process_file(self, source, output_directory, options=None, *, source_camera=None, target_model=None, profile='auto',
-                     progress=None, output_mode='rw2_and_jpg', collision='error'):
+                     progress=None, output_mode='rw2_and_jpg', collision='error', prepared=None):
         source = Path(source).expanduser().resolve()
         directory = Path(output_directory).expanduser().absolute()
         if not directory.is_dir():
@@ -181,11 +260,20 @@ class PhotoWorkflow:
         if not source.is_file():
             raise FileNotFoundError(source)
         notify = progress or (lambda _: None)
+        def develop(route, frame):
+            cached = self.preview.reusable_pixels(route, frame, options) if type(developer) is Developer else {}
+            return developer.develop_frame(frame, destination, options, collision=collision, progress=notify, **cached)
+
         if kind == 'native_lumix':
             if output_mode == 'rw2_only':
                 return dict(source=str(source), output=str(source), rw2_output=str(source), jpg_output=None,
                             output_mode=output_mode, skipped=True, warnings=['输入已是 RW2 文件，无需重复转换。'])
-            result = developer.develop_rw2(source, destination, options, collision=collision, progress=notify)
+            route = self._route(source, None, None, 'auto')
+            frame = self.preview.active_frame.get(route) or self.preview.frames.get(route)
+            if frame is None:
+                result = developer.develop_rw2(source, destination, options, collision=collision, progress=notify)
+            else:
+                result = develop(route, frame)
             return dict(result, output_mode=output_mode, jpg_output=result['output'],
                         rw2_output=str(source) if output_mode == 'rw2_and_jpg' else None)
 
@@ -198,17 +286,35 @@ class PhotoWorkflow:
         if source.suffix.lower() == '.nef':
             audit['nef_source'] = str(source)
         if output_mode == 'jpg_only':
-            frame = raw_converter.convert_to_frame(source, conv_opts, region='full_shell', **args)
-            result = developer.develop_frame(frame, destination, options, collision=collision, progress=notify)
+            route = self._route(source, source_camera, target, profile)
+            frame = self._frame(route, convert_notify)
+            result = develop(route, frame)
             return dict(result, **audit, jpg_output=result['output'], rw2_output=None,
                         warnings=list(frame.warnings), conversion=frame.provenance)
 
-        rw2, conversion = raw_converter.convert_to_rw2(source, directory, conv_opts, **args)
+        route = self._route(source, source_camera, target, profile)
+        verified = []
+        rw2, conversion = raw_converter.convert_to_rw2(source, directory, conv_opts, **args,
+            probe=self._probes.get((route[0], source_camera)), prepared=prepared,
+            on_verified=lambda *parts: verified.append(parts))
         audit.update(rw2_output=str(rw2), conversion=conversion, warnings=list(conversion.get('warnings', [])))
         if output_mode == 'rw2_only':
             return dict(audit, source=str(source), output=str(rw2), jpg_output=None)
-        result = developer.develop_rw2(rw2, destination, replace(options, lens_correction=False),
-                                       collision=collision, progress=notify)
+        options = replace(options, lens_correction=False)
+        if verified:
+            # LibRaw just compared every sample and checked the crop. Bind that buffer to
+            # the metadata and hash of the published file, including its sidecar policy.
+            notify('读取 RAW 与格调')
+            info = rw2_reader.read_rw2_metadata(rw2, registry=self.developer_registry)
+            if info['source_sha256'] != conversion['output_sha256']:
+                raise RuntimeError('已导出的 RW2 发生变化，已停止保存 JPG')
+            mosaic, crop, pattern = verified[0]
+            meta = LumixRawMetadata(**info, width=mosaic.shape[1], height=mosaic.shape[0],
+                                    crop=crop, bayer_pattern=pattern)
+            result = developer.develop_frame(LumixRawFrame(meta, mosaic), destination, options,
+                                             collision=collision, progress=notify)
+        else:
+            result = developer.develop_rw2(rw2, destination, options, collision=collision, progress=notify)
         return dict(result, **audit, jpg_output=result['output'])
 
 

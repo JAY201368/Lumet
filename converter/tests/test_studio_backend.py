@@ -1,4 +1,5 @@
 """Studio wire formats, RAW color parity, publication and session lifecycle."""
+from base64 import b64decode
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, nullcontext
 from dataclasses import replace
@@ -105,7 +106,7 @@ class DevelopmentTests(TempCase):
         def runner(argv, **kwargs):
             working = Path(argv[2])
             observed.extend(struct.unpack_from('<3f', (working/'color').read_bytes()))
-            (working/'lut_out').write_bytes(bytes(4*4*3*2))
+            (working/'lut_out').write_bytes(bytes(4*4*3))
             return SimpleNamespace(returncode=0, stdout='test-runner')
         self.stack.enter_context(patch.object(backend.subprocess, 'run', side_effect=runner))
         options = RenderOptions(exposure_ev=-.4, wb_temp=-35, wb_tint=20)
@@ -602,6 +603,23 @@ class ServerTests(TempCase):
             self.call('GET', '/web/%2e%2e/store/settings.json', token=False, status=404)
             self.assertNotIn(self.server.token, index.read_text())
 
+    def test_incremental_import_keeps_order_and_one_undo_step(self):
+        files = [self.root/f'photo-{i:02}.nef' for i in range(26)]
+        for path in files:
+            path.touch()
+        client = self.session.subscribe()
+        self.addCleanup(self.session.unsubscribe, client)
+        flow = self.session.workflow
+        with patch.object(flow, 'prime_metadata') as prime, patch.object(flow, 'inspect_photo_meta',
+                return_value=dict(source_camera='nikon_zf', camera='NIKON Z f')):
+            result = self.session.import_paths(files)
+        self.assertEqual([c.args[0] for c in prime.call_args_list], [files[:4], files[4:]])
+        event, progress = client.get_nowait()
+        self.assertEqual(event, 'import_progress')
+        self.assertEqual(progress, dict(added=result['added'][:4], first=True))
+        self.assertEqual([p['path'] for p in result['queue']], list(map(str, files)))
+        self.assertEqual(self.session.undo_history()['queue'], [])
+
     def test_import_checks_exact_exif_and_continues_after_rejections(self):
         # ExifTool reads real TIFF EXIF tags, independently of the filename.
         def nef(name, model):
@@ -676,6 +694,7 @@ class ServerTests(TempCase):
         endpoint = '/api/photo/'+photo['id']
         headers, first = self.call('GET', endpoint+'/preview?size=thumb')
         self.assertEqual(headers['X-Source-Camera'], 'nikon_zf')
+        self.assertEqual(json.loads(b64decode(headers['X-Photo-Info']))['source_camera'], 'nikon_zf')
         override = {**photo['recipe'], 'source_camera': other.source_id}
         changed, unchanged = self.session.update_recipes(ids, override, record_undo=True)['queue']
         self.assertEqual(changed['source_camera'], other.source_id)

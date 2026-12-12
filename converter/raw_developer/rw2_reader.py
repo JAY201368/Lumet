@@ -12,7 +12,13 @@ from .inspect_raw_metadata import inspect
 from .registry import default_model_registry
 
 
-def read_rw2_metadata(source: Path, *, registry=None, home=None) -> dict:
+def metadata_command(home):
+    return exiftool_command(home) + [
+        '-config', '', '-j', '-n', '-ExifIFD:ISO', '-StandardOutputSensitivity', '-PhotoStyle', '-LensModel', '-ExposureTime', '-FNumber',
+        '-FocalLength', '-FocalLengthIn35mmFormat', '-DateTimeOriginal']
+
+
+def read_rw2_metadata(source: Path, *, registry=None, home=None, fields=None) -> dict:
     source = Path(source).expanduser().resolve()
     if source.suffix.lower() != '.rw2':
         raise ValueError('Expected a native Lumix RW2')
@@ -27,13 +33,11 @@ def read_rw2_metadata(source: Path, *, registry=None, home=None) -> dict:
     profile = registry.get(model)
     if tags.get(15) != profile.pixel_max:
         raise ValueError(f'Unexpected RAW sampling maximum for {profile.model_id}')
-    command = exiftool_command(home) + [
-        '-config', '', '-j', '-n', '-ExifIFD:ISO', '-StandardOutputSensitivity', '-PhotoStyle', '-LensModel', '-ExposureTime', '-FNumber',
-        '-FocalLength', '-FocalLengthIn35mmFormat', '-DateTimeOriginal', str(source)]
-    result = run_tool(command, capture_output=True, timeout=45)
-    if result.returncode:
-        raise ValueError('无法读取 RW2 拍摄信息：' + result.stderr.strip())
-    fields = json.loads(result.stdout)[0]
+    if fields is None:
+        result = run_tool(metadata_command(home) + [str(source)], capture_output=True, timeout=45)
+        if result.returncode:
+            raise ValueError('无法读取 RW2 拍摄信息：' + result.stderr.strip())
+        fields = json.loads(result.stdout)[0]
     if type(fields.get('PhotoStyle')) is not int:
         raise ValueError('Missing or unsupported source photo-style metadata')
     exif_iso = fields.get('ISO', tags[0x37])

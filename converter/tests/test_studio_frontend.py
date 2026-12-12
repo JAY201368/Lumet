@@ -221,6 +221,47 @@ class NativeBridgeContract(unittest.TestCase):
             route_drop(session, [folder])
             session.import_paths.assert_called_with([folder])
 
+    @unittest.skipUnless(shutil.which('node'), 'Node.js unavailable')
+    def test_refinement_viewports_and_superseded_adjustments(self):
+        script = r"""
+            import assert from 'node:assert/strict';
+            import {previewWindow, Refinements} from './web/refinement.js';
+            const base = {key:'raw', outW:6000, outH:4000};
+            const bounds = {minX:0,minY:0,maxX:1,maxY:1};
+            assert.deepEqual(previewWindow(base,bounds,.4), {rect:[0,0,6000,4000], edge:2400, uv:[0,0,1,1]});
+            const tile = previewWindow(base,{minX:-1,minY:-1,maxX:2,maxY:2},1);
+            assert.equal(tile.edge,tile.rect[2]);
+            assert.ok(tile.rect[0]<2000 && tile.rect[0]+tile.rect[2]>4000 && tile.edge<2300);
+            let run, resolve, signal, requested;
+            globalThis.setTimeout=callback=>{run=callback;};
+            const fetch=(url,method,body,abort)=>new Promise(done=>{
+                signal=abort; requested=body;
+                resolve=()=>done({headers:new Map([['X-Width',1],['X-Height',1],
+                    ['X-Format',body.stage==='finished'?'rgb8':'rgba16f']]),
+                    arrayBuffer:()=>new ArrayBuffer(body.stage==='finished'?3:8)});
+            });
+            const ref=new Refinements(fetch,()=>{},()=>{});
+            const scene={base,recipe:{exposure_ev:0},style:{tone:0}};
+            const sync=()=>ref.sync({scene,imageBounds:()=>bounds,fit:.4},{id:'a'});
+            sync();
+            const first=run();
+            assert.equal(requested.stage,'linear');
+            resolve(); await first; sync();
+            const linear=scene.linear, stale=run();
+            assert.ok(linear && !scene.finished);
+            assert.equal(requested.stage,'finished');
+            scene.recipe.exposure_ev=.7;
+            sync();
+            assert.ok(signal.aborted);
+            resolve(); await stale;
+            assert.equal(ref.tiles.size,1);
+            const latest=run();
+            assert.equal(requested.recipe.exposure_ev,.7);
+            resolve(); await latest; sync();
+            assert.ok(scene.finished && scene.linear===linear);
+        """
+        subprocess.run(['node', '--input-type=module', '-e', script], cwd=HOME, check=True)
+
     @unittest.skipUnless(shutil.which('node'), 'Node.js syntax checker unavailable')
     def test_javascript_modules_parse(self):
         for path in (HOME/'web').glob('*.js'):
@@ -430,6 +471,10 @@ class NativeBridgeContract(unittest.TestCase):
             bounds=r.imageBounds(false);
             near(bounds.minX,0);near(bounds.maxY,1);
             near(uv(310,220)[0],.25);near(uv(310,220)[1],.75);
+            r.pan=[.2,-.35];
+            const g=r.imageGeometry(1201,801);
+            near((g.centerX-g.ex/2)*1201,-599);
+            near((g.centerY-g.ey/2)*801,-400);
             r.zoom=null;r.safeInsets={top:0,left:0,right:0,bottom:0};
             assert.deepEqual(r.imageBounds(false),{minX:0,maxX:1,minY:0,maxY:1});
         """

@@ -219,7 +219,7 @@ class RenderJobTests(unittest.TestCase):
             self.jobs = json.loads((workspace / 'jobs.json').read_text())
             self.params = {name: (workspace / name).read_bytes() for name in ('ca', 'lens', 'lut_params', 'tone')
                            if (workspace / name).is_file()}
-            (workspace / 'lut_out').write_bytes(bytes(8*6*3*2))
+            (workspace / 'lut_out').write_bytes(bytes(8*6*3))
             return SimpleNamespace(returncode=0, stdout='test-runner')
 
         with patch.object(backend.subprocess, 'run', side_effect=run), \
@@ -229,7 +229,7 @@ class RenderJobTests(unittest.TestCase):
         self.assertEqual(export.call_args.kwargs['pixel_max'], 255)
         self.assertEqual(export.call_args.args[0].shape, (4, 4, 3))
         self.assertEqual(self.jobs[-1]['kernel'], 'recoveredFileLUT')
-        self.assertEqual(self.jobs[-1]['outputBytes'], 8*6*6)
+        self.assertEqual(self.jobs[-1]['outputBytes'], 8*6*3)
         self.assertEqual(struct.unpack_from('<2f', self.params['lut_params']), (4095., 255.))
         return result
 
@@ -294,7 +294,7 @@ class RenderJobTests(unittest.TestCase):
             for name, fmt in [('front','<5fI3fI'), ('demosaic','<3fI')]:
                 self.assertEqual(struct.unpack(fmt,(root/name).read_bytes())[-1],3)
             np.testing.assert_array_equal(np.fromfile(root/'input','<u2')[:3],[0,0,8])
-            (root/'lut_out').write_bytes(bytes(6*8*6))
+            (root/'lut_out').write_bytes(bytes(6*8*3))
             return SimpleNamespace(returncode=0,stdout='')
         with patch.object(rw2_reader,'read_rw2_frame',side_effect=AssertionError), patch.object(backend.subprocess,'run',side_effect=run):
             result = self.developer.develop_frame(frame,out)

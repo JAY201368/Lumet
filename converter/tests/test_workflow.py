@@ -1,4 +1,5 @@
 """Exercise real orchestration, publication, model registration and pixel parity."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import replace
 from hashlib import sha256
@@ -95,7 +96,7 @@ class WorkflowTests(unittest.TestCase):
             roots.append(root)
             np.testing.assert_array_equal(np.fromfile(root/'input','<u2'),np.full(16,488))
             self.assertEqual(argv[-1],'--prune-intermediates')
-            (root/'lut_out').write_bytes(bytes(4*4*6))
+            (root/'lut_out').write_bytes(bytes(4*4*3))
             return SimpleNamespace(returncode=0,stdout='')
         export = backend.export_jpeg
         def publish(pixels, path, **kw):
@@ -224,6 +225,47 @@ SAMPLES = rc.HOME.parent/'Samples'
 
 @unittest.skipUnless(SAMPLES.is_dir(),'Samples/ unavailable')
 class GoldenParityTests(unittest.TestCase):
+    def test_shared_decode_and_full_resolution_preview(self):
+        flow = PhotoWorkflow()
+        path = SAMPLES/'nef/daylight/iso800.nef'
+        recipe = dict(source_camera='nikon_zf', target_model='DC-S5M2', profile='auto')
+        with patch.object(rc, 'convert_to_frame', wraps=rc.convert_to_frame) as convert, ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda size: flow.preview_base(path, size=size, **recipe), ('full', 'thumb')))
+            self.assertEqual([meta['width'] for meta, _ in results], [1536, 340])
+            convert.assert_called_once()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lut = make_cube(root/'swap.cube')
+            opts = RenderOptions(photo_style='natural', exposure_ev=-.4, wb_temp=-10, wb_tint=15,
+                                 luts=(LUTLayer(lut, .37),))
+            def tile(finished, rect):
+                return flow.refine_preview(path, recipe, opts, rect, 257, finished, lambda: False)
+            with self.assertRaisesRegex(ValueError, 'outside'):
+                tile(False, [5999, 3999, 2, 2])
+            rect = [79, 113, 257, 191]
+            meta, data = tile(False, rect)
+            self.assertEqual((meta['format'], len(data)), ('rgba16f', 257*191*8))
+            meta, detail = tile(True, rect)
+            self.assertEqual(meta, dict(format='rgb8', width=257, height=191))
+            publish = backend.export_jpeg
+            def check(rgb, *args, **kw):
+                self.assertEqual(detail, rgb[113:304, 79:336].tobytes())
+                self.assertEqual(sha256(rgb.astype('<u2')).hexdigest(),
+                                 '9788f52a9aa543b32fea6f3de64912898299b02af0437c18760743e2cc0dacc5')
+                return publish(rgb, *args, **kw)
+            route = flow._route(path, **recipe)
+            frame = flow._frame(route)
+            with patch.object(backend, '_run_jobs', side_effect=AssertionError), \
+                 patch.object(backend, 'export_jpeg', side_effect=check) as export:
+                crop = np.frombuffer(detail, np.uint8).reshape(191, 257, 3)[:, 1:]
+                self.assertEqual(tile(True, [80, 113, 256, 191])[1], crop.tobytes())
+                flow.process_file(path, root, replace(opts, jpeg_quality=91), output_mode='jpg_only', **recipe)
+                export.assert_called_once()
+                changed = replace(opts, exposure_ev=.5)
+                self.assertEqual(set(flow.preview.reusable_pixels(route, frame, changed)), {'linear'})
+                lut.write_text(lut.read_text() + '\n')
+                self.assertEqual(set(flow.preview.reusable_pixels(route, frame, opts)), {'linear'})
+
     def test_full_preview_and_metal_lut_goldens(self):
         flow = PhotoWorkflow()
         cases = (
@@ -242,7 +284,7 @@ class GoldenParityTests(unittest.TestCase):
                 path = SAMPLES/ext/'daylight'/('iso800.'+ext)
                 self.assertEqual(sha256(flow.preview_base(path)[1]).hexdigest(),texture_hash)
                 def check_pixels(rgb, *args, **kwargs):
-                    self.assertEqual(sha256(np.ascontiguousarray(rgb)).hexdigest(),metal_hash)
+                    self.assertEqual(sha256(rgb.astype('<u2')).hexdigest(),metal_hash)
                     return publish(rgb,*args,**kwargs)
                 for mode in (('jpg_only','rw2_and_jpg') if ext=='nef' else ('jpg_only',)):
                     with self.subTest(ext=ext,mode=mode), patch.object(backend,'export_jpeg',side_effect=check_pixels):

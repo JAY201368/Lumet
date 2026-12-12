@@ -13,4 +13,4 @@ from .mappers.matrix_base import MatrixColorMapper
 from .mappers.pcs_matrix import (PcsAnchor, PcsIlluminant, CameraPcsCalibration, PcsMatrixMapper,
                                  compose_pcs_matrix, load_pcs_calibration)
 from .registry import ConverterRegistry, default_registry
-from .pipeline import collect_sources, convert_to_frame, convert_to_rw2, probe_source, probe_source_as, sha
+from .pipeline import collect_sources, convert_to_frame, convert_to_rw2, prepare_rw2, probe_source, probe_source_as, sha

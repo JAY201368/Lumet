@@ -18,16 +18,22 @@ class NikonZfAdapter(SourceCameraAdapter):
     def matches_metadata(self, exif):
         return isinstance(exif.get('Model'), str) and exif['Model'].strip() in ('NIKON Z f', 'NIKON Zf')
 
-    def read_metadata(self, path, *, home):
+    def metadata_command(self, home):
         fields = ('Make Model ISO Orientation ExposureTime ExposureProgram FNumber FocalLength '
                   'FocalLengthIn35mmFormat LensModel DateTimeOriginal CreateDate SubSecTimeOriginal '
                   'OffsetTime OffsetTimeOriginal OffsetTimeDigitized ExposureCompensation MeteringMode Flash').split()
-        cmd = exiftool_command(home) + ['-config', '', '-charset', 'filename=UTF8', '-j', '-n',
-                                        *['-' + field for field in fields], str(path)]
+        return exiftool_command(home) + ['-config', '', '-charset', 'filename=UTF8', '-j', '-n',
+                                        *['-' + field for field in fields]]
+
+    def read_metadata(self, path, *, home):
+        cmd = self.metadata_command(home) + [str(path)]
         result = run_tool(cmd, capture_output=True, timeout=45)
         if result.returncode:
             raise ValueError('无法读取拍摄信息：' + result.stderr.strip())
-        exif = json.loads(result.stdout)[0]
+        return self.normalize_metadata(json.loads(result.stdout)[0])
+
+    @staticmethod
+    def normalize_metadata(exif):
         iso = exif.get('ISO')
         if isinstance(iso, (int, float)) and math.isfinite(iso) and 1 <= iso <= 1000000:
             exif['ISO'] = int(iso)

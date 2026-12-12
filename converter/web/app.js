@@ -3,10 +3,10 @@ import {Preview,createReferenceBase} from './preview.js';
 import {$,element,icon,button,segments,pressed,optionList,keyValues,cancelConfirm,confirmInline,notice,signed,frameNumber,clamp,lutSelectionPatch} from './ui.js';
 
 const token = document.querySelector('meta[name="studio-token"]').content;
-async function request(path, method='GET', data) {
+async function request(path, method='GET', data, signal) {
     const headers = {'X-Studio-Token':token};
     if (data !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch('/api/'+path,{method,headers,body:JSON.stringify(data)});
+    const res = await fetch('/api/'+path,{method,headers,signal,body:JSON.stringify(data)});
     if (!res.ok) throw Error((await res.json()).error || res.statusText);
     return res;
 }
@@ -58,7 +58,7 @@ const preview = new Preview(request,async(photo,base)=>{
     if (meta.get(photo.id)?.requestKey === key || metaLoading.has(key)) return;
     metaLoading.add(key);
     try {
-        const info = await api('photo/'+photo.id+'/meta?'+query);
+        const info = base.info || await api('photo/'+photo.id+'/meta?'+query);
         const current = byId(state.queue,photo.id);
         if (!current || (current.requires_conversion &&
             (current.recipe.source_camera !== query.get('source_camera') || current.recipe.target_model !== base.cameraModel ||
@@ -72,6 +72,12 @@ const preview = new Preview(request,async(photo,base)=>{
     if (failed) previewErrors.add(id); else previewErrors.delete(id);
     if (view==='grid' && gridFilter==='failed') cards();
 }, modelBundle);
+preview.paused=()=>running() || view!=='single';
+preview.editing=()=>sliderDragging;
+preview.neighbors=id=>{
+    const i=positions.get(id);
+    return [state.queue[i+1],state.queue[i-1]].filter(Boolean);
+};
 preview.snapshotFor=id=>snapshots.get(id)?.recipe;
 preview.onNeutral=({wb_temp,wb_tint})=>edit({wb_temp,wb_tint},true);
 
@@ -263,7 +269,7 @@ function changeView(next) {
     $('grid-view').hidden=view!=='grid';
     $('filmstrip').classList.toggle('grid-bar',view==='grid');
     document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
-    cards();preview.frame();preview.scheduleThumbs();
+    cards();preview.load(active(),activeBundle());preview.frame();preview.scheduleThumbs();
 }
 function selectMany(mode) {
     const ids=(view==='grid'?state.queue.filter(p=>gridMatch(p)):state.queue).map(p=>p.id);
@@ -427,6 +433,7 @@ function slider(parent,key,label,min,max,step,defaultValue,format,hint='') {
 function finishSliderDrag() {
     if (!sliderDragging) return;
     sliderDragging = false;
+    preview.frame();
     if (dirty.size) guard(flush)();
 }
 window.addEventListener('pointerup',finishSliderDrag);
@@ -720,8 +727,8 @@ for (const n of [1,2]) {
 slider($('exposure'),'exposure_ev','曝光',-3,3,.05,0,v=>(v>0?'+':'')+Number(v).toFixed(2)+' EV');
 slider($('adjustments'),'wb_temp','色温',-100,100,1,0,signed);
 slider($('adjustments'),'wb_tint','色调',-100,100,1,0,signed);
-slider($('detail-sliders'),'sharpness','清晰度',0,100,1,50,String,'导出时 Metal 执行');
-slider($('detail-sliders'),'noise_reduction','六段降噪',0,100,1,50,String,'导出时 Metal 执行');
+slider($('detail-sliders'),'sharpness','清晰度',0,100,1,50,String,'停止调节后更新');
+slider($('detail-sliders'),'noise_reduction','六段降噪',0,100,1,50,String,'停止调节后更新');
 slider($('detail-sliders'),'jpeg_quality','JPG 质量',70,100,1,95,String);
 function changeRoute(nextSource, preferredTarget) {
     const p=active(), pairs=conversionPairs(nextSource);
@@ -818,7 +825,7 @@ function inspector() {
             (styleSwatches[s.id] || styleSwatches.standard).forEach((c,i)=>swatch.style.setProperty('--s'+i,c));
             b.prepend(swatch);
             b.dataset.value=s.id;
-            b.onpointerenter=()=>{if (!openLutSlot && active() && !running()) preview.load({...active(),recipe:{...active().recipe,photo_style:s.id}},activeBundle());};
+            b.onpointerenter=()=>{if (!openLutSlot && active() && !running()) preview.load({...active(),recipe:{...active().recipe,photo_style:s.id}},activeBundle(),{audition:true});};
             b.onpointerleave=()=>{if (!openLutSlot) preview.load(active(),activeBundle());};
             return b;
         }));
@@ -1043,6 +1050,7 @@ function showExportReport() {
     selectDialog('batch-report-overlay');
 }
 
+const progressiveImports=new Set();
 const pickLabels={photo_files:'导入照片',photo_folder:'导入照片文件夹',lut_files:'导入 .cube 文件',lut_folder:'导入 LUT 文件夹',
     output_dir:'选择输出目录'};
 async function picked(kind,paths) {
@@ -1078,7 +1086,8 @@ function handleImport(payload) {
     if (payload.error || payload.notice) notice(payload.error || payload.notice);
     if (payload.photos) {
         accept(payload.photos);
-        if (payload.photos.added.length) choose(payload.photos.added[0].id);
+        const first=payload.photos.added[0]?.id;
+        if (first && !progressiveImports.delete(first)) choose(first);
         const result=payload.photos;
         const duplicates=result.skipped_duplicates.length?' · 重复 '+result.skipped_duplicates.length+' 张':'';
         if (result.rejected?.length) {
@@ -1274,7 +1283,7 @@ function live() {
         catch (err) {if (backlog===pending) backlog=null;throw err;}
         if (backlog===pending) {backlog=null;pending.forEach(([name,data])=>applyEvent(name,data));}
     });
-    for (const name of ['export_started','export_stopping','photo_stage','photo_result','export_finished'])
+    for (const name of ['import_progress','export_started','export_stopping','photo_stage','photo_result','export_finished'])
         stream.addEventListener(name,e=>{
             const data=JSON.parse(e.data);
             if (backlog) backlog.push([name,data]); else applyEvent(name,data);
@@ -1282,6 +1291,17 @@ function live() {
     return stream;
 }
 function applyEvent(name,data) {
+    if (name==='import_progress') {
+        const incoming=data.added.filter(p=>!positions.has(p.id));
+        if (!incoming.length) return;
+        if (data.first) {
+            activeId=anchor=incoming[0].id;
+            selected=new Set([activeId]);
+            progressiveImports.add(activeId);
+        }
+        accept({queue:[...state.queue,...incoming]});
+        return;
+    }
     if (name==='export_started' || name==='export_finished') {
         if (name==='export_started' && data.batch_report.batch_id===state.batch_report?.batch_id) return;
         accept(data);

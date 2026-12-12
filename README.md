@@ -72,7 +72,7 @@ Lumet 面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 原�
 
 1. **跨品牌 RAW 转换与原生输入。** `raw_converter/` 中的 `SourceCameraAdapter` 解包源 RAW，由匹配的 `ColorMapperStrategy` 完成 Bayer 色彩校准。`TargetLumixWriter` 写出目标兼容 RW2，也可通过零依赖数据契约 `lumix_raw_contract.py` 中的 `LumixRawFrame` 直接将转换帧送入显影层；已注册的原生松下 RW2 则直接进入显影。内置 Zf → S5M2 实现解包 12/14 位 NEF、扣除黑电平，按 profiles 2.0.0（ISO 100–12800 八档日光／暖光实测矩阵，也可选 PCS）校准，对信号顶端 6% 做高光滚降并采用中性镜头策略。
 2. **14 位线性显影与白平衡。** `raw_developer/` 对 `raw_converter` 与 `encode_pana8` 均为零依赖。`LumixModelRegistry` 选择目标机型的 `LumixCameraProfile`；去马赛克后，默认在原生 RW2 的全传感器线性 RGB 上校正镜头色差与畸变，再执行 ±3 EV 曝光与目标机型白平衡（内置 S5M2 使用 `IslZWBCalc` 与 LUMIX Lab 3.1.0 色温／色调滑块映射）。
-3. **照片格调、降噪锐化与多 LUT 运算。** WebGL2 实时预览（33³ `.cube` 纹理，LUT 库滚动按需加载）与全尺寸 Metal 导出共用曝光、白平衡、照片格调和 3D LUT 运算。内置 S5M2 提供 16 种格调、低／高色温混合与低 ISO 预曲线。全尺寸导出时，Metal 在混合双层 LUT 之前执行色度降噪、六段亮度降噪和锐化。
+3. **照片格调、降噪锐化与多 LUT 运算。** WebGL2 实时预览（33³ `.cube` 纹理，LUT 库滚动按需加载）与全尺寸 Metal 导出共用曝光、白平衡、照片格调和 3D LUT 运算。内置 S5M2 提供 16 种格调、低／高色温混合与低 ISO 预曲线。Studio 主图先显示快速预览，再按屏幕物理像素加载高清底图。停止调节后，Metal 按导出顺序执行色度降噪、六段亮度降噪、锐化和双层 LUT 混合。切到 100% 可查看原尺寸细节。
 4. **原子输出与校验。** 截断至 8 位，按有效矩形裁切并物理旋转，编码为带 sRGB ICC 的 4:4:4 JPEG。原片进行 SHA-256 校验；输出先在同一文件系统写入临时文件，再以硬链接原子发布（需支持硬链接的文件系统，如本地 APFS）。`workflow.py` 中的 `PhotoWorkflow` 统一调度跨品牌转换与原生显影：
    - `jpg_only`：通过 `LumixRawFrame` 直通显影，仅写全尺寸 JPG；内置参考实现使用 `encode_pana8 --map`，实测与 `RW2 + JPG` 解码像素差为 0。
    - `rw2_and_jpg`：输出回读校验后的 RW2、JSON 转换审计与 JPG；显影失败时保留 RW2 与审计。

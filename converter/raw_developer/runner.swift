@@ -34,11 +34,23 @@ if CommandLine.arguments.count > 3 {
 let pruneIntermediates = CommandLine.arguments.dropFirst(4).contains("--prune-intermediates")
 let finalOutput = jobs.last?.output
 let generatedNames = Set(jobs.map { $0.output })
-var resident: [String: MTLBuffer] = [:]
-var remainingUses: [String: Int] = [:]
-for job in jobs {
-    for (index, name) in job.buffers.enumerated() where index != (job.outputBufferIndex ?? 1) {
-        remainingUses[name, default: 0] += 1
+// Compute the last reader before assigning slots. ChromaFinish needs both the
+// unfiltered and filtered image. A simple alternating pair would alias them.
+var lastReader: [String: Int] = [:]
+var slots: [String: Int] = [:]
+var availableAfter: [Int] = []
+var capacity: [Int] = []
+var storage: [Int: MTLBuffer] = [:]
+if pruneIntermediates {
+    for (i, job) in jobs.enumerated() {
+        for name in job.buffers where generatedNames.contains(name) { lastReader[name] = i }
+    }
+    for (i, job) in jobs.enumerated() {
+        let slot = availableAfter.firstIndex { $0 < i } ?? capacity.count
+        if slot == capacity.count { capacity.append(0); availableAfter.append(0) }
+        availableAfter[slot] = lastReader[job.output] ?? i
+        capacity[slot] = max(capacity[slot], job.outputBytes)
+        slots[job.output] = slot
     }
 }
 var pipelines: [String: MTLComputePipelineState] = [:]
@@ -53,8 +65,16 @@ for job in jobs {
     var buffers: [MTLBuffer] = []
     for (index, name) in job.buffers.enumerated() {
         if index == outputIndex {
-            buffers.append(device.makeBuffer(length: job.outputBytes, options: .storageModeShared)!)
-        } else if let existing = resident[name] {
+            if let slot = slots[job.output] {
+                if storage[slot] == nil {
+                    storage[slot] = device.makeBuffer(length: capacity[slot], options: .storageModeShared)
+                }
+                guard let output = storage[slot] else { fatalError("Metal buffer allocation failed") }
+                buffers.append(output)
+            } else {
+                buffers.append(device.makeBuffer(length: job.outputBytes, options: .storageModeShared)!)
+            }
+        } else if let slot = slots[name], let existing = storage[slot] {
             buffers.append(existing)
         } else {
             let data = try Data(contentsOf: root.appendingPathComponent(name))
@@ -73,25 +93,20 @@ for job in jobs {
     guard width > 0 && height > 0 && width * height == job.pixels else {
         fatalError("Invalid dispatch dimensions")
     }
-    encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1),
-                            threadsPerThreadgroup: MTLSize(width: min(64, pipeline.maxTotalThreadsPerThreadgroup), height: 1, depth: 1))
+    // A 2D group lets neighboring noise-reduction windows share cached rows.
+    let maxThreads = pipeline.maxTotalThreadsPerThreadgroup
+    let group = job.kernel.hasPrefix("recoveredNR") && maxThreads >= 128
+        ? MTLSize(width: 32, height: 4, depth: 1)
+        : MTLSize(width: min(64, maxThreads), height: 1, depth: 1)
+    encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: group)
     encoder.endEncoding()
     command.commit()
     command.waitUntilCompleted()
     guard command.status == .completed else { fatalError("GPU failed: \(String(describing: command.error))") }
     if !pruneIntermediates || job.output == finalOutput {
-        try Data(bytes: buffers[outputIndex].contents(), count: job.outputBytes).write(to: root.appendingPathComponent(job.output))
-    }
-    if pruneIntermediates {
-        if (remainingUses[job.output] ?? 0) > 0 {
-            resident[job.output] = buffers[outputIndex]
-        }
-        for (index, name) in job.buffers.enumerated() where index != outputIndex {
-            remainingUses[name, default: 0] -= 1
-            if remainingUses[name] == 0 && generatedNames.contains(name) && name != job.output {
-                resident.removeValue(forKey: name)
-                try? FileManager.default.removeItem(at: root.appendingPathComponent(name))
-            }
+        try withExtendedLifetime(buffers[outputIndex]) { output in
+            try Data(bytesNoCopy: output.contents(), count: job.outputBytes, deallocator: .none)
+                .write(to: root.appendingPathComponent(job.output))
         }
     }
 }

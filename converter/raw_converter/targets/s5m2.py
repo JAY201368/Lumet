@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 import rawpy
 
-from lumix_raw_contract import SensorCrop, kelvin_position
+from lumix_raw_contract import SensorCrop, kelvin_position, normalize_bayer_pattern
 from ..assets_loader import HOME
 from ..mappers.pcs_matrix import load_pcs_calibration
 from ..models import CodecParameters
@@ -103,3 +103,4 @@ class S5M2Rw2Writer(TargetLumixWriter):
             if not np.allclose(raw.camera_whitebalance[:3], wb, atol=.01, rtol=0):
                 raise RuntimeError('白平衡回读校验失败')
             verify_crop(raw.sizes, crop.as_dict())
+            return normalize_bayer_pattern(raw.raw_pattern, raw.color_desc)

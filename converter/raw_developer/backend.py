@@ -10,7 +10,10 @@ import subprocess
 import sys
 import tempfile
 
+import cv2
 import numpy as np
+from functools import lru_cache
+from threading import Lock
 
 from jpeg_export import export_jpeg
 from lumix_raw_contract import LumixRawFrame, bayer_phase_xor, verify_neutral_conversion_sidecar
@@ -81,6 +84,34 @@ def _effective_lens_options(source, source_hash, options):
     return options, None
 
 
+@lru_cache(maxsize=16)
+def _parsed_cube(path, signature):
+    return read_cube(path)
+
+
+def _cube(path):
+    path = Path(path).resolve(strict=True)
+    st = path.stat()
+    return _parsed_cube(path, (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns))
+
+
+# One full-sensor graph at a time, including background Studio refinements.
+_gpu = Lock()
+
+
+def _run_jobs(runner, root, jobs):
+    (root / 'jobs.json').write_text(json.dumps(jobs))
+    sections = ('frontend', 'demosaic', 'color', 'chroma', 'nr', 'sharp', 'lens', 'lut')
+    shader = root / 'pipeline.metal'
+    shader.write_text('\n'.join((HERE / f'reference_{name}.metal').read_text() for name in sections))
+    with _gpu:
+        run = subprocess.run([str(runner), '-', str(root), str(shader), '--prune-intermediates'],
+                             capture_output=True, text=True)
+    if run.returncode:
+        raise RuntimeError('RAW GPU processing failed: ' + run.stderr)
+    return run.stdout.strip()
+
+
 def _validate_options(options, *, profile=None, registry=None):
     _bounded_number('exposure_ev', options.exposure_ev, -3, 3)
     validate_wb_controls(options.wb_temp, options.wb_tint, options.wb_kelvin, options.wb_dbb)
@@ -98,7 +129,7 @@ def _validate_options(options, *, profile=None, registry=None):
     if isinstance(options.jpeg_quality, bool) or not isinstance(options.jpeg_quality, int) or not 1 <= options.jpeg_quality <= 100:
         raise ValueError('JPEG quality must be within 1–100')
     for layer in options.luts:
-        read_cube(layer.path)
+        _cube(layer.path)
 
 
 def _publish_with_rename(destination, publish):
@@ -179,8 +210,19 @@ class Developer:
         frame = rw2_reader.read_rw2_frame(source, registry=self.registry, progress=progress)
         return self.develop_frame(frame, destination, options, collision=collision, progress=progress)
 
-    def develop_frame(self, frame: LumixRawFrame, destination, options=None, *, collision='error', progress=None):
+    def develop_frame(self, frame: LumixRawFrame, destination, options=None, *, collision='error', progress=None,
+                      linear=None, rendered=None):
         destination = self._destination(destination, collision)
+        result = self._process(frame, options, destination=destination, collision=collision, progress=progress,
+                               linear=linear, rendered=rendered)
+        result['warnings'] = list(frame.warnings)
+        return result
+
+    def preview_pixels(self, frame, options, *, linear=None):
+        """Return full-sensor BGR16 after optics, or finished RGB8 from that same buffer."""
+        return self._process(frame, options, linear=linear)
+
+    def _process(self, frame, options, *, destination=None, collision=None, progress=None, linear=None, rendered=None):
         meta = frame.metadata
         profile = self.registry.get(meta.camera_model)
         options = options or RenderOptions()
@@ -196,12 +238,19 @@ class Developer:
             options = replace(options, lens_correction=False)
         with tempfile.TemporaryDirectory(prefix='lumet-render-') as directory:
             root = Path(directory)
-            np.maximum(frame.mosaic.astype(np.int32) - int(meta.black_level), 0).astype('<u2').tofile(root / 'input')
-            result = self._render_pipeline(root, meta, profile, destination, options, collision, progress or (lambda _: None))
-        result['warnings'] = list(frame.warnings)
-        return result
+            if rendered is not None:
+                if rendered.shape != (height, width, 3) or rendered.dtype != np.uint8:
+                    raise ValueError('Invalid rendered pixels')
+            elif linear is None:
+                cv2.subtract(frame.mosaic, int(meta.black_level)).tofile(root / 'input')
+            else:
+                if linear.shape != (height, width, 3) or linear.dtype != np.uint16:
+                    raise ValueError('Invalid linear RAW buffer')
+                linear.tofile(root / 'input')
+            return self._render_pipeline(root, meta, profile, destination, options, collision,
+                                         progress or (lambda _: None), linear is not None, rendered)
 
-    def _render_pipeline(self, root, meta, profile, destination, options, collision, notify):
+    def _render_pipeline(self, root, meta, profile, destination, options, collision, notify, use_linear, rendered):
         iso, source_style = meta.iso, meta.source_style
         width, height, crop = meta.width, meta.height, meta.crop.as_libraw_dict()
         source, source_hash, orientation = meta.source_path, meta.source_sha256, meta.orientation
@@ -210,6 +259,51 @@ class Developer:
         target_id = profile.styles[options.photo_style][0]
         policy = profile.style_policy(iso, source_style, target_id)
         wr, wb, _, green_gain = profile.wb_outputs(iso, source_style, meta.wb_levels, meta.digital_gains)
+        maximum = int(maxima[1])
+        runner = self._runner() if rendered is None else None
+
+        def put(name, data):
+            (root / name).write_bytes(data)
+        def floats(name, values):
+            np.asarray(values, dtype='<f4').tofile(root / name)
+        put('size', struct.pack('<2I', width, height))
+        put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'], bayer_xor=bayer_xor)))
+        put('demosaic', struct.pack('<3fI', 819., f32(math.log(819)), f32((f32(math.log(17199)) - f32(math.log(819))) / 4095), bayer_xor))
+        jobs = []
+        previous = 'input'
+        def job(name, kernel, buffers, channels=3, output_index=1, item_size=2):
+            nonlocal previous
+            jobs.append(dict(name=name, kernel='recovered' + kernel, buffers=buffers,
+                             output=name, outputBufferIndex=output_index, outputBytes=width * height * channels * item_size,
+                             pixels=width * height, gridWidth=width, gridHeight=height))
+            previous = name
+        lens = {}
+        if options.lens_correction:
+            if ca and len(ca) == 64 and ca[29] == 1:
+                lens['aberration'] = True
+            if distortion and len(distortion) == 32 and distortion[14] == 1:
+                lens['distortion'] = True
+        if not use_linear and rendered is None:
+            # FrontEnd uses a linear thread index; the other kernels use uint2.
+            job('front_out', 'FrontEnd', [previous, '', 'front', 'size'], 1)
+            jobs[-1].pop('gridWidth'); jobs[-1].pop('gridHeight')
+            for name, count in (('PreProcess', 7), ('FirstProcess', 3), ('SecondProcess', 3)):
+                job(name, name, [previous, '', 'demosaic', 'size'], count)
+            if 'aberration' in lens:
+                red, blue = aberration_rates(ca, width, height)
+                floats('ca_red', red); floats('ca_blue', blue)
+                parameters = bytearray(pack_lens(width, height, pixel_max=maximum))
+                struct.pack_into('<i', parameters, 44, 1); put('ca', parameters)
+                job('ca_out', 'LensA', [previous, '', 'ca', 'size', 'ca_red', 'ca_blue'])
+            if 'distortion' in lens:
+                values = struct.unpack('<16h', distortion)
+                floats('rates', distortion_rate([values[i] for i in (5, 8, 4, 11)]))
+                put('lens', pack_lens(width, height, pixel_max=maximum))
+                job('lens_out', 'LensD', [previous, '', 'lens', 'size', 'rates'])
+            if destination is None:
+                _run_jobs(runner, root, jobs)
+                return np.fromfile(root / previous, dtype='<u2').reshape(height, width, 3)
+
         wb_state = profile.wb_calc(meta.wb_info).evaluate(
             (wr, wb), wb_temp=options.wb_temp, wb_tint=options.wb_tint,
             wb_kelvin=options.wb_kelvin, wb_dbb=options.wb_dbb)
@@ -220,21 +314,11 @@ class Developer:
         tone = (0., 1.)
         if policy['valid_tone_correct']:
             tone = profile.low_iso_tone(self.bundle, policy['prelut_iso_name'], target_id)
-        layers = [(read_cube(layer.path), layer.strength) for layer in options.luts]
+        layers = [(_cube(layer.path), layer.strength) for layer in options.luts]
         lut_audit = [dict(path=str(Path(layer.path).resolve()), strength=layer.strength, sha256=_sha(layer.path)) for layer in options.luts]
         user_brightness = 2.0 ** float(options.exposure_ev)
         wb_r, wb_b = wb_state['wb_r'], wb_state['wb_b']
         effective_brightness = profile.cnv2_brightness(user_brightness, green_gain)
-        maximum = int(maxima[1])
-        runner = self._runner()
-
-        def put(name, data):
-            (root / name).write_bytes(data)
-        def floats(name, values):
-            np.asarray(values, dtype='<f4').tofile(root / name)
-        put('size', struct.pack('<2I', width, height))
-        put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'], bayer_xor=bayer_xor)))
-        put('demosaic', struct.pack('<3fI', 819., f32(math.log(819)), f32((f32(math.log(17199)) - f32(math.log(819))) / 4095), bayer_xor))
         put('color', pack_neutral_params(pixel_max=maximum, brightness=effective_brightness, wb_r=wb_r, wb_b=wb_b, style_enabled=True,
                                         tone_enabled=bool(policy['valid_tone_correct']), valid_ycc=True, vlog_clip=policy['vlog_clip']))
         floats('gamma', gamma.values)
@@ -249,34 +333,6 @@ class Developer:
         lut_params, first, second = metal_buffers(layers, input_max=4095, output_max=255)
         for name, data in (('lut_params', lut_params), ('lut_first', first), ('lut_second', second)):
             put(name, data)
-        jobs = []
-        previous = 'input'
-        def job(name, kernel, buffers, channels=3, output_index=1):
-            nonlocal previous
-            jobs.append(dict(name=name, kernel='recovered' + kernel, buffers=buffers,
-                             output=name, outputBufferIndex=output_index, outputBytes=width * height * channels * 2,
-                             pixels=width * height, gridWidth=width, gridHeight=height))
-            previous = name
-        # FrontEnd uses a linear thread index; the other kernels use uint2.
-        job('front_out', 'FrontEnd', [previous, '', 'front', 'size'], 1)
-        jobs[-1].pop('gridWidth'); jobs[-1].pop('gridHeight')
-        for name, count in (('PreProcess', 7), ('FirstProcess', 3), ('SecondProcess', 3)):
-            job(name, name, [previous, '', 'demosaic', 'size'], count)
-        lens = {}
-        if options.lens_correction:
-            if ca and len(ca) == 64 and ca[29] == 1:
-                red, blue = aberration_rates(ca, width, height)
-                floats('ca_red', red); floats('ca_blue', blue)
-                parameters = bytearray(pack_lens(width, height, pixel_max=maximum))
-                struct.pack_into('<i', parameters, 44, 1); put('ca', parameters)
-                job('ca_out', 'LensA', [previous, '', 'ca', 'size', 'ca_red', 'ca_blue'])
-                lens['aberration'] = True
-            if distortion and len(distortion) == 32 and distortion[14] == 1:
-                values = struct.unpack('<16h', distortion)
-                floats('rates', distortion_rate([values[i] for i in (5, 8, 4, 11)]))
-                put('lens', pack_lens(width, height, pixel_max=maximum))
-                job('lens_out', 'LensD', [previous, '', 'lens', 'size', 'rates'])
-                lens['distortion'] = True
         job('styled', 'Cnv2Neutral', [previous, '', 'color', 'size', 'gamma', 'style_cube', 'tone'])
         original = previous
         job('chroma_h', 'ChromaH', [previous, '', 'chroma', 'size'])
@@ -290,22 +346,23 @@ class Developer:
         if options.sharpness > 0:
             job('sharp_pre', 'SharpPre', [previous, '', 'sharp', 'size'], 6)
             job('sharp_out', 'Sharp', [previous, '', 'sharp', 'size'])
-        job('lut_out', 'FileLUT', [previous, '', 'lut_params', 'size', 'lut_first', 'lut_second'])
-        put('jobs.json', json.dumps(jobs).encode())
-        metal_source = '\n'.join((HERE / f'reference_{name}.metal').read_text() for name in ('frontend', 'demosaic', 'color', 'chroma', 'nr', 'sharp', 'lens', 'lut'))
-        put('pipeline.metal', metal_source.encode())
+        job('lut_out', 'FileLUT', [previous, '', 'lut_params', 'size', 'lut_first', 'lut_second'], item_size=1)
         notify('显影、格调与 LUT')
-        run = subprocess.run([str(runner), '-', str(root), str(root / 'pipeline.metal'), '--prune-intermediates'], capture_output=True, text=True)
-        if run.returncode:
-            raise RuntimeError('RAW GPU processing failed: ' + run.stderr)
-        pixels = np.memmap(root / previous, dtype='<u2', mode='r', shape=(height, width, 3))
+        if rendered is not None:
+            pixels = rendered
+            gpu = 'Reused full-resolution Metal preview'
+        else:
+            gpu = _run_jobs(runner, root, jobs)
+            if destination is None:
+                return np.fromfile(root / previous, dtype='u1').reshape(height, width, 3)
+            pixels = np.memmap(root / previous, dtype='u1', mode='r', shape=(height, width, 3))
         x, y = crop['crop_left_margin'], crop['crop_top_margin']
         cw, ch = crop['crop_width'], crop['crop_height']
         notify('保存 JPG')
         def publish(candidate):
             if source is not None and source_hash is not None and _sha(source) != source_hash:
                 raise RuntimeError('Source changed during rendering; no JPEG was published')
-            return export_jpeg(pixels[y:y + ch, x:x + cw, ::-1], candidate, pixel_max=255,
+            return export_jpeg(pixels[y:y + ch, x:x + cw], candidate, pixel_max=255,
                                orientation=orientation, quality=options.jpeg_quality)
 
         output = publish(destination) if collision == 'error' else _publish_with_rename(destination, publish)
@@ -317,6 +374,6 @@ class Developer:
                                      as_shot_kelvin=wb_state['as_shot_kelvin'], as_shot_dbb=wb_state['as_shot_dbb'],
                                      target_kelvin=wb_state['target_kelvin'], target_dbb=wb_state['target_dbb']),
                     detail=dict(sharpness=options.sharpness, noise_reduction=nr_info), lens=lens, lens_policy=meta.lens.policy_reason, lens_correction_enabled=options.lens_correction, crop=crop,
-                    resources={str(p): _sha(p) for p in paths}, gpu=run.stdout.strip(),
+                    resources={str(p): _sha(p) for p in paths}, gpu=gpu,
                     limitations=['Phone equivalence not established across all inputs/styles', 'Low-ISO phone references not yet supplied',
                                  'Lens active-rectangle lifecycle still under verification'])
