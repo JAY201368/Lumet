@@ -88,6 +88,8 @@ PY
 
 ### A3 · 可选的 Tier 1 实测覆盖
 
+有两台机身的成对原片时，可参考[用 16 对样片建立 Zf → S5M2 直配的实例](#zf-s5m2-pair)。这条路径直接拟合两台机身的线性 RGB。只有各自独立拍摄的色卡时，按 SOP C 标定 PCS。
+
 需要专为一对机身优化时，分别拍摄两台机身在同一光源和 ISO 下的色卡，按实际码值和共同曝光基准提取色块。参照 `converter/assets/profiles.json` 与 `converter/prepare_assets.py` 的配对拟合结构。保留 `version`、`iso_anchors` 和两组 `scenes` 数据。每个锚点保存行向量 RGB 映射（绿色对角项归一为 1）、原始 `measured_green_gain`、两侧灰阶 WB 和目标模板 ID。用实际 JPEG 和留出样片复验。
 
 将标定资产与 `converter/assets/pairs/<pair_id>/pair.json` 同目录存放。清单使用 `ConversionPairSpec` 的字段 `pair_id`、`source_id`、`target_model_id`、`strategy_id`、`profile_path`、`version`、`tier`。沿用现有配对映射时，`strategy_id` 为 `dual_illuminant_matrix`，`tier` 为 `direct_pair`，`profile_path` 相对清单所在目录。注册表在启动时发现文件。模板 ID 必须能被目标 provider 解析，回读检查仍以目标 writer 为准。
@@ -285,3 +287,77 @@ env -u PYTHONPATH "$app_bin" --no-open --port 0 --store-dir "$pack_check/store"
 检查 `self-test.json` 的 `ok: true`、包内新机型资产，以及真实 RW2/JPG 输出。`--no-open` 保持服务运行并打印含 `url` 和 `token` 的 JSON。另开终端，将对应值设为 `studio_url` 和 `studio_token`，执行 `curl -fsS -H "X-Studio-Token: $studio_token" "${studio_url%/}/api/bootstrap"`。核对新机型、扩展名、档案层级、格调与 WB 标定后，用 Ctrl+C 退出。涉及新增 Finder 文件类型或 Studio 导入、调色交互时，以成品窗口实际导入和导出确认。
 
 交付时保存样片清单、标定报告、转换 sidecar、基线结果与成品检查记录，分别记录源码验收、成品路径及实际启动版本。
+
+<a id="zf-s5m2-pair"></a>
+
+## 实例 · 用 16 对样片建立 Zf → S5M2 直配
+
+这次接入先留出 ISO 800，检验能否用相邻两档学到的映射，从 Zf NEF 预测同场景的 S5M2 RAW 响应。确认实验文件能在 LUMIX Lab 显影后，再将全部八档用于内置直配，让转换器从 NEF 推算白平衡、生成预览。
+
+### 1 · 按光源和 ISO 配对，单独记录曝光差
+
+日光（`daylight`）和暖光（`lowlight`）各拍 ISO 100、200、400、800、1600、3200、6400、12800。每档各有一张 Zf NEF 和一张原生 S5M2 RW2，共 32 张。以日光 ISO 800 为例，`Samples/nef/daylight/iso800.nef` 是转换输入，`Samples/rw2/daylight/iso800.rw2` 提供实拍参照和 RW2 外壳。记录每张原片的 SHA-256、机型、ISO、快门、光圈、黑白电平、Bayer 排列和拍摄 WB。
+
+两机均用 85 mm、f/5.6，但日光 ISO 3200 的快门分别为 1/1250 s 和 1/1300 s，暖光 ISO 100 为 3 s 和 3.2 s。按 EXIF 快门比校正后，前一组的 ISO 与色块双重留出误差从 9.86% 降到 5.64%，后一组却从 2.27% 升到 9.07%。**新机型遇到曝光不一致，优先锁定照明和曝光重拍。** 无法重拍时保留两种计算结果，避免把快门、镜头透光或照明波动都归因于传感器。
+
+### 2 · 对齐色块，比较映射方法
+
+1. 在两机各自的可见 RAW 上按 Bayer 位置扣黑电平。每个 4 × 4 区域按位置求均值，合并两个绿色位置，再除以 16384，得到本批 14 位样片的线性 RGB。采样前不套用 WB、色彩矩阵或伽马。
+2. 两机取景有偏移，局部物体也有移动。以日光 ISO 100 的 NEF 为基准，先做全图透视配准，再分别对色卡和四处打印人像做局部仿射配准。只把采样框映射到各张图，在 24 个色块内部取均值。另取 12 个打印人像区域，仅用于检查色卡以外的表现。
+3. 按相同色号组成两张 `24 × 3` 表，源为 `X`，目标为 `Y`。用加权最小二乘拟合行向量映射 `X @ M ≈ Y`。每行两边同乘 `1 / max(‖Yᵢ‖₂, 0.025)`，兼顾暗色块并限制近黑噪声的权重。这里的 0.025 对应上一步的归一化尺度。
+
+以色块相对 RGB 误差 `‖预测值 − 实拍值‖₂ / ‖实拍值‖₂` 的中位数比较。ISO 100 按快门比对齐后，同光源的 3 × 3 矩阵优于逐通道缩放，换用另一光源的矩阵时误差明显上升，因此分别保留日光和暖光锚点。
+
+| ISO 100 测试光源 | 同光源逐通道缩放 | 同光源 3 × 3 拟合 | 套用另一光源的 3 × 3 矩阵 |
+| --- | ---: | ---: | ---: |
+| 日光 | 0.592% | 0.371% | 14.537% |
+| 暖光 | 0.994% | 0.674% | 18.024% |
+
+### 3 · 留出整档 ISO，分别验收写入、RAW 响应和成片
+
+**双重留出用于比较模型。** 每次去掉一整档 ISO。预测某个色块时，再从相邻训练档中去掉同一色号，避免同一色块的相邻像素同时参与拟合和验收。以 ISO 800 为例，逐通道缩放的日光、暖光相对 RGB 误差中位数分别为 1.010%、1.084%，换用 3 × 3 矩阵后为 0.735%、1.001%。
+
+**制作实验文件时只留出整档 ISO 800。** 分别用同光源 ISO 400 和 1600 的完整色卡拟合矩阵。ISO 800 恰在两档的 log₂ ISO 中点，两个矩阵各占一半。两张实验 RW2 的验收结果如下。
+
+| 检查 | 日光 ISO 800 | 暖光 ISO 800 |
+| --- | ---: | ---: |
+| LibRaw 和 Adobe DNG Converter 各自回读，与写入数组不符的采样数 | 0 / 24,080,064 | 0 / 24,080,064 |
+| 从写出的 RW2 重新采样，与原生 RW2 比较，24 色块相对 RGB 误差中位数 | 0.775% | 0.947% |
+| LUMIX Lab 同设置、标准格调导出 sRGB JPEG，24 色块 ΔE₀₀ 中位数 | 0.412 | 0.426 |
+
+实验 RW2 的感光像素全部来自 NEF，但沿用了对应 S5M2 的 WB、镜头等元数据和旧预览。因此要进入 RAW 编辑，分别显影转换片和原生片，再比较四张导出图。回读零差异只验证编码，表中的 ΔE₀₀ 也只覆盖当时的实验文件。打印人像不能替代真实肤色验证，混合光、新光谱、细节和噪声仍需另拍检查。
+
+### 4 · 固化直配，让日常转换只依赖源片和内置资产
+
+- **离线拟合。** [`build_profiles()`](../converter/prepare_assets.py) 使用两组光源全部八档的实测色块均值，不另按 EXIF 快门比修正。保存 `M[1,1]` 为 `measured_green_gain`，将矩阵除以它。用 #19–22 的灰阶取 `G/R`、`G/B` 中位数，源端 G 归一到 1，目标端 G 取 256。每档绑定模板 ID 和供体摘要。当前 [`profiles.json`](../converter/assets/profiles.json) 版本为 2.0.0，**ISO 800 已参与拟合**。
+- **运行时转换。** [自动模式](../converter/raw_converter/mappers/dual_illuminant_matrix.py) 先按 log₂ ISO 插值，再把源片拍摄 WB 投影到对数白平衡空间的日光与暖光连线上，混合两组矩阵。用同一矩阵映射源 WB 的倒数，取倒数并归一化得到目标 WB。全幅按 1:1 居中裁到 6000 × 4000，写入 6008 × 4008 外壳，从转换像素重建预览。可选的[机身匹配](camera-match.md)另行补偿曝光和 WB。
+- **当前回归。** 按 SOP D 分别将两张 ISO 800 NEF 转换到不同的临时目录，省略 `--strategy pcs_matrix`。把策略断言 `audit['strategy'] == 'pcs_matrix'` 换成 `audit['strategy'] == 'dual_illuminant_matrix' and audit['pair_tier'] == 'direct_pair'`，其余检查不变。两张样片的 `template_id` 应分别为 `daylight_800` 和 `lowlight_800`。要评估新场景，另拍未参与拟合的成对原片。
+
+### 复核内置矩阵
+
+完整 Git 历史中的 `9345b95` 保留了 `work/mapping/` 下的测量数据、`cross_validation.json`、`candidate_verification.json` 和 `docs/archive/mapping-progress-2026-10-16-to-20.md` 的 LUMIX Lab 记录。以下命令从已测色块重建 16 个锚点，临时文件自动清理。直接运行 `prepare_assets.py` 会改写内置配置。
+
+```sh
+PYTHONPATH=converter .venv/bin/python - <<'PY'
+import json, subprocess, tempfile
+from pathlib import Path
+import numpy as np
+import prepare_assets
+
+with tempfile.TemporaryDirectory() as tmp:
+    prepare_assets.MAPPING = Path(tmp)
+    for name in ("inventory.json", "patch_samples.json"):
+        data = subprocess.check_output(["git", "show", f"9345b95:work/mapping/{name}"])
+        (Path(tmp) / name).write_bytes(data)
+    rebuilt = prepare_assets.build_profiles()
+
+saved = json.loads(Path("converter/assets/profiles.json").read_text())
+for scene, entries in rebuilt["scenes"].items():
+    for iso, entry in entries.items():
+        ref = saved["scenes"][scene][iso]
+        for key in ("matrix", "measured_green_gain", "source_wb", "target_wb"):
+            np.testing.assert_allclose(entry[key], ref[key], atol=1e-10)
+        assert entry["template_source_sha256"] == ref["template_source_sha256"]
+print("Verified", sum(map(len, rebuilt["scenes"].values())), "anchors")
+PY
+```
