@@ -34,8 +34,9 @@ small,.secondary,.quiet,.preview-info,label small {font-size:12px;color:var(--su
 .row,.actions,.section-title,.workspace-bar,.tools,.output-row,.hud,.preview-info,.segments,.filterbar,.overlay-tools,dialog header {display:flex;align-items:center;gap:6px}
 .spacer {flex:1}
 .workspace-bar {height:49px;flex:none;padding:0 14px;gap:10px;background:var(--metal);box-shadow:var(--shine);border-bottom:1px solid var(--edge);z-index:1}
-.brand {display:flex;align-items:center;gap:8px;font-size:17px;font-weight:660;line-height:1;letter-spacing:-.04em}
-.brand img {width:24px}
+.brand {display:flex;align-items:center;flex:none;gap:6px;font-size:26px}
+.brand img {width:1em}
+.brand img:last-child {width:2.35em;filter:drop-shadow(0 1px 1px #0008)}
 .segments {background:var(--well);padding:2px;border:1px solid var(--edge);border-radius:6px;gap:1px}
 .segments button {border:1px solid transparent;box-shadow:none;background:transparent;color:var(--sub);font-size:12px}
 .segments button[aria-pressed=true] {background:#333536;color:var(--text);box-shadow:var(--shine);border-color:#454747}
@@ -211,8 +212,8 @@ dd {margin:0;overflow-wrap:anywhere;font-size:12px}
 #context button {display:flex;width:100%;justify-content:flex-start;border:none;background:transparent;box-shadow:none}
 #toast {bottom:18px;left:18px;max-width:min(580px,90vw);padding:9px 14px;overflow-wrap:anywhere}
 @media(max-width:1120px){.workspace-bar{gap:9px;padding-inline:9px}.tools button{padding-inline:5px}.preview-info{font-size:0;gap:0}.scope,.inspector-scroll>section,#advanced,#export-console{padding-inline:13px}}
-@media(max-width:904px){#inspector{width:31%;min-width:270px}.brand{font-size:15px}.tools button{font-size:11px}.view-switch button{padding-inline:5px}.hud{gap:0}.hud button{padding-inline:4px}}
-@media(max-width:720px){.workspace{display:grid;grid-template-rows:minmax(210px,52%) minmax(0,1fr)}#inspector{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,36%);grid-template-rows:auto minmax(0,1fr);border-left:0}.scope{grid-column:1/-1}.scope .actions{margin-top:3px}.inspector-scroll{grid-row:2}#export-console{grid-row:2;overflow:auto;border-left:1px solid var(--edge)}.workspace-bar{gap:5px}.tools button{font-size:0;gap:0;padding:4px}.identity-wrap{min-width:12px}.stage-center .camera{width:45px;height:32px;margin-bottom:6px}.stage-center h1{margin-bottom:12px}.stage-center p{margin:4px 0 10px}.readiness{margin-top:7px}#filmstrip{height:95px}#frames{height:67px}.frame,.frame .gate{width:78px}.frame .gate{height:48px}.hud{bottom:6px}.brand img{width:17px}.library-item{flex-wrap:wrap}.library-item .name{min-width:52%}.overlay header{flex-wrap:wrap}.overlay header h1{min-width:45%}}
+@media(max-width:904px){#inspector{width:31%;min-width:270px}.brand{font-size:23px}.tools button{font-size:11px}.view-switch button{padding-inline:5px}.hud{gap:0}.hud button{padding-inline:4px}}
+@media(max-width:720px){.workspace{display:grid;grid-template-rows:minmax(210px,52%) minmax(0,1fr)}#inspector{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,36%);grid-template-rows:auto minmax(0,1fr);border-left:0}.scope{grid-column:1/-1}.scope .actions{margin-top:3px}.inspector-scroll{grid-row:2}#export-console{grid-row:2;overflow:auto;border-left:1px solid var(--edge)}.workspace-bar{gap:5px}.tools button{font-size:0;gap:0;padding:4px}.identity-wrap{min-width:12px}.stage-center .camera{width:45px;height:32px;margin-bottom:6px}.stage-center h1{margin-bottom:12px}.stage-center p{margin:4px 0 10px}.readiness{margin-top:7px}#filmstrip{height:95px}#frames{height:67px}.frame,.frame .gate{width:78px}.frame .gate{height:48px}.hud{bottom:6px}.brand{font-size:21px}.library-item{flex-wrap:wrap}.library-item .name{min-width:52%}.overlay header{flex-wrap:wrap}.overlay header h1{min-width:45%}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:0s!important}.export-result-dialog{transition:none}}
 .gate.decoding::before {content:"";position:absolute;top:50%;left:38%;width:24%;height:2px;background:linear-gradient(to right,#303030,#717171,#303030);background-size:200% 100%;animation:decode 1.3s linear infinite}
 @media(prefers-reduced-motion:reduce){.gate.decoding::before{animation:none}}
@@ -255,8 +256,7 @@ dd {margin:0;overflow-wrap:anywhere;font-size:12px}
   #exif {max-height:90vh}
 }
 @media(max-width:450px){
-  .brand {font-size:14px;gap:4px}
-  .brand img {width:22px}
+  .brand {gap:4px}
   .view-switch button {gap:3px}
   .scope {align-items:flex-start;flex-direction:column;padding-block:5px}
   .scope h2 {max-width:100%}

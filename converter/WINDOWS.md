@@ -4,7 +4,7 @@
 
 ## 安装与使用
 
-1. [下载 Windows x64 便携版](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip)，完整解压到本地磁盘，保留 `Lumet.exe` 旁边的 `_internal` 文件夹。双击 `Lumet.exe` 启动。程序未做代码签名。
+1. [下载 Windows x64 便携版](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-Windows-x64.zip)，完整解压到本地磁盘，保留 `Lumet.exe` 旁边的 `_internal` 文件夹。双击 `Lumet.exe` 启动。程序未做代码签名。
 2. 电脑需要支持 WebGL2 的图形驱动、.NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。若缺少 WebView2，可从微软页面安装 Evergreen x64。Python、ExifTool、Perl、RAW 编码器和显影组件已随包提供。照片在本机处理。
 3. 用 `Ctrl+O` 导入 Nikon Zf NEF 或 Panasonic DC-S5M2 RW2，也可从文件资源管理器拖入照片或文件夹。按 `Ctrl+L` 打开 LUT 库，可叠加两层 33³ 的 `.cube`。按 `Ctrl+Z` 撤销，`Ctrl+Shift+Z` 重做，按住 `Alt` 测光。
 4. 选择本地 NTFS 输出目录，用 `Ctrl+Enter` 导出。支持仅 JPG、RW2 + JPG、仅 RW2。原生 RW2 跳过转换。为避免覆盖已有文件，输出需要硬链接，FAT32 和 exFAT 不适用。

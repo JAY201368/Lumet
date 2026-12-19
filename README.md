@@ -3,8 +3,8 @@
   <h1>Lumet</h1>
   <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT</p>
   <p>
-    <a href="https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-macOS-arm64.zip"><strong>下载 macOS 版</strong></a> ·
-    <a href="https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip"><strong>下载 Windows 版</strong></a> ·
+    <a href="https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-macOS-arm64.zip"><strong>下载 macOS 版</strong></a> ·
+    <a href="https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-Windows-x64.zip"><strong>下载 Windows 版</strong></a> ·
     <a href="https://jay201368.github.io/Lumet/">展示页</a> ·
     <a href="https://github.com/JAY201368/Lumet/releases">Releases</a> ·
     <a href="docs/guide.md">使用与构建指南</a> ·
@@ -15,6 +15,8 @@
 Lumet 是一款适用于 macOS 和 Windows x64 的离线修图与 RAW 转换工具。它可以把其他品牌相机拍的 RAW 转换成松下风格色彩，让你直接套用松下照片格调和各种 `.cube` LUT，也可以把照片转成松下兼容的 RW2 文件，直接导入手机端 LUMIX Lab 继续调色。
 
 除了跨品牌转换，Lumet 也直接支持处理松下相机原生拍出的 RW2 照片。目前内置支持 **Nikon Zf（NEF）** 与 **Panasonic DC-S5M2（RW2）**，软件架构也支持继续扩展更多相机型号。
+
+**[2.1.2 更新](https://github.com/JAY201368/Lumet/releases/tag/v2.1.2)** · 新图标用蓝调时刻的富士山和河口湖罗森展现调色前后的差异。工作台新增暗房亮灯启动动画。批量导出遇到同名文件时，每批只需选择一次自动编号或跳过。
 
 ![Lumet Studio 单图调色界面，使用自然格调和 Ektar100 Plady 调整 Nikon Zf 照片](docs/assets/studio-grading.webp)
 
@@ -56,7 +58,7 @@ Lumet 会在处理 RAW 原始数据的阶段，先把画面色彩校准到松下
 
 适用于 Windows 10 / 11 x64（Intel 或 AMD），需要 WebView2 和 WebGL2。完整解压 ZIP，保留同目录的 `_internal` 文件夹，双击 `Lumet.exe` 即可启动。建议输出至本地 NTFS 磁盘。
 
-[下载 Lumet 2.1.1（Windows x64）](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip) · [Windows 使用与构建说明](converter/WINDOWS.md)
+[下载 Lumet 2.1.2（Windows x64）](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-Windows-x64.zip) · [Windows 使用与构建说明](converter/WINDOWS.md)
 
 ### macOS
 
@@ -64,7 +66,7 @@ Lumet 会在处理 RAW 原始数据的阶段，先把画面色彩校准到松下
 - **安装步骤：** 下载下方压缩包并解压，将 `Lumet.app` 拖进「应用程序」文件夹即可使用。应用已内置所有运行组件，不需要自己装依赖。
 - **首次打开提示：** 应用目前使用临时签名，尚未经过 Apple 公证。如果首次打开时被 macOS 拦截，前往「系统设置 → 隐私与安全性」点击「仍要打开」即可（参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)）。
 
-[下载 Lumet 2.1.1（macOS）](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-macOS-arm64.zip) · [版本说明与校验信息](https://github.com/JAY201368/Lumet/releases/tag/v2.1.1)
+[下载 Lumet 2.1.2（macOS）](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-macOS-arm64.zip) · [版本说明与校验信息](https://github.com/JAY201368/Lumet/releases/tag/v2.1.2)
 
 ## 当前支持的相机与原片安全
 

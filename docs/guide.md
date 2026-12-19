@@ -1,10 +1,10 @@
 # Lumet Studio 使用与构建
 
-Lumet Studio 2.1.1 是一款适用于 macOS Apple Silicon 与 Windows x64 的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。松下定制 LUT 依赖松下原生色彩科学与对应照片格调的响应，直接套用到其他品牌显影的 RAW 或机内 JPG 会明显偏离预期。Lumet 先将源相机的线性 RAW 校准为目标松下 RAW，再按目标机型的照片格调显影并套用 LUT。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
+Lumet Studio 2.1.2 是一款适用于 macOS Apple Silicon 与 Windows x64 的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。松下定制 LUT 依赖松下原生色彩科学与对应照片格调的响应，直接套用到其他品牌显影的 RAW 或机内 JPG 会明显偏离预期。Lumet 先将源相机的线性 RAW 校准为目标松下 RAW，再按目标机型的照片格调显影并套用 LUT。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
 
-**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。Mac 安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 macOS 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-macOS-arm64.zip)
+**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。Mac 安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 macOS 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-macOS-arm64.zip)
 
-[下载 Windows 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.1/Lumet-2.1.1-Windows-x64.zip)，完整解压后双击 `Lumet.exe`。安装与构建步骤见 [Windows 版指南](https://github.com/JAY201368/Lumet/blob/main/converter/WINDOWS.md)。下文中的 `⌘` 和 `⌥` 在 Windows 上分别对应 `Ctrl` 和 `Alt`，可从文件资源管理器拖入照片。设置和 LUT 库保存在 `%LOCALAPPDATA%\Lumet`。
+[下载 Windows 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-Windows-x64.zip)，完整解压后双击 `Lumet.exe`。安装与构建步骤见 [Windows 版指南](https://github.com/JAY201368/Lumet/blob/main/converter/WINDOWS.md)。下文中的 `⌘` 和 `⌥` 在 Windows 上分别对应 `Ctrl` 和 `Alt`，可从文件资源管理器拖入照片。设置和 LUT 库保存在 `%LOCALAPPDATA%\Lumet`。
 
 ## 导入、检片与对比
 

@@ -1,15 +1,10 @@
 # Lumet identity
 
-The Lumet mark is a folded path of light forming an L. A cool leading plane suggests sensor data; the warm diamond is the light captured and shaped in the photographic workbench. The simple, open geometry remains recognizable at small sizes.
+The silver-edged photo in `converter/web/lumet-mark.svg` shows Mount Fuji above the Kawaguchiko Lawson storefront before and after color grading. The angled glass filter reveals a deep blue twilight sky, cool snow and warmly lit shop windows. The muted left side represents the starting image. The hand-drawn script in `converter/web/lumet-wordmark.svg` keeps the Studio lettering consistent offline across platforms.
 
-The mark uses sea glass `#6bd8ce`, warm ivory `#f4f0df`, and amber `#ffb879`. The desktop icon places it on a subtly shaded deep slate rounded square with transparent outer corners. The standalone SVG uses the same geometry and colors on a transparent background for the Studio header and browser favicon.
-
-From the repository root, regenerate the master and SVG, package macOS and Windows icons, and update the documentation copy:
+Edit the SVG directly. From the repository root, render the master and documentation copy, then package the macOS and Windows icons with Pillow and resvg-py.
 
 ```sh
-python3 converter/assets/generate_logo.py
-python3 converter/build_icons.py
-cp converter/assets/icon.png docs/assets/icon.png
+uv run --with pillow --with resvg-py converter/assets/generate_logo.py
+uv run --with pillow converter/build_icons.py
 ```
-
-Both Python commands require Pillow. Outputs are `converter/assets/icon.png`, `icon.icns`, `icon.ico`, `converter/web/lumet-mark.svg`, and the byte-identical `docs/assets/icon.png`.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 221 76">
+  <defs>
+    <linearGradient id="pearl" gradientUnits="userSpaceOnUse" x2="0" y2="70">
+      <stop stop-color="#fffefa"/><stop offset=".42" stop-color="#fff9ed"/>
+      <stop offset=".78" stop-color="#e8dfcf"/><stop offset="1" stop-color="#fffdf5"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#pearl)" fill-rule="evenodd">
+    <path d="M18 59C31 48 29 6 55 6C72 6 63 32 43 36C40 46 34 55 25 60C37 62 47 70 59 60L61 63C48 80 29 69 18 65C2 75 -4 56 18 59ZM44 32C59 27 64 9 56 10C50 11 47 22 44 32ZM14 63C7 62 7 67 14 63Z"/>
+    <path d="M53 36Q60 27 69 28C78 29 57 57 65 57C72 57 83 37 86 29L96 28L86 54Q84 63 97 48L100 50C87 68 71 66 77 52C63 70 49 65 56 48L62 35Q64 31 55 39Z"/>
+    <path d="M94 39Q107 23 114 30Q116 33 112 41C123 25 139 23 132 41C146 22 159 25 153 40L147 54Q144 64 160 47L162 50C148 70 131 66 139 48L144 36C147 28 131 40 124 62H114L124 36C126 28 110 41 103 62H93L104 35Q105 31 96 42Z"/>
+    <path d="M165 50C161 65 180 58 191 43L194 46C179 69 148 70 157 46C165 24 192 22 185 38Q181 47 165 50ZM166 46C177 44 185 30 179 32Q172 33 166 46Z"/>
+    <path d="M188 32L190 28H196L202 14L212 12L205 28H218L216 32H203L194 54C191 64 206 55 214 46L217 49C200 69 177 68 186 49L194 32Z"/>
+  </g>
+</svg>

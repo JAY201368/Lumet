@@ -1,5 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path fill="#6bd8ce" d="M20 27 L36 18 L36 66 L20 76 Z"/>
-  <path fill="#f4f0df" d="M36 18 L45 23 L45 63 L79 63 L70 80 L20 80 L20 76 L36 66 Z"/>
-  <path fill="#ffb879" d="M69 20 L81 32 L69 44 L57 32 Z"/>
+  <defs>
+    <linearGradient id="rim" x2=".35" y2="1">
+      <stop stop-color="#fffdf5"/><stop offset=".47" stop-color="#dddcd9"/>
+      <stop offset=".6" stop-color="#f9f6ee"/><stop offset="1" stop-color="#aca79e"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#071958"/><stop offset=".42" stop-color="#215bc5"/>
+      <stop offset=".82" stop-color="#77baff"/><stop offset="1" stop-color="#c0dafa"/>
+    </linearGradient>
+    <linearGradient id="fuji" x2=".2" y2="1">
+      <stop stop-color="#254e96"/><stop offset="1" stop-color="#081837"/>
+    </linearGradient>
+    <linearGradient id="windows" x2="0" y2="1">
+      <stop stop-color="#ffb649"/><stop offset=".24" stop-color="#fffbd7"/>
+      <stop offset="1" stop-color="#ffa14f"/>
+    </linearGradient>
+    <filter id="muted" color-interpolation-filters="sRGB">
+      <feColorMatrix type="saturate" values=".08"/>
+    </filter>
+    <linearGradient id="reflection" x2=".35" y2="1">
+      <stop stop-color="#fff" stop-opacity=".22"/><stop offset=".52" stop-color="#fff" stop-opacity=".04"/>
+      <stop offset=".53" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".1" y2="1">
+      <stop stop-color="#fff5be"/><stop offset=".4" stop-color="#db8b46"/>
+      <stop offset=".7" stop-color="#ffeab0"/><stop offset="1" stop-color="#9b5126"/>
+    </linearGradient>
+    <clipPath id="print"><rect x="9" y="15" width="82" height="68" rx="5"/></clipPath>
+    <clipPath id="filter"><path d="M40 5H98V94H31Z"/></clipPath>
+    <g id="kawaguchiko">
+      <rect x="9" y="15" width="82" height="40" fill="url(#sky)"/>
+      <!-- Fuji's broad flanks, summit crater and snow gullies -->
+      <path fill="url(#fuji)" d="M5 51Q34 41 50 24L54 23 57 24 63 23Q76 39 97 48V57H5Z"/>
+      <path fill="#416ab1" d="M57 25 73 42 67 39 77 51 61 40 63 44Z"/>
+      <path fill="#e3f3ff" d="M30 40Q43 32 50 24L54 23 57 24 63 23Q69 31 79 39L68 34 71 39 59 30 62 37 56 33 52 42 53 32 45 39 48 33 38 40 42 34Z"/>
+      <path fill="#91bcff" d="M57 24 63 23Q69 31 79 39L68 34 71 39 59 30 62 37 56 33Z"/>
+      <path fill="#080f26" d="M8 47 16 44 26 48 44 46 64 49 86 43 94 45V84H8Z"/>
+      <!-- Blue fascia, illuminated sign and shop windows -->
+      <path fill="#effaff" d="M9 49H91V64H9Z"/>
+      <path fill="#0371cf" d="M9 50H91V54H9ZM9 59H91V63H9Z"/>
+      <path fill="#0257a8" d="M46 50H86V63H46Z"/>
+      <g fill="none" stroke="#fff" stroke-width="1.55" stroke-linejoin="round">
+        <path d="M49 53V60H52.5M54 60 56 53H56.6L58.5 60M55 58H58M60 53 61 60 63 55 64.5 60 66 53M72 53.7Q68 52 68 55Q68 56 70 56.5T72 58.5Q72 61 68 59.5M76 53.5Q74 53.5 74 56.5T76 59.5 78 56.5 76 53.5ZM80 60V53.5L84 59.5V53"/>
+      </g>
+      <path fill="url(#windows)" d="M11 66H89V81H11Z"/>
+      <path fill="#aa4939" opacity=".6" d="M12 74H22V81H12ZM31 70H39V79H31ZM68 75H88V78H68Z"/>
+      <path stroke="#142842" stroke-width="2" d="M24 66V81M41 66V81M50 66V81M62 66V81M76 66V81M9 80H91"/>
+      <path stroke="#fff5dc" d="M12 68H22M27 68H38M65 68H74M78 68H87"/>
+    </g>
+  </defs>
+  <!-- A photographic print with a recessed image area. -->
+  <rect x="3" y="11" width="94" height="82" rx="11" fill="#6a6560"/>
+  <rect x="3" y="9" width="94" height="81" rx="11" fill="url(#rim)"/>
+  <rect x="8" y="14" width="84" height="70" rx="6" fill="#49444b"/>
+  <g clip-path="url(#print)" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#kawaguchiko" filter="url(#muted)"/>
+    <path d="M9 15H91V83H9Z" fill="#49658a" opacity=".22"/>
+    <use xlink:href="#kawaguchiko" clip-path="url(#filter)"/>
+  </g>
+  <!-- Raised optical glass, with a bright edge and a narrow contact shadow. -->
+  <path d="M40 9 32 90" stroke="#1e1527" stroke-opacity=".38" stroke-width="6"/>
+  <path d="M40 7H86Q98 7 98 19V79Q98 91 86 91H31.5Z" fill="url(#reflection)" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M42 10H76L38 52Z" fill="#fff" opacity=".1"/>
+  <path d="M95 21V79Q95 88 86 88H37" fill="none" stroke="#fff2c9" opacity=".7" stroke-width="1.5"/>
+  <path d="M33 89 41 8H86Q95 8 96 17" fill="none" stroke="#fff6db" stroke-width="2.5"/>
 </svg>
