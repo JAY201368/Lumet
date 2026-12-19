@@ -52,6 +52,19 @@ const guard = fn=>(...args)=>Promise.resolve().then(()=>fn(...args)).catch(err=>
 document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)));
 window.addEventListener('pywebviewready',()=>native=window.pywebview.api);
 
+function watchOpening() {
+    const input = new AbortController();
+    function finish() {
+        document.body.classList.remove('opening');
+        input.abort();
+    }
+    for (const type of ['pointerdown','keydown','dragenter'])
+        document.addEventListener(type,finish,{capture:true,signal:input.signal});
+    // Capture only the initial animations, before preview and progress indicators start.
+    Promise.allSettled(document.getAnimations().map(animation=>animation.finished)).then(finish);
+}
+watchOpening();
+
 const preview = new Preview(request,async(photo,base)=>{
     if (activeId===photo.id) {identity(base);updateSliders();}
     const query = new URLSearchParams({profile:photo.recipe.profile,target_model:base.cameraModel});
