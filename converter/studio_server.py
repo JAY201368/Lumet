@@ -6,6 +6,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 from pathlib import Path
 from subprocess import TimeoutExpired
 import queue as queues
@@ -416,6 +417,27 @@ class StudioSession:
         return RenderOptions(luts=tuple(layers), jpeg_quality=jpeg_quality, **{k: recipe[k] for k in
             ('photo_style', 'exposure_ev', 'wb_temp', 'wb_tint', 'sharpness', 'noise_reduction')})
 
+    def _export_conflicts(self, photos, out, mode):
+        reserved = set()
+        conflicts = {}
+        for i, photo in enumerate(photos):
+            stem = Path(photo['path']).stem
+            names = []
+            if mode != 'rw2_only':
+                names.append(stem + '.jpg')
+            if mode != 'jpg_only' and photo['requires_conversion']:
+                target = self.workflow.converter_registry.get_target(photo['recipe']['target_model'])
+                base = f'{stem}_{target.spec.short_name}'
+                names.extend([base + '.RW2', base + '.json'])
+            for name in names:
+                if name.casefold() in reserved or os.path.lexists(out / name):
+                    conflicts[i] = name
+                    break
+            else:
+                # Skipping a photo leaves all of its other names available.
+                reserved.update(name.casefold() for name in names)
+        return conflicts
+
     def start_export(self, payload):
         with self.lock:
             self._idle()
@@ -423,7 +445,10 @@ class StudioSession:
                 raise ValueError('Export queue is empty')
             if not isinstance(payload, dict) or payload.keys() - {'output_dir', 'output_mode', 'collision', 'jpeg_quality', 'photo_ids'}:
                 raise ValueError('Invalid export request')
-            patch = {k: v for k, v in payload.items() if k != 'photo_ids'}
+            patch = {k: v for k, v in payload.items() if k not in ('photo_ids', 'collision')}
+            collision = payload.get('collision')
+            if collision not in (None, 'rename', 'skip'):
+                raise ValueError('Unknown collision policy')
             validate_settings(patch)
             settings = {**self.store.get_settings(), **patch}
             photos = self._select(payload['photo_ids']) if 'photo_ids' in payload else self.queue
@@ -451,17 +476,22 @@ class StudioSession:
                 options = self.render_options(recipe, jpeg_quality=settings['jpeg_quality'], check_files=True)
                 jobs.append((photo['path'], recipe.get('source_camera'), target, recipe['profile'], options))
             out = Path(settings['output_dir']).expanduser().resolve()
+            conflicts = self._export_conflicts(photos, out, mode)
+            if conflicts and collision is None:
+                return dict(conflicts=dict(count=len(conflicts), example=next(iter(conflicts.values()))))
+            collision = collision or 'rename'
+            skipped = set(conflicts) if collision == 'skip' else set()
             out.mkdir(parents=True, exist_ok=True)
             self.stop_event.clear()
             lut_names = {lut['id']: lut['name'] for lut in self.store.list_luts()}
             self.batch_report = dict(batch_id=uuid4().hex, started_at=_timestamp(), output_dir=str(out),
-                                     output_mode=mode, collision=settings['collision'], status='running',
-                                     counts=dict(total=len(jobs), success=0, failed=0, stopped=0),
+                                     output_mode=mode, collision=collision, status='running',
+                                     counts=dict(total=len(jobs), success=0, failed=0, stopped=0, skipped=0),
                                      items=[_report_item(p, lut_names, registry.get(p['recipe']['target_model']).styles
                                                          if registry.has(p['recipe']['target_model']) else {})
                                             for p in photos])
             self.export_state = dict(running=True, stopping=False, progress=0., error=None, photo_id=None, stage=None)
-            self.worker = threading.Thread(target=self._run, args=(jobs, out, mode, settings['collision']),
+            self.worker = threading.Thread(target=self._run, args=(jobs, out, mode, skipped),
                                            name='studio-export', daemon=True)
             try:
                 self.worker.start()
@@ -473,9 +503,9 @@ class StudioSession:
             self._emit('export_started', self.export_status())
             return self.export_status()
 
-    def _run(self, jobs, out, mode, collision):
+    def _run(self, jobs, out, mode, skipped):
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix='studio-read') as reader:
-            self._process_jobs(jobs, out, mode, collision, reader)
+            self._process_jobs(jobs, out, mode, skipped, reader)
         with self.lock:
             report = self.batch_report
             outcome = 'stopped' if self.stop_event.is_set() else 'failed' if report['counts']['failed'] else 'completed'
@@ -483,7 +513,7 @@ class StudioSession:
             self.export_state.update(running=False, stopping=False, photo_id=None, stage=None)
             self._emit('export_finished', self.export_status())
 
-    def _process_jobs(self, jobs, out, mode, collision, reader):
+    def _process_jobs(self, jobs, out, mode, skipped, reader):
         pending = None
         report = self.batch_report
         counts = report['counts']
@@ -500,13 +530,19 @@ class StudioSession:
                         counts['stopped'] += 1
                         self._emit('photo_result', remaining)
                     break
+                if i in skipped:
+                    item.update(status='skipped', elapsed_seconds=0.)
+                    counts['skipped'] += 1
+                    self.export_state['progress'] = (i + 1) / len(jobs)
+                    self._emit('photo_result', item)
+                    continue
                 started = monotonic()
                 item['status'] = 'running'
                 self.export_state.update(photo_id=item['photo_id'], stage=None)
             def progress(stage):
                 nonlocal pending
                 if (stage in ('编码 RW2', '显影、格调与 LUT') and pending is None
-                        and i+1 < len(jobs) and not self.stop_event.is_set()):
+                        and i+1 < len(jobs) and i+1 not in skipped and not self.stop_event.is_set()):
                     path, camera, model, preset, _ = jobs[i+1]
                     pending = reader.submit(self.workflow.prepare_export, path, out, camera, model, preset, mode)
                 # convert() also sends 完成 before JPEG development starts.
@@ -519,7 +555,8 @@ class StudioSession:
             try:
                 result = self.workflow.process_file(Path(source), out, options, source_camera=source_camera,
                                                     target_model=target, profile=profile, progress=progress,
-                                                    output_mode=mode, collision=collision, prepared=prepared)
+                                                    output_mode=mode, prepared=prepared,
+                                                    collision='error' if report['collision'] == 'skip' else 'rename')
                 if mode != 'rw2_only' and self.export_state['stage'] == '保存 JPG':
                     progress('完成')
                 warnings = [*result.get('warnings', []), *(result.get('conversion') or {}).get('warnings', [])]

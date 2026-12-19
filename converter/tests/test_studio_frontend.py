@@ -58,6 +58,8 @@ class FrontendContract(unittest.TestCase):
                          'export-console', 'grid-view', 'advanced', 'empty-state', 'target-model'} <= ids)
         self.assertTrue(ids.isdisjoint({'style-model-badge', 'preset', 'preset-dialog', 'save-preset'}))
         self.assertNotIn('组合预设', ''.join(page.visible_text))
+        self.assertNotIn('collision', ids)
+        self.assertIn('collision-dialog', ids)
         self.assertNotIn('bundle-path', ids)
         self.assertNotIn('LUMIX Lab 资源', ''.join(page.visible_text))
         self.assertNotRegex(''.join(page.visible_text), r'[📷📸🎞✨⭐★←➕]|(?<!\d)×|×(?!\d)|Lorem ipsum|TODO')

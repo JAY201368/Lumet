@@ -80,7 +80,7 @@
         <div class="wb-header"><output id="wb-kelvin" aria-label="物理色温"></output><div class="actions"><button id="wb-picker" data-icon="pipette" aria-pressed="false">吸管</button><button id="wb-toggle" data-icon="meter" aria-expanded="false" aria-controls="wb-pad">靶盘</button></div></div>
         <div id="wb-pad" hidden><button id="wb-field" aria-label="白平衡靶盘，左右调色温，上下调色调，双击复位"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0v100M0 50h100"/><line id="wb-vector" x1="50" y1="50" x2="50" y2="50"/></svg><i id="wb-puck"></i><span class="cold">冷</span><span class="warm">暖</span><span class="green">绿</span><span class="magenta">洋红</span></button></div>
         <div id="adjustments"></div></section>
-      <details id="advanced"><summary><strong data-icon="sliders">高级显影与校准</strong><span id="advanced-summary"></span></summary><div class="advanced-body"><div id="conversion-profile"><label>跨机型颜色校准</label><div class="segments stretch" id="profiles"></div></div><div id="detail-sliders"></div><label>同名文件</label><div id="collision" class="segments stretch"></div></div></details>
+      <details id="advanced"><summary><strong data-icon="sliders">高级显影与校准</strong><span id="advanced-summary"></span></summary><div class="advanced-body"><div id="conversion-profile"><label>跨机型颜色校准</label><div class="segments stretch" id="profiles"></div></div><div id="detail-sliders"></div></div></details>
     </div>
     <footer id="export-console"><div id="modes" class="segments stretch"></div><div class="output-row"><span class="secondary">输出目录</span><span id="output-path" class="path"></span><button data-pick="output_dir" data-icon="folder" title="选择输出目录" aria-label="选择输出目录"></button><button id="open-output" data-icon="external" title="打开输出目录" aria-label="打开输出目录"></button></div>
     <div id="export-progress" hidden><div class="row"><span id="progress-label"></span><output id="percent"></output></div><progress max="1" value="0"></progress><button class="danger" id="stop">停止</button></div><button id="export" class="primary" data-icon="export" disabled><span>开始导出（0 张）</span></button></footer>
@@ -96,6 +96,13 @@
 </dialog>
 <dialog id="photo-import-dialog" class="small-dialog" aria-labelledby="photo-import-title"><h2 id="photo-import-title">部分照片未能导入</h2><p id="photo-import-summary" class="dialog-summary"></p><ul id="photo-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
 <dialog id="lut-import-dialog" class="small-dialog" aria-labelledby="lut-import-title"><h2 id="lut-import-title">部分 LUT 未能导入</h2><p id="lut-import-summary" class="dialog-summary"></p><ul id="lut-import-errors" class="dialog-list"></ul><div class="actions"><button type="button" class="primary" data-back autofocus>知道了</button></div></dialog>
+<dialog id="collision-dialog" class="small-dialog" aria-labelledby="collision-title" aria-describedby="collision-summary">
+  <form method="dialog">
+    <h2 id="collision-title">发现同名文件</h2>
+    <p id="collision-summary" class="dialog-summary"></p>
+    <div class="actions"><button value="cancel">取消</button><div class="spacer"></div><button value="skip">跳过</button><button value="rename" class="primary" autofocus>自动编号</button></div>
+  </form>
+</dialog>
 <dialog id="batch-report-overlay" class="small-dialog export-result-dialog" aria-labelledby="report-heading"><h2 id="report-heading">导出完成</h2><p id="report-summary" class="dialog-summary"></p><div id="report-list" class="overlay-list export-failed-list" hidden></div><div class="actions"><button type="button" id="report-directory" data-icon="folder">打开输出目录</button><div class="spacer"></div><button type="button" class="primary" data-back autofocus>确定</button></div></dialog>
 <dialog id="path-dialog" aria-labelledby="path-title" class="small-dialog"><form><h2 id="path-title"></h2><label for="paths" id="path-label">本机路径，每行一项</label><textarea id="paths" rows="4" required spellcheck="false" autofocus></textarea><div class="actions"><button type="button" data-back>取消</button><button class="primary">确定</button></div></form></dialog>
 <dialog id="exif" aria-label="EXIF 与拍摄信息" class="small-dialog"><header><h2>EXIF &amp; 拍摄信息</h2><button data-back data-icon="close" aria-label="关闭"></button></header><dl></dl></dialog>

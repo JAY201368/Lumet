@@ -196,6 +196,7 @@ dd {margin:0;overflow-wrap:anywhere;font-size:12px}
 .small-dialog label {display:block;color:var(--sub);margin:12px 0 5px}
 .small-dialog input,.small-dialog textarea {width:100%}
 .small-dialog .actions {margin-top:13px;justify-content:flex-end}
+#collision-summary {overflow-wrap:anywhere}
 .dialog-summary {color:var(--sub);margin:8px 0 0}
 .dialog-list {max-height:220px;overflow:auto;overflow-wrap:anywhere;margin:10px 0 0;padding:8px 12px 8px 28px;border:1px solid var(--edge);border-radius:6px;color:var(--sub)}
 .dialog-list li+li {margin-top:5px}

@@ -128,7 +128,7 @@ def validate_recipe(patch, *, converter_registry=None, developer_registry=None):
 
 def default_settings():
     return dict(output_dir=str(Path.home() / 'Pictures/Lumet'), output_mode='jpg_only',
-                collision='rename', jpeg_quality=95, lumix_bundle='', default_target_model='')
+                jpeg_quality=95, lumix_bundle='', default_target_model='')
 
 
 def validate_settings(patch):
@@ -143,8 +143,6 @@ def validate_settings(patch):
             raise ValueError('lumix_bundle must be a string')
         elif key == 'output_mode' and value not in ('jpg_only', 'rw2_only', 'rw2_and_jpg'):
             raise ValueError('Unknown output mode')
-        elif key == 'collision' and value not in ('error', 'rename'):
-            raise ValueError('Unknown collision policy')
         elif key == 'jpeg_quality' and (type(value) is not int or not 1 <= value <= 100):
             raise ValueError('JPEG quality must be within 1–100')
 
@@ -398,6 +396,7 @@ class StudioStore:
     def get_settings(self):
         with self._lock:
             settings = {**default_settings(), **self._load('settings')}
+            settings.pop('collision', None)  # Legacy preference, now decided per export.
             if settings.get('output_dir') == str(Path.home() / 'Pictures/Zf2Lumix'):
                 settings['output_dir'] = default_settings()['output_dir']
                 self._save('settings', settings)

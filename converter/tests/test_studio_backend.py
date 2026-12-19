@@ -498,10 +498,12 @@ class StoreTests(TempCase):
             with self.assertRaises(ValueError):
                 self.store.update_settings(patch_data)
         self.assertEqual(old, self.store.get_settings())
+        self.store._save('settings', {**old, 'collision': 'error'})
+        self.assertNotIn('collision', self.store.get_settings())
         with ThreadPoolExecutor(3) as pool:
-            list(pool.map(self.store.update_settings, [{'collision': 'error'}, {'jpeg_quality': 80}, {'output_mode': 'rw2_only'}]))
+            list(pool.map(self.store.update_settings, [{'output_dir': str(self.root)}, {'jpeg_quality': 80}, {'output_mode': 'rw2_only'}]))
         reopened = StudioStore(self.store.root)
-        self.assertEqual(reopened.get_settings(), {**old, 'collision': 'error', 'jpeg_quality': 80, 'output_mode': 'rw2_only'})
+        self.assertEqual(reopened.get_settings(), {**old, 'output_dir': str(self.root), 'jpeg_quality': 80, 'output_mode': 'rw2_only'})
         self.assertEqual(reopened.list_presets(), [preset])
         self.assertTrue(reopened.delete_preset(preset['id']))
         self.assertEqual(self.store.list_presets(), [])
@@ -946,6 +948,56 @@ class ServerTests(TempCase):
                 headers, _ = self.call('GET', '/api/style/standard/pack?iso=50')
                 self.assertEqual(headers['X-Tone-Enabled'], '1')
 
+    def test_export_conflict_waits_for_batch_choice_and_skip_is_not_failure(self):
+        self.session.import_paths(self.photos)
+        existing = self.root/'a.jpg'
+        existing.write_bytes(b'original')
+        request = dict(output_dir=str(self.root), output_mode='jpg_only')
+        self.process.return_value = dict(output='ok')
+        def start(**choice):
+            return self.call('POST', '/api/export/start', {**request, **choice})
+        with patch.object(self.session.preview, 'bundle_status',
+                          return_value={'available': True, 'styles': [{'id': 'standard'}]}):
+            prompt = start()
+            self.assertEqual(prompt, dict(conflicts=dict(count=1, example='a.jpg')))
+            self.assertFalse(self.session.export_status()['export_state']['running'])
+            self.process.assert_not_called()
+            start(collision='skip')
+            self.session.worker.join(5)
+            report = self.session.batch_report
+            self.assertEqual(report['counts'], dict(total=2, success=1, failed=0, stopped=0, skipped=1))
+            self.process.assert_called_once()
+            self.assertEqual(self.process.call_args.args[0], self.photos[1])
+            self.assertEqual(start(), prompt)
+            start(collision='rename')
+            self.session.worker.join(5)
+            self.assertEqual(self.process.call_count, 3)
+            self.assertEqual(self.process.call_args.kwargs['collision'], 'rename')
+            self.assertEqual(existing.read_bytes(), b'original')
+
+    def test_rw2_sidecar_and_combined_export_skip_entire_photo(self):
+        self.session.import_paths(self.photos[:1])
+        (self.root/'a_S5M2.json').touch()
+        with patch.object(self.session.preview, 'bundle_status',
+                          return_value={'available': True, 'styles': [{'id': 'standard'}]}):
+            for mode in ('rw2_only', 'rw2_and_jpg'):
+                request = dict(output_dir=str(self.root), output_mode=mode)
+                self.assertEqual(self.session.start_export(request)['conflicts']['example'], 'a_S5M2.json')
+                self.session.start_export(dict(request, collision='skip'))
+                self.session.worker.join(5)
+                self.assertEqual(self.session.batch_report['items'][0]['status'], 'skipped')
+                self.assertEqual(self.session.batch_report['outcome'], 'completed')
+                self.process.assert_not_called()
+
+    def test_same_batch_conflicts_only_reserve_generated_outputs(self):
+        photos = self.session.import_paths(self.photos)['added']
+        photos[1]['path'] = str(self.root/'other'/'a.RW2')
+        conflicts = self.session._export_conflicts
+        self.assertEqual(conflicts(photos, self.root, 'jpg_only'), {1: 'a.jpg'})
+        self.assertEqual(conflicts(photos, self.root, 'rw2_only'), {})
+        (self.root/'a_S5M2.RW2').touch()
+        self.assertEqual(conflicts(photos, self.root, 'rw2_and_jpg'), {0: 'a_S5M2.RW2'})
+
     def test_stop_after_current_photo_sse_and_reveal(self):
         ids = [p['id'] for p in self.session.import_paths(self.photos)['added']]
         self.session.update_recipes(ids, dict(wb_temp=27, exposure_ev=-1, sharpness=40))
@@ -1021,7 +1073,7 @@ class ServerTests(TempCase):
             self.session.start_export(dict(output_dir=str(self.root), photo_ids=ids))
             self.session.worker.join(5)
             report = self.session.export_status()['batch_report']
-            self.assertEqual(report['counts'], dict(total=2, failed=1, success=1, stopped=0))
+            self.assertEqual(report['counts'], dict(total=2, failed=1, success=1, stopped=0, skipped=0))
             self.assertEqual(report['items'][0]['error'], 'disk full')
             self.assertEqual(render.call_args.kwargs['profile'], 'lowlight')
             opts = render.call_args.args[2]

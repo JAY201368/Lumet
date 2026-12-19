@@ -15,7 +15,7 @@ const defaults = {profile:'auto',photo_style:'standard',lut1_id:null,lut1_enable
     lut2_id:null,lut2_enabled:true,lut2_strength:1,exposure_ev:0,wb_temp:0,wb_tint:0,sharpness:50,noise_reduction:50};
 const modes = {jpg_only:'仅 JPG',rw2_and_jpg:'RW2 + JPG',rw2_only:'仅 RW2'};
 const profiles = {auto:'自动',daylight:'日光',lowlight:'暖光'};
-const statuses = {pending:'待导出',running:'导出中',success:'成功',failed:'失败',stopped:'已停止'};
+const statuses = {pending:'待导出',running:'导出中',success:'成功',failed:'失败',stopped:'已停止',skipped:'已跳过'};
 const state = {capabilities:null,queue:[],luts:[],export_state:{},batch_report:null,settings:{},bundle:{available:false,styles:[]}};
 let activeId,anchor,view='single',group='standard',gridFilter='all',libraryFilter='all';
 let selected = new Set(), pathKind, native = window.pywebview?.api;
@@ -129,6 +129,7 @@ async function mutate(path,data={},method='POST') {
     await flush();
     return serialize(async()=>{
         const result = await api(path,method,data);
+        if (path==='export/start' && result.conflicts) return result;
         // SSE can complete a short RW2 pass before the start request returns.
         if (path === 'export/start' || path === 'export/stop') {
             const snapshot=await api('export/status');
@@ -302,7 +303,7 @@ function gridMatch(p,filter=gridFilter) {
     const status=itemFor(p.id)?.status;
     if (filter==='edited') return p.customized;
     if (filter==='failed') return status==='failed' || previewErrors.has(p.id);
-    if (filter==='pending') return !status || status==='pending' || status==='stopped' || (status==='success' && recipeChanged(p));
+    if (filter==='pending') return !status || status==='pending' || status==='stopped' || status==='skipped' || (status==='success' && recipeChanged(p));
     return true;
 }
 function recipeChanged(p) {
@@ -772,7 +773,6 @@ $('target-model').onchange=guard(async()=>{
     changeRoute(active().recipe.source_camera,target);
     await mutate('settings',{default_target_model:target},'PATCH');
 });
-segments('collision',{rename:'自动编号',error:'跳过报错'},guard(key=>updateSettings({collision:key})));
 segments('modes',modes,guard(key=>updateSettings({output_mode:key})));
 const groupNames = {standard:'常用',cinema:'电影·Log',monochrome:'黑白'};
 function modelSegments(id, labels, action) {
@@ -829,9 +829,8 @@ function inspector() {
     const groups = Object.keys(bundle.style_groups || {});
     if (!groups.includes(group)) group = byId(bundle.styles,r.photo_style)?.group || groups[0];
     modelSegments('style-group',Object.fromEntries(groups.map(g=>[g,groupNames[g] || g])),key=>{group=key;inspector();});
-    pressed('profiles',r.profile);pressed('collision',state.settings.collision);
+    pressed('profiles',r.profile);
     for (const b of $('profiles').children) b.disabled=locked || !p?.requires_conversion;
-    for (const b of $('collision').children) b.disabled=!!running();
     const styles=activeBundle().styles;
     $('style-group').hidden=$('styles').hidden=!activeBundle().available;
     pressed('style-group',group);
@@ -1100,6 +1099,12 @@ function showExportReport() {
         $('report-summary').textContent=stopped?'已完成 '+c.success+' 张，已停止 '+c.stopped+' 张。':'已成功导出 '+c.success+' 张照片。';
         list.replaceChildren();
     }
+    if (c.skipped===c.total) {
+        $('report-heading').textContent='已全部跳过';
+        $('report-summary').textContent=c.skipped+' 张照片的输出文件均重名，未导出新文件。';
+    } else if (c.skipped) {
+        $('report-summary').textContent+=' 已跳过 '+c.skipped+' 张同名照片。';
+    }
     selectDialog('batch-report-overlay');
 }
 
@@ -1252,7 +1257,18 @@ $('export').onclick=guard(async()=>{
     const photo_ids=exportTargetIds();
     if (!photo_ids.length || running()) return;
     $('export').disabled=true;
-    try {await mutate('export/start',{photo_ids});} finally {exportUI();}
+    try {
+        const {conflicts}=await mutate('export/start',{photo_ids});
+        if (!conflicts) return;
+        const dialog=$('collision-dialog');
+        $('collision-summary').textContent='有 '+conflicts.count+' 张照片的输出文件重名（'+conflicts.example+'）。自动编号会保留两个版本，跳过将不导出这些照片。选择仅对本次导出生效。';
+        dialog.returnValue='';
+        const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+        selectDialog(dialog.id);
+        await closed;
+        const collision=dialog.returnValue;
+        if (collision==='rename' || collision==='skip') await mutate('export/start',{photo_ids,collision});
+    } finally {exportUI();}
 });
 $('collapse').onclick=()=>{
     const collapsed=$('filmstrip').classList.toggle('collapsed');
