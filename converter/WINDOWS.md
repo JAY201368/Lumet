@@ -24,7 +24,7 @@
 
 ## 从仓库构建
 
-使用 Python 3.12 和 pip。在 Windows 上双击 `converter\build-windows.cmd`，或从仓库根目录执行以下命令。构建过程下载固定版本的 Zig 编译器、Windows Python 嵌入包、ExifTool 13.59 x64 及 Python 依赖。成品位于 `converter/dist/Lumet-Windows-x64.zip`。
+使用 Python 3.12 和 pip。在 Windows 上双击 `converter\build-windows.cmd`，或从仓库根目录执行以下命令。构建过程下载固定版本的 Zig 编译器、Windows Python 嵌入包及 Python 依赖。成品位于 `converter/dist/Lumet-Windows-x64.zip`。
 
 ```powershell
 py -3.12 converter/windows/build.py
@@ -35,4 +35,4 @@ py -3.12 converter/windows/build.py --sample "D:\样本\全幅.NEF" --rw2 "D:\�
 
 macOS 或 Linux 可用 `python3.12 converter/windows/build.py` 交叉构建。交叉构建不生成 Windows 本机验收记录。将成品解压到 Windows 后，可在源码目录执行 `py -3.12 converter/windows/verify.py --app "D:\Lumet\Lumet.exe"`，也支持上述两项样片参数。
 
-组件与许可见 `THIRD_PARTY_NOTICES.md`。Windows 包采用 [ExifTool 13.59 x64 官方归档](https://sourceforge.net/projects/exiftool/files/exiftool-13.59_64.zip/download)，并附带原许可文件。
+组件与许可见 `THIRD_PARTY_NOTICES.md`。仓库随附 [ExifTool 13.59 x64 原始归档](windows/vendor/exiftool-13.59_64.zip) 和包内许可文件。构建脚本先核对 SHA-256 再解压，无需从 SourceForge 下载旧版。

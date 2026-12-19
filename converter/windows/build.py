@@ -16,7 +16,7 @@ CACHE = ROOT / 'build/win'
 DIST = ROOT / 'dist'
 PYTHON = ('https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip',
           '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3')
-EXIFTOOL = ('https://downloads.sourceforge.net/project/exiftool/exiftool-13.59_64.zip',
+EXIFTOOL = (ROOT / 'windows/vendor/exiftool-13.59_64.zip',
             '44b512b25af500724ba579d0a53c8fc5851628b692dd5e5d94ae4a15c2cba9ec')
 
 
@@ -31,6 +31,10 @@ def download(name, source):
         with urllib.request.urlopen(url, timeout=120) as response, path.with_suffix('.part').open('wb') as target:
             shutil.copyfileobj(response, target)
         path.with_suffix('.part').replace(path)
+    return verified_archive(path, expected)
+
+
+def verified_archive(path, expected):
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
         raise ValueError(f'Unexpected SHA-256 for {path}. Check the cached archive and its origin.')
     return path
@@ -65,10 +69,10 @@ def dependencies(runtime):
     with zipfile.ZipFile(download('pyembed.zip', PYTHON)) as package:
         package.extractall(runtime)
     (runtime / 'python312._pth').write_text('python312.zip\n.\npackages\n', encoding='ascii')
-    with zipfile.ZipFile(download('exiftool.zip', EXIFTOOL)) as package:
+    with zipfile.ZipFile(verified_archive(*EXIFTOOL)) as package:
         package.extractall(runtime)
     vendor = runtime / 'vendor'
-    (runtime / 'exiftool-13.59_64').rename(vendor)
+    (runtime / EXIFTOOL[0].stem).rename(vendor)
     (vendor / 'exiftool(-k).exe').rename(vendor / 'exiftool.exe')
 
 
