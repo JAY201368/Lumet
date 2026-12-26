@@ -638,7 +638,7 @@ class ServerTests(TempCase):
         missing = nef('missing.NEF', '')
         valid = nef('registered.NEF', 'NIKON Z f')
         rw2 = self.root/'unregistered.RW2'
-        model = b'DC-S9\0'
+        model = b'DC-UNREGISTERED\0'
         rw2.write_bytes(struct.pack('<4sIHHHII', b'IIU\0', 8, 1, 0x110, 2, len(model), 22) + model)
         corrupt = self.root/'corrupt.RW2'
         corrupt.touch()
@@ -651,7 +651,7 @@ class ServerTests(TempCase):
         self.assertEqual({item['path'] for item in result['rejected']}, set(map(str, errors)))
         self.assertEqual(reasons[unknown.name], '不支持的源相机机型：NIKON Z 8（当前未注册该机型的转换配置）')
         self.assertEqual(reasons[missing.name], '无法从 EXIF 识别源相机机型，当前不支持此 RAW 文件')
-        self.assertEqual(reasons[rw2.name], '不支持的松下机身：DC-S9')
+        self.assertEqual(reasons[rw2.name], '不支持的松下机身：DC-UNREGISTERED')
         self.assertEqual(reasons[text.name], '不支持的文件格式（.txt）')
         self.assertTrue(reasons[corrupt.name])
         photo, = result['added']
