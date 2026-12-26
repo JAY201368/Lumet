@@ -321,10 +321,11 @@ class PreviewEngine:
             if not finished:
                 # The Metal front end already applied as-shot gains. Preserve headroom
                 # for exposure, white balance, style and LUT changes in WebGL.
+                maximum, _ = profile.signal_scale(meta.maxima)
                 rgba = np.ones((*window.shape[:2], 4), dtype='<f2')
                 for start in range(0, len(window), 128):
                     rows = window[start:start+128, :, ::-1]
-                    rgba[start:start+128, :, :3] = rows.astype('f') / np.float32(profile.pixel_max)
+                    rgba[start:start+128, :, :3] = rows.astype('f') / np.float32(maximum)
                 window = rgba
             return dict(width=window.shape[1], height=window.shape[0],
                         format='rgb8' if finished else 'rgba16f'), window.tobytes()
@@ -356,8 +357,9 @@ class PreviewEngine:
         anchors = profile.parse_wb_info(meta.wb_info)
         as_shot_kelvin, as_shot_dbb = profile.wb_calc(anchors).wb_to_kelvin(wr, wb)
         _, weight = profile.style_weight(ctemp_tag=ctemp, fallback_kelvin=as_shot_kelvin)
+        maximum, _ = profile.signal_scale(meta.maxima)
         rgb *= np.array([wr, 1, wb], dtype=np.float32)
-        rgb /= np.float32(profile.pixel_max)
+        rgb /= np.float32(maximum)
         oriented = _orient_array(rgb, orientation)
         rgba = np.ones((*oriented.shape[:2], 4), dtype='<f2')
         rgba[..., :3] = np.clip(oriented, 0, 65000)

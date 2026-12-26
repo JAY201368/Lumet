@@ -1,5 +1,6 @@
 from .models import LumixCameraProfile
 from .cameras.s5m2 import S5M2CameraProfile
+from .cameras.s9 import S9CameraProfile
 
 
 class LumixModelRegistry:
@@ -30,4 +31,5 @@ class LumixModelRegistry:
 def default_model_registry() -> LumixModelRegistry:
     registry = LumixModelRegistry()
     registry.register(S5M2CameraProfile())
+    registry.register(S9CameraProfile())
     return registry
