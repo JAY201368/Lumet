@@ -32,7 +32,7 @@
     <section class="hero wrap" id="studio" aria-labelledby="product-title">
       <div class="hero-intro">
         <h1 id="product-title">Lumet</h1>
-        <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT。你可以在 Mac 或 Windows 电脑上离线预览多款 <code>.cube</code> LUT 并直接出图，也可以转成松下兼容的 RW2 文件导入 LUMIX Lab 继续调色。内置支持 Nikon Zf 与 Panasonic DC-S5M2。</p>
+        <p>把其他相机拍的 RAW 转成松下色彩，直接套用松下照片格调与实时 LUT。你可以在 Mac 或 Windows 电脑上离线预览多款 <code>.cube</code> LUT 并直接出图，也可以转成松下兼容的 RW2 文件导入 LUMIX Lab 继续调色。内置支持 Nikon Zf、Panasonic DC-S5M2 与 Panasonic DC-S9。</p>
       </div>
       <figure class="studio-figure">
         <div class="viewfinder" id="studio-frame">
@@ -120,7 +120,7 @@
           <h2 id="download-title"><span class="display">Lumet 2.1.2</span></h2>
           <p>适用于 macOS 15 及以上版本（Apple 芯片）和 Windows 10 / 11 x64（Intel 或 AMD）</p>
           <p class="source-note">所有处理都在本机离线完成，不需要联网，也不会上传照片。Windows 版使用 WebView2 和 WebGL2，建议导出到本地 NTFS 磁盘。</p>
-          <p class="source-note">当前内置支持 <strong>Nikon Zf（12/14 位 NEF，全画幅／方形／DX）</strong>与 <strong>Panasonic DC-S5M2（原生 14 位 RW2）</strong>。首次打开若被 macOS 拦截（因尚未经过 Apple 公证），可在「系统设置 → 隐私与安全性」点击「仍要打开」（<a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a>）。</p>
+          <p class="source-note">当前内置支持 <strong>Nikon Zf（12/14 位 NEF，全画幅／方形／DX）</strong>、<strong>Panasonic DC-S5M2（原生 14 位 RW2）</strong>与 <strong>Panasonic DC-S9（原生 12/14 位 RW2）</strong>。首次打开若被 macOS 拦截（因尚未经过 Apple 公证），可在「系统设置 → 隐私与安全性」点击「仍要打开」（<a href="https://support.apple.com/zh-cn/102445">Apple 官方说明</a>）。</p>
         </div>
         <div class="start-links">
           <a class="primary external" href="https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-macOS-arm64.zip">下载 macOS 完整版 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5 4h7v7"/></svg></a>
@@ -152,12 +152,12 @@
           <p>可扩展的源适配器与目标 writer 生成兼容 RW2 或直通 <code>LumixRawFrame</code>。校准按 Tier 1 双光源实测机型对、Tier 1.5 同传感器族复用、Tier 2 CIE XYZ PCS 路由。内置 Zf → S5M2 支持 12/14 位 NEF，保持 Bayer 像素对齐，全幅 6000×4000、方形 4000×4000、DX 3968×2640。Profiles 2.0.0 使用两种光源和八个实测 ISO 锚点（含 ISO 800），执行顶端 6% 高光滚降与中性镜头处理。</p>
         </article>
         <article id="stage-linear">
-          <h3>14 位线性去马赛克、光学与白平衡</h3>
-          <p>已注册的原生松下 RW2 可直接显影，去马赛克后在全传感器 14 位线性 RGB 中校正横向色差与畸变。内置参考实现对 Zf 转换帧和校验通过的中性 RW2 跳过镜头校正。可调曝光 ±3 EV，白平衡按目标机型路由，内置 S5M2 使用 <code>IslZWBCalc</code> 和 LUMIX Lab 3.1.0 色温、色调滑块映射。</p>
+          <h3>12/14 位线性去马赛克、光学与白平衡</h3>
+          <p>已注册的原生松下 RW2 可直接显影，去马赛克后在全传感器线性 RGB（S5M2 14 位、S9 12/14 位）中校正横向色差与畸变。内置参考实现对 Zf 转换帧和校验通过的中性 RW2 跳过镜头校正。可调曝光 ±3 EV，白平衡按目标机型路由，内置 S5M2 / S9 使用 <code>IslZWBCalc</code> 和 LUMIX Lab 3.1.0 色温、色调滑块映射。</p>
         </article>
         <article id="stage-style">
           <h3>照片格调、多 LUT 预览与双层套用</h3>
-          <p>按目标机型应用照片格调，内置 S5M2 提供 16 种格调、低／高色温混合及低 ISO 预曲线，包含 V-Log、L.ClassicNeo 和 Leica Monochrome。Studio 可同屏实时预览多个 33³ LUT，再按顺序套用 0–2 层 <code>.cube</code> LUT，每层独立调整 0–100% 浓度。WebGL2 预览与全尺寸导出共用色彩运算。</p>
+          <p>按目标机型应用照片格调，内置 S5M2 / S9 提供 16 种格调、低／高色温混合及低 ISO 预曲线，包含 V-Log、L.ClassicNeo 和 Leica Monochrome。Studio 可同屏实时预览多个 33³ LUT，再按顺序套用 0–2 层 <code>.cube</code> LUT，每层独立调整 0–100% 浓度。WebGL2 预览与全尺寸导出共用色彩运算。</p>
         </article>
         <article id="stage-export">
           <h3>全尺寸细节处理与安全输出</h3>
