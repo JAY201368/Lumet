@@ -284,7 +284,7 @@ class Developer:
         target_id = profile.styles[options.photo_style][0]
         policy = profile.style_policy(iso, source_style, target_id)
         wr, wb, _, green_gain = profile.wb_outputs(iso, source_style, meta.wb_levels, meta.digital_gains)
-        maximum = profile.pixel_max
+        maximum, encoding = profile.signal_scale(maxima)
         runner = self._runner() if rendered is None else None
 
         def put(name, data):
@@ -292,7 +292,6 @@ class Developer:
         def floats(name, values):
             np.asarray(values, dtype='<f4').tofile(root / name)
         put('size', struct.pack('<2I', width, height))
-        encoding = profile.log_encoding
         put('front', pack_params(front_end_params(wr, wb, (0, 0, 0), maxima, policy['valid_tone_correct'],
                                                   bayer_xor=bayer_xor, encoding=encoding)))
         put('demosaic', encoding.demosaic_params(bayer_xor))

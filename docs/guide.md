@@ -2,7 +2,7 @@
 
 Lumet Studio 2.1.2 是一款适用于 macOS Apple Silicon 与 Windows x64 的离线 RAW 转换、调色与导出工作台，面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 完整管线。松下定制 LUT 依赖松下原生色彩科学与对应照片格调的响应，直接套用到其他品牌显影的 RAW 或机内 JPG 会明显偏离预期。Lumet 先将源相机的线性 RAW 校准为目标松下 RAW，再按目标机型的照片格调显影并套用 LUT。源与目标机型可独立接入，33³ LUT 库可用当前 RAW 同屏实时预览多个 LUT。
 
-**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 RW2 也可直接显影。Mac 安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 macOS 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-macOS-arm64.zip)
+**Nikon Zf NEF → Panasonic DC-S5M2 RW2** 是当前内置的完整源/目标参考实现，原生 DC-S5M2 与 DC-S9 RW2 也可直接显影。Mac 安装包适用于运行 macOS 15 或更新版本的 Apple Silicon Mac。[下载 macOS 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-macOS-arm64.zip)
 
 [下载 Windows 版](https://github.com/JAY201368/Lumet/releases/download/v2.1.2/Lumet-2.1.2-Windows-x64.zip)，完整解压后双击 `Lumet.exe`。安装与构建步骤见 [Windows 版指南](https://github.com/JAY201368/Lumet/blob/main/converter/WINDOWS.md)。下文中的 `⌘` 和 `⌥` 在 Windows 上分别对应 `Ctrl` 和 `Alt`，可从文件资源管理器拖入照片。设置和 LUT 库保存在 `%LOCALAPPDATA%\Lumet`。
 
@@ -25,9 +25,9 @@ Lumet Studio 2.1.2 是一款适用于 macOS Apple Silicon 与 Windows x64 的离
 ## 逐张调色与批量同步
 
 1. **多 LUT 同屏实时预览。** 按 `⌘ L` 或点击「LUT 库」打开 33³ LUT 画廊。全部 LUT 在多列画廊中各有一张 WebGL2 预览卡片，滚动时渲染可见卡片，可同屏并排比较。每张卡片单独套用该 LUT，保留当前 RAW 的曝光与白平衡，并使用该 LUT 的可用默认照片格调或当前格调。未加载照片时使用内置标准色阶参考图。有照片时可一键装入 `LUT 1` 或 `LUT 2`。库支持搜索、收藏筛选、就地改名、指定默认格调和删除。导入文件或文件夹时逐文件报告校验失败。托管 LUT 与设置保存在 `~/Library/Application Support/Lumet/`，首次启动会迁移旧版 `Zf2Lumix` 目录的数据。
-2. **单图试色与双层 LUT。** 在检查器选择目标机型的照片格调，内置 S5M2 提供 16 种。悬停格调按钮即可在主画布试色。打开任一 LUT 菜单后，可用悬停或上下方向键试色，移开指针或按 `Esc` 恢复当前配方。可将 33³ `.cube` 文件直接拖入 LUT 槽位，按「互换」交换两层及其启用状态、浓度。0–2 层 LUT 按槽位顺序应用，每层浓度为 0–100%。
+2. **单图试色与双层 LUT。** 在检查器选择目标机型的照片格调，内置 S5M2 / S9 提供 16 种。悬停格调按钮即可在主画布试色。打开任一 LUT 菜单后，可用悬停或上下方向键试色，移开指针或按 `Esc` 恢复当前配方。可将 33³ `.cube` 文件直接拖入 LUT 槽位，按「互换」交换两层及其启用状态、浓度。0–2 层 LUT 按槽位顺序应用，每层浓度为 0–100%。
 3. **快照 A。** 按「定格 A」留存当前照片配方，调出另一种格调或 LUT 后，按住 `A` 查看快照。开启分屏后可将参照从「原片基准」切换为「快照 A」。点击「换回 A」会交换当前配方与快照。
-4. **暗房工具。** 用曝光（−3 至 +3 EV）、色温和色调（各 −100 至 +100）调整底色。内置 S5M2 使用 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。可用白平衡吸管在画布上取中性灰，或在二维靶盘同时调节色温与色调。按 `H` 打开 RGB／亮度直方图，按 `J` 查看高光／暗部斑马纹，按 `M` 或在画布上按住 `⌥` 使用测光放大镜。
+4. **暗房工具。** 用曝光（−3 至 +3 EV）、色温和色调（各 −100 至 +100）调整底色。内置 S5M2 / S9 使用 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。可用白平衡吸管在画布上取中性灰，或在二维靶盘同时调节色温与色调。按 `H` 打开 RGB／亮度直方图，按 `J` 查看高光／暗部斑马纹，按 `M` 或在画布上按住 `⌥` 使用测光放大镜。
 5. **同步与历史。** 单张调整作用于当前照片。用「应用到选中」或「同步到全部」复制配方，可用撤销同步恢复。调色与队列操作（含移除和清空）支持当前会话内的多步撤销 `⌘ Z` 和重做 `⇧⌘ Z`。
 
 ![33³ LUT 库在同一张 Nikon Zf NEF 上以两行三列实时预览六款 LUT，所有卡片使用标准格调](assets/studio-lut-library.webp)
@@ -38,7 +38,7 @@ WebGL2 实时预览与全尺寸导出使用同源的曝光、白平衡、格调�
 
 选择照片、已有输出目录和输出模式，再开始导出。
 
-| 模式 | 非松下源相机 RAW（当前内置 Nikon Zf NEF） | 原生松下 RW2（当前内置 DC-S5M2） |
+| 模式 | 非松下源相机 RAW（当前内置 Nikon Zf NEF） | 原生松下 RW2（当前内置 DC-S5M2 / DC-S9） |
 | --- | --- | --- |
 | 仅 JPG | 全尺寸 JPG。校准后的 `LumixRawFrame` 直通显影，无中间 RW2。内置参考实现使用 `encode_pana8 --map` | 直接显影为 JPG |
 | RW2 + JPG | 兼容 RW2、同名 JSON 转换审计、全尺寸 JPG。JPG 显影失败时保留前两项 | 复用输入 RW2，写入 JPG |
@@ -50,7 +50,7 @@ JPG 使用 4:4:4 和 sRGB ICC，质量默认 95，Studio 滑块范围 70–100�
 
 ## 格式、裁切与文件安全
 
-下表对应**当前内置参考实现（Nikon Zf → Panasonic DC-S5M2）**。新增来源和目标机型沿用同一数据契约、注册与验收流程，见 [相机接入 SOP](CAMERA_ONBOARDING_SOP.md)。
+下表对应**当前内置机型（Nikon Zf → Panasonic DC-S5M2 参考实现，以及原生 DC-S5M2 / DC-S9 RW2 显影）**。新增来源和目标机型沿用同一数据契约、注册与验收流程，见 [相机接入 SOP](CAMERA_ONBOARDING_SOP.md)。
 
 | 输入 | 像素与校正 |
 | --- | --- |
@@ -58,6 +58,7 @@ JPG 使用 4:4:4 和 sRGB ICC，质量默认 95，Studio 滑块范围 70–100�
 | Nikon Zf 1:1 NEF | 4032×4032 居中裁到 4000×4000 |
 | Nikon Zf DX NEF | 3968×2640，保留有效像素 |
 | Panasonic DC-S5M2 原生 14 位 RW2 | 按原生有效矩形输出，显影时默认按元数据校正镜头色差和畸变 |
+| Panasonic DC-S9 原生 12/14 位 RW2 | 按原生有效矩形输出（默认 12 位电子快门读出，兼容 14 位），显影时默认按元数据校正镜头色差和畸变 |
 
 NEF 转换保留逐像素 Bayer 对齐，裁切起点按偶数对齐。S5M2 兼容文件使用 6008×4008 编码外壳，传感器边界、裁切标签、MakerNote 尺寸和浏览预览共同描述有效矩形。LibRaw 对编码和最终组装结果回读，核对样本、裁切及白平衡。
 

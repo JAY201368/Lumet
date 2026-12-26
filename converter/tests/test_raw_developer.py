@@ -1,4 +1,5 @@
 from contextlib import nullcontext
+import hashlib
 import json
 import shutil
 import struct
@@ -14,8 +15,9 @@ from unittest.mock import patch
 import numpy as np
 
 from dataclasses import replace
-from raw_developer import rw2_reader, default_model_registry
+from raw_developer import rw2_reader, default_model_registry, PreviewEngine
 from raw_developer.cameras.s5m2 import S5M2CameraProfile, FRAMEWORK_SHA, PRELUT_FILE
+from raw_developer.cameras.s9 import S9CameraProfile, S9_DEFAULT_ANCHORS
 from raw_developer.reference_wb import LumixWBCalc, wb_calc_for_calibration
 from raw_developer.backend import _effective_lens_options
 from raw_developer import Developer, RenderOptions, LUTLayer, adjustment_gains, backend
@@ -304,6 +306,97 @@ class RenderJobTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Source changed'):
                 self.developer.develop_frame(frame,other)
             self.assertFalse(other.exists())
+
+
+class S9CameraProfileTests(unittest.TestCase):
+    def test_registry_and_signal_scale_policies(self):
+        registry = default_model_registry()
+        self.assertEqual(registry.default_model_id(), 'DC-S5M2')
+        self.assertTrue(registry.has('DC-S9'))
+        profile = registry.get('DC-S9')
+        self.assertIsInstance(profile, S9CameraProfile)
+        self.assertEqual(len(Developer().styles('DC-S9')), 16)
+        self.assertEqual(profile.wb_calibration_data()['default_anchors'], S9_DEFAULT_ANCHORS)
+        # 12-bit native S9 signal (default) and 14-bit fallback both validate cleanly.
+        profile.validate_signal((4095, 4095, 4095), 128, 'RGGB')
+        profile.validate_signal((16383, 16383, 16383), 512, 'RGGB')
+        self.assertEqual(profile.signal_scale((4095, 4095, 4095))[0], 4095)
+        self.assertEqual(profile.signal_scale((16383, 16383, 16383))[0], 16383)
+        with self.assertRaisesRegex(ValueError, 'DC-S9'):
+            profile.validate_signal((8191, 8191, 8191), 128, 'RGGB')
+        # Unknown newer S9 source PhotoStyle IDs (>27) fall back to standard base-ISO policy.
+        self.assertEqual(profile.style_policy(100, 30, 1), profile.style_policy(100, 1, 1))
+        self.assertEqual(profile.wb_outputs(100, 30, (529, 256, 428), (256, 256, 256)),
+                         profile.wb_outputs(100, 1, (529, 256, 428), (256, 256, 256)))
+        with self.assertRaises(ValueError):
+            profile.style_policy(100, -1, 1)
+
+    def test_native_12bit_s9_preview_and_pipeline_parameters(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        source = root / 's9.RW2'
+        source.write_bytes(b's9-rw2')
+        distortion = bytearray(32)
+        distortion[14] = 1
+        aberration = bytearray(64)
+        aberration[29] = 1
+        for offset, radius in zip((34, 32, 8, 22), (1, 2, 3, 4)):
+            struct.pack_into('<H', aberration, offset, radius)
+        tags = {0x110: 'DC-S9', 0x37: 100, 0x11c: 599, 29: 128, 0x112: 8,
+                14: 4095, 15: 4095, 16: 4095, 24: 256, 25: 256, 26: 256,
+                36: 529, 37: 256, 38: 428,
+                0x119: {'hex': distortion.hex()}, 0x11b: {'hex': aberration.hex()}}
+        metadata = {'sha256': hashlib.sha256(b's9-rw2').hexdigest(),
+                    'root_ifd': {f'0x{k:04x} field': {'value': v} for k, v in tags.items()}}
+        mosaic = np.full((6, 8), 1128, dtype=np.uint16)
+        raw = SimpleNamespace(raw_pattern=np.array([[0, 1], [3, 2]]), color_desc=b'RGBG',
+                              raw_image=mosaic,
+                              sizes=SimpleNamespace(crop_left_margin=1, crop_top_margin=1, crop_width=4, crop_height=4))
+        gamma = SimpleNamespace(kind=0, values=np.zeros(2048, dtype=np.float32))
+        cube = SimpleNamespace(kind=1, values=np.zeros(33**3 * 3, dtype=np.float32))
+        for path in S9CameraProfile().style_paths(root, 'standard'):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        captured = {}
+
+        def run(argv, **kwargs):
+            workspace = Path(argv[2])
+            for name in ('front', 'demosaic', 'ca', 'lens', 'color', 'input'):
+                if (workspace / name).is_file():
+                    captured[name] = (workspace / name).read_bytes()
+            (workspace / 'lut_out').write_bytes(bytes(8 * 6 * 3))
+            return SimpleNamespace(returncode=0, stdout='test-runner')
+
+        developer = Developer(root)
+        with patch.object(rw2_reader, 'inspect', return_value=metadata), \
+                patch.object(rw2_reader, 'run_tool', return_value=SimpleNamespace(returncode=0, stdout='[{"PhotoStyle":1}]')), \
+                patch.object(rw2_reader.rawpy, 'imread', return_value=nullcontext(raw)), \
+                patch.object(backend, '_style_tables', return_value=(gamma, cube, cube)), \
+                patch.object(developer, '_runner', return_value='test-runner'), \
+                patch.object(backend.subprocess, 'run', side_effect=run):
+            frame = rw2_reader.read_rw2_frame(source)
+            self.assertEqual(frame.metadata.camera_model, 'DC-S9')
+            self.assertEqual(frame.metadata.black_level, 128)
+            self.assertEqual(frame.metadata.maxima, (4095, 4095, 4095))
+            preview_meta, texture = PreviewEngine(root).preview_from_frame(frame)
+            self.assertEqual(preview_meta['camera_model'], 'DC-S9')
+            self.assertEqual(preview_meta['orientation'], 8)
+            self.assertTrue(preview_meta['lens_corrected'])
+            # Green channel after subtracting black=128 is 1000/4095.
+            px = np.frombuffer(texture, '<f2').reshape(preview_meta['height'], preview_meta['width'], 4)
+            np.testing.assert_allclose(px[0, 0, 1], 1000.0 / 4095.0, rtol=1e-2)
+            result = developer.develop_frame(frame, root / 'out.jpg', RenderOptions(lens_correction=True))
+        self.assertEqual(result['camera_model'], 'DC-S9')
+        self.assertEqual(result['lens'], {'aberration': True, 'distortion': True})
+        np.testing.assert_array_equal(np.frombuffer(captured['input'], '<u2'), np.full(48, 1000, dtype='<u2'))
+        front = struct.unpack('<5fI3fI', captured['front'])
+        demosaic = struct.unpack('<3fI', captured['demosaic'])
+        self.assertAlmostEqual(front[0], 204.75, places=4)
+        self.assertAlmostEqual(demosaic[0], 204.75, places=4)
+        self.assertAlmostEqual(front[2] * demosaic[2], 1.0, places=6)
+        self.assertEqual(front[6:9], (4095.0, 4095.0, 4095.0))
+        self.assertEqual(struct.unpack_from('<f', captured['ca'], 4)[0], 4095.0)
+        self.assertEqual(struct.unpack_from('<f', captured['lens'], 4)[0], 4095.0)
+        self.assertEqual(struct.unpack_from('<f', captured['color'], 60)[0], 4095.0)
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('swiftc'), 'macOS Metal and swiftc required')

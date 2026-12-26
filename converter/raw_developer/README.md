@@ -1,8 +1,8 @@
 # 独立松下 RAW 显影后端
 
-本模块承担 Lumet 可扩展完整管线 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 的最后一段，让非松下 RAW 的照片格调与松下定制 LUT 调色尽可能接近原厂 RAW 显影。内置目标 **Panasonic DC-S5M2** 与 **Nikon Zf** 在 `workflow` 中组成完整的源/目标参考实现。Studio 的单图调色与多 LUT 同屏预览共用 Metal 导出的色彩运算。
+本模块承担 Lumet 可扩展完整管线 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 的最后一段，让非松下 RAW 的照片格调与松下定制 LUT 调色尽可能接近原厂 RAW 显影。内置原生显影支持 **Panasonic DC-S5M2**（14 位）与 **Panasonic DC-S9**（12/14 位），其中 DC-S5M2 与 **Nikon Zf** 在 `workflow` 中组成完整的源/目标参考实现。Studio 的单图调色与多 LUT 同屏预览共用 Metal / CPU 导出的色彩运算。
 
-入口为 `Developer.develop_rw2`（别名 `Developer.render`，处理原生松下 RW2）与 `Developer.develop_frame`（处理符合 `lumix_raw_contract.LumixRawFrame` 契约的纯松下中间帧）。本模块按 `LumixModelRegistry` 路由松下机型配置（内置 `DC-S5M2`），实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出，**对跨品牌转换层 `raw_converter` 与 `encode_pana8` 零依赖**。
+入口为 `Developer.develop_rw2`（别名 `Developer.render`，处理原生松下 RW2）与 `Developer.develop_frame`（处理符合 `lumix_raw_contract.LumixRawFrame` 契约的纯松下中间帧）。本模块按 `LumixModelRegistry` 路由松下机型配置（内置 `DC-S5M2`、`DC-S9`），实现照片格调、0–2 层 33³ `.cube`、逐层浓度及 JPG 安全导出，**对跨品牌转换层 `raw_converter` 与 `encode_pana8` 零依赖**。
 
 跨品牌来源 RAW 的转换与显影组合流程由上层 `workflow.PhotoWorkflow`（`python -m workflow`）与 Studio 编排调用。新目标机型注册与资源准备见 [相机接入与 PCS 标定 SOP](../../docs/CAMERA_ONBOARDING_SOP.md) 的 SOP B。
 
@@ -60,9 +60,9 @@ result = workflow.process_file(
 
 ## 白平衡与曝光
 
-内置 DC-S5M2 的 Metal 导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 S5M2 `IslZWBCalc` 校准和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个白平衡锚点，缺失或无效时使用 S5M2 默认值。零白平衡调整保留拍摄时的增益，曝光倍率为 `2 ** exposure_ev`。
+内置 DC-S5M2 / DC-S9 的导出与 Studio 的 Python CPU、WebGL2 预览使用恢复的 `IslZWBCalc` 校准和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个白平衡锚点，缺失或无效时使用对应机型默认值。零白平衡调整保留拍摄时的增益，曝光倍率为 `2 ** exposure_ev`。
 
-`RenderOptions` 支持 `exposure_ev`（−3 至 3）、`wb_temp` 和 `wb_tint`（均为 −100 至 100），也可用 `wb_kelvin`（2000 至 90000 K）和 `wb_dbb`（−0.05 至 0.05）直接指定目标。DBB 按目标色温限制到有效范围。导出审计记录拍摄及目标 Kelvin、DBB 与实际倍率。S5M2 格调混合权重使用原始 `0x011c`，该标签缺失时根据拍摄色温计算。
+`RenderOptions` 支持 `exposure_ev`（−3 至 3）、`wb_temp` 和 `wb_tint`（均为 −100 至 100），也可用 `wb_kelvin`（2000 至 90000 K）和 `wb_dbb`（−0.05 至 0.05）直接指定目标。DBB 按目标色温限制到有效范围。导出审计记录拍摄及目标 Kelvin、DBB 与实际倍率。S5M2 / S9 格调混合权重使用原始 `0x011c`，该标签缺失时根据拍摄色温计算。
 
 ## 格调与 LUT
 
@@ -70,13 +70,13 @@ result = workflow.process_file(
 
 `.cube` 要求 `LUT_3D_SIZE 33` 与完整的 35,937 行 RGB 数据，支持 `DOMAIN_MIN/MAX`，拒绝 1D、其他尺寸、非有限数和不完整表。这里的 33 指每轴网格点数。先选择 LUT 制作者要求的照片格调，再按第一层、第二层顺序应用三线性采样与浓度混合；各层范围独立。程序不猜测 LUT 适用格调。
 
-S5M2 的处理顺序为 RAW 解包/扣黑与增益 → 去马赛克 → 全传感器 14 位线性 RGB 镜头色差/畸变校正 → 格调/色调 → 色差降噪 → 六段降噪 → 锐化 → 两层 LUT → 8 位截断 → 裁切与方向 → JPG。JPG 为 4:4:4，嵌入 sRGB ICC，方向物理转换并记录为 1；不复制全部原始拍摄 EXIF。V-Log 保留格调编码，适合再接对应 LUT，色彩标签不代表已自动转换成普通标准格调。
+S5M2 / S9 的处理顺序为 RAW 解包/扣黑与增益 → 去马赛克 → 全传感器线性 RGB（S5M2 14 位、S9 12/14 位）镜头色差/畸变校正 → 格调/色调 → 色差降噪 → 六段降噪 → 锐化 → 两层 LUT → 8 位截断 → 裁切与方向 → JPG。JPG 为 4:4:4，嵌入 sRGB ICC，方向物理转换并记录为 1；不复制全部原始拍摄 EXIF。V-Log 保留格调编码，适合再接对应 LUT，色彩标签不代表已自动转换成普通标准格调。
 
 ## 环境与镜头策略
 
 - 当前显影实现要求 macOS Metal；开发运行需要可用的 Swift 编译器，首次运行缓存独立 runner。macOS `Lumet.spec` 已包含 runner 编译及 Metal/JSON 数据打包配置。Windows 原有 NEF 转换能力不受影响，但显影目前没有 Windows 实现。
 - 默认使用 `converter/raw_developer/` 内置的 16 套 S5M2 照片格调表与 `low-iso-prelut.json` 低 ISO 校准曲线。源码运行、命令行与本地 macOS 整包均可直接使用。可通过 `Developer(bundle=...)` 或 `--bundle` 指定外部资源目录。外部目录缺少校准 JSON 时，后端读取经 SHA-256 验证的框架数据，版本不匹配时会报错。
-- 内置显影配置接受原生及兼容 DC-S5M2 的 14 位 RGGB RW2，以及上层将 Nikon Zf NEF 转换得到的 `LumixRawFrame`。缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
+- 内置显影配置接受原生及兼容 DC-S5M2 的 14 位 RGGB RW2、原生 DC-S9 的 12/14 位 RGGB RW2，以及上层将 Nikon Zf NEF 转换得到的 `LumixRawFrame`。缺失关键元数据或资源时拒绝输出。默认细节路径为新建 RAW 编辑记录的正常分支，尚未覆盖全部原厂特殊编辑功能。
 - NEF 显影沿用 neutral 策略，强制关闭模板镜头校正。重新打开转换 RW2 时，若同名 `.json` 的 `converter=Lumet`（兼容旧署名 `Zf2Lumix`），且 `output_sha256` 与当前内容一致、`lens_policy=neutral`，同样关闭校正。记录可随文件一起改名，不依赖记录中的旧路径。过期、缺失或无效记录不作为证据；移动此类 RW2 应同时保留记录，丢失记录时显式用 `--no-lens-correction` 或 `lens_correction=False`。原生 RW2 默认按元数据应用镜头色差/畸变。
 - Studio 原生 RW2 预览用完整传感器坐标，在缩放前对 Bayer 四像素合成的线性 RGB 应用畸变和横向色差校正。经哈希验证的 neutral 转换 RW2 与 NEF 沿用原有预览取样，纹理逐字节一致。预览元数据以 `lens_corrected` 标记是否应用校正。
 - 输入不修改，同名文件（含悬空链接）不覆盖；JPG 在同目录临时写入、回读校验后硬链接发布。显影以 `runner.swift --prune-intermediates` 运行，Metal 中间缓冲留在内存中，最后一次读取完成即释放。全尺寸样片的 runner 实测峰值内存约 1.44 GiB，仅写入约 144 MB 的末级缓冲，省下约 4.53 GB 的中间输出写入。省略该参数可保留每级输出供研究检查。

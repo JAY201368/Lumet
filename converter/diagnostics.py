@@ -18,6 +18,8 @@ def _check_render(directory, home):
     developer = Developer()
     if len(developer.styles('DC-S5M2')) != 16:
         raise RuntimeError('Incomplete S5M2 Photo Style resources')
+    if len(developer.styles('DC-S9')) != 16:
+        raise RuntimeError('Incomplete S9 Photo Style resources')
     metadata = LumixRawMetadata(
         camera_model='DC-S5M2', width=64, height=48, bayer_pattern='RGGB',
         black_level=512, maxima=(16383,) * 3, crop=SensorCrop(2, 2, 60, 44),

@@ -1,6 +1,6 @@
 # RAW 显影与导出
 
-`converter/raw_developer/` 承担 Lumet 可扩展完整管线 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 中的显影与 LUT 套用。它通过 `LumixModelRegistry` 路由 `LumixCameraProfile`，由 Python 调用本机 Swift/Metal runner，接收原生松下 RW2 或跨相机转换得到的 `LumixRawFrame`／兼容 RW2。当前内置目标机型为 Panasonic DC-S5M2，搭配 Nikon Zf NEF 构成完整参考实现。
+`converter/raw_developer/` 承担 Lumet 可扩展完整管线 **「任意非松下相机 RAW → 任意松下相机 RAW → 显影与 LUT 套用」** 中的显影与 LUT 套用。它通过 `LumixModelRegistry` 路由 `LumixCameraProfile`，由 Python 调用本机 Swift/Metal runner（Windows 为多线程 CPU runner），接收原生松下 RW2 或跨相机转换得到的 `LumixRawFrame`／兼容 RW2。当前内置显影机型为 Panasonic DC-S5M2 与 Panasonic DC-S9，其中 DC-S5M2 搭配 Nikon Zf NEF 构成完整的跨品牌源/目标参考实现。
 
 松下定制 LUT 以目标照片格调的色彩和影调输出为输入基准。其他品牌 RAW 的显影结果和机内 JPG 使用各自的色彩映射与反差曲线，直套会产生偏差。`workflow.PhotoWorkflow` 先将跨品牌线性 RAW 校准为目标机型的 `LumixRawFrame` 或兼容 RW2，再交给显影层应用目标白平衡、照片格调与 LUT。显影层对 `raw_converter` 和 `encode_pana8` 均为零依赖。Metal 导出、Studio 的 WebGL2 单图预览和 33³ LUT 库（`⌘ L`）的同屏预览卡片共用曝光、白平衡、照片格调及 3D LUT 运算。新来源和目标配置、Tier 1 实测机型对、Tier 1.5 同传感器族复用及 Tier 2 CIE XYZ PCS 标定见 [相机接入与 PCS 标定 SOP](CAMERA_ONBOARDING_SOP.md)。
 
@@ -79,7 +79,7 @@ report = workflow.process_file(
 
 ## 照片格调与 LUT
 
-照片格调及校准资源由目标机型配置选取。下表列出内置 DC-S5M2 的 16 种照片格调。S5M2 色彩表按低／高色温混合，并在适用的低 ISO 路径使用预 LUT 曲线。
+照片格调及校准资源由目标机型配置选取。下表列出内置 DC-S5M2 / DC-S9 的 16 种照片格调。色彩表按低／高色温混合，并在适用的低 ISO 路径使用预 LUT 曲线。
 
 | 格调 | 标识符 | 格调 | 标识符 |
 | --- | --- | --- | --- |
@@ -97,9 +97,9 @@ report = workflow.process_file(
 ## 处理顺序
 
 1. **RAW 解包与 Bayer 校准。** 转换层按来源及目标映射交付 `LumixRawFrame` 或兼容 RW2。内置 Zf → S5M2 扣除黑电平，将 12 位 NEF 信号扩展到 14 位。profiles 2.0.0 使用日光与暖光各八个 ISO 实测锚点（100–12800），按 log₂ ISO 插值。浮点 32 位 Malvar-He-Cutler 模板重建相邻颜色以应用矩阵，拍摄白平衡的倒数向量随矩阵变换，信号顶端 6% 做高光滚降。原生 RW2 使用自身元数据。
-2. **去马赛克与线性镜头校正。** 在 14 位线性 RGB 和全传感器坐标上依序处理横向色差、畸变，再进入格调阶段。
-3. **曝光与白平衡。** 曝光倍率为 `2 ** exposure_ev`，白平衡由机型配置决定。内置 S5M2 使用恢复的 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。S5M2 RW2 从 IFD0 `0x0027` 读取四个锚点，缺失或无效时使用 S5M2 默认值。零调整保留拍摄白平衡。Python `RenderOptions` 也可用 `wb_kelvin`（2000–90000 K）和 `wb_dbb`（−0.05 至 +0.05）直接指定目标。DBB 按目标色温约束到有效范围，审计记录拍摄及目标 Kelvin、DBB 与实际倍率。
-4. **照片格调与色调。** 应用目标机型的格调与色调资源。内置 S5M2 的格调混合权重沿用拍摄记录 `0x011c`，缺失时由拍摄色温推算，再应用相应低 ISO 预曲线与格调色彩表。
+2. **去马赛克与线性镜头校正。** 在原生位深（S5M2 14 位、S9 12/14 位）线性 RGB 和全传感器坐标上依序处理横向色差、畸变，再进入格调阶段。
+3. **曝光与白平衡。** 曝光倍率为 `2 ** exposure_ev`，白平衡由机型配置决定。内置 S5M2 / S9 使用恢复的 `IslZWBCalc` 和 LUMIX Lab 3.1.0 滑块映射。RW2 从 IFD0 `0x0027` 读取四个锚点，缺失或无效时使用对应机型默认值。零调整保留拍摄白平衡。Python `RenderOptions` 也可用 `wb_kelvin`（2000–90000 K）和 `wb_dbb`（−0.05 至 +0.05）直接指定目标。DBB 按目标色温约束到有效范围，审计记录拍摄及目标 Kelvin、DBB 与实际倍率。
+4. **照片格调与色调。** 应用目标机型的格调与色调资源。内置 S5M2 / S9 的格调混合权重沿用拍摄记录 `0x011c`，缺失时由拍摄色温推算，再应用相应低 ISO 预曲线与格调色彩表。
 5. **Metal 全尺寸细节处理。** 顺序为色度降噪、六段亮度降噪、锐化。
 6. **LUT 与 JPEG。** 顺序应用 0–2 层 33³ LUT 后截断为 8 位，按有效矩形裁切并物理转换方向。JPEG 使用 4:4:4、嵌入 sRGB ICC，方向标记为 1。
 

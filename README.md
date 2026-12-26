@@ -14,7 +14,7 @@
 
 Lumet 是一款适用于 macOS 和 Windows x64 的离线修图与 RAW 转换工具。它可以把其他品牌相机拍的 RAW 转换成松下风格色彩，让你直接套用松下照片格调和各种 `.cube` LUT，也可以把照片转成松下兼容的 RW2 文件，直接导入手机端 LUMIX Lab 继续调色。
 
-除了跨品牌转换，Lumet 也直接支持处理松下相机原生拍出的 RW2 照片。目前内置支持 **Nikon Zf（NEF）** 与 **Panasonic DC-S5M2（RW2）**，软件架构也支持继续扩展更多相机型号。
+除了跨品牌转换，Lumet 也直接支持处理松下相机原生拍出的 RW2 照片。目前内置支持 **Nikon Zf（NEF）**、**Panasonic DC-S5M2（RW2）** 与 **Panasonic DC-S9（RW2）**，软件架构也支持继续扩展更多相机型号。
 
 **[2.1.2 更新](https://github.com/JAY201368/Lumet/releases/tag/v2.1.2)** · 新图标用蓝调时刻的富士山和河口湖罗森展现调色前后的差异。工作台新增暗房亮灯启动动画。批量导出遇到同名文件时，每批只需选择一次自动编号或跳过。
 
@@ -44,7 +44,7 @@ Lumet 会在处理 RAW 原始数据的阶段，先把画面色彩校准到松下
 
 ### 三种导出方式
 
-| 导出模式 | 适用于其他品牌 RAW（目前内置 Nikon Zf NEF） | 适用于原生松下 RW2（目前内置 DC-S5M2） |
+| 导出模式 | 适用于其他品牌 RAW（目前内置 Nikon Zf NEF） | 适用于原生松下 RW2（目前内置 DC-S5M2 / DC-S9） |
 | --- | --- | --- |
 | **仅导出 JPG** | 直接输出调色后的全尺寸 JPG，不额外生成中间文件 | 直接导出调色后的 JPG |
 | **同时导出 RW2 和 JPG** | 同时保存松下兼容 RW2 与调色后的 JPG | 保留原 RW2，导出调色后的 JPG |
@@ -70,7 +70,7 @@ Lumet 会在处理 RAW 原始数据的阶段，先把画面色彩校准到松下
 
 ## 当前支持的相机与原片安全
 
-- **内置相机支持：** Nikon Zf 的 12/14 位 NEF（支持全画幅 6000×4000、1:1 方形裁切至 4000×4000、DX 3968×2640），以及 Panasonic DC-S5M2 原生 14 位 RW2。内置 16 种松下照片格调。
+- **内置相机支持：** Nikon Zf 的 12/14 位 NEF（支持全画幅 6000×4000、1:1 方形裁切至 4000×4000、DX 3968×2640），以及 Panasonic DC-S5M2 原生 14 位 RW2 与 Panasonic DC-S9 原生 12/14 位 RW2。内置 16 种松下照片格调。
 - **原片安全：** Lumet 不会改动你的原始 RAW 文件；导出时也会先写完再落盘，避免中途中断导致文件损坏（建议导出到本地 APFS 或 NTFS 磁盘）。
 
 ---
@@ -84,8 +84,8 @@ Lumet 会在处理 RAW 原始数据的阶段，先把画面色彩校准到松下
 Lumet 面向 **「任意非松下相机 RAW → 任意松下相机 RAW → 原厂级显影与多 LUT 套用」** 完整管线，核心层按零依赖契约解耦：
 
 1. **跨品牌 RAW 转换与原生输入。** `raw_converter/` 中的 `SourceCameraAdapter` 解包源 RAW，由匹配的 `ColorMapperStrategy` 完成 Bayer 色彩校准。`TargetLumixWriter` 写出目标兼容 RW2，也可通过零依赖数据契约 `lumix_raw_contract.py` 中的 `LumixRawFrame` 直接将转换帧送入显影层；已注册的原生松下 RW2 则直接进入显影。内置 Zf → S5M2 实现解包 12/14 位 NEF、扣除黑电平，按 profiles 2.0.0（ISO 100–12800 八档日光／暖光实测矩阵，也可选 PCS）校准，对信号顶端 6% 做高光滚降并采用中性镜头策略。
-2. **14 位线性显影与白平衡。** `raw_developer/` 对 `raw_converter` 与 `encode_pana8` 均为零依赖。`LumixModelRegistry` 选择目标机型的 `LumixCameraProfile`；去马赛克后，默认在原生 RW2 的全传感器线性 RGB 上校正镜头色差与畸变，再执行 ±3 EV 曝光与目标机型白平衡（内置 S5M2 使用 `IslZWBCalc` 与 LUMIX Lab 3.1.0 色温／色调滑块映射）。
-3. **照片格调、降噪锐化与多 LUT 运算。** WebGL2 实时预览（33³ `.cube` 纹理，LUT 库滚动按需加载）与全尺寸导出（Mac 使用 Metal，Windows 使用多线程 CPU）共用曝光、白平衡、照片格调和 3D LUT 运算。内置 S5M2 提供 16 种格调、低／高色温混合与低 ISO 预曲线。Studio 主图先显示快速预览，再按屏幕物理像素加载高清底图。停止调节后，显影引擎按导出顺序执行色度降噪、六段亮度降噪、锐化和双层 LUT 混合。切到 100% 可查看原尺寸细节。
+2. **12/14 位线性显影与白平衡。** `raw_developer/` 对 `raw_converter` 与 `encode_pana8` 均为零依赖。`LumixModelRegistry` 选择目标机型的 `LumixCameraProfile`；去马赛克后，默认在原生 RW2 的全传感器线性 RGB 上校正镜头色差与畸变，再执行 ±3 EV 曝光与目标机型白平衡（内置 S5M2 / S9 使用 `IslZWBCalc` 与 LUMIX Lab 3.1.0 色温／色调滑块映射）。
+3. **照片格调、降噪锐化与多 LUT 运算。** WebGL2 实时预览（33³ `.cube` 纹理，LUT 库滚动按需加载）与全尺寸导出（Mac 使用 Metal，Windows 使用多线程 CPU）共用曝光、白平衡、照片格调和 3D LUT 运算。内置 S5M2 / S9 提供 16 种格调、低／高色温混合与低 ISO 预曲线。Studio 主图先显示快速预览，再按屏幕物理像素加载高清底图。停止调节后，显影引擎按导出顺序执行色度降噪、六段亮度降噪、锐化和双层 LUT 混合。切到 100% 可查看原尺寸细节。
 4. **原子输出与校验。** 截断至 8 位，按有效矩形裁切并物理旋转，编码为带 sRGB ICC 的 4:4:4 JPEG。原片进行 SHA-256 校验；输出先在同一文件系统写入临时文件，再以硬链接原子发布（需支持硬链接的文件系统，如本地 APFS）。`workflow.py` 中的 `PhotoWorkflow` 统一调度跨品牌转换与原生显影：
    - `jpg_only`：通过 `LumixRawFrame` 直通显影，仅写全尺寸 JPG；内置参考实现使用 `encode_pana8 --map`，实测与 `RW2 + JPG` 解码像素差为 0。
    - `rw2_and_jpg`：输出回读校验后的 RW2、JSON 转换审计与 JPG；显影失败时保留 RW2 与审计。

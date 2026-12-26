@@ -40,8 +40,12 @@ class LumixCameraProfile(ABC):
     def read_sensor_tags(self, tags, fields):
         return self.rw2_layout.decode(tags, fields)
 
+    def signal_scale(self, maxima) -> tuple[int, LogEncoding]:
+        return self.pixel_max, self.log_encoding
+
     def validate_signal(self, maxima, black, pattern):
-        if pattern != self.bayer_pattern or not valid_sampling_maxima(maxima, self.pixel_max):
+        maximum, _ = self.signal_scale(maxima)
+        if pattern != self.bayer_pattern or not valid_sampling_maxima(maxima, maximum):
             raise ValueError(f'Invalid sampling maximum or Bayer pattern for {self.model_id}')
         levels = (black,)*3 if isinstance(black, int) else black
         if (not isinstance(levels, tuple) or len(levels) != 3 or
